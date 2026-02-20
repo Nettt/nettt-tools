@@ -170,8 +170,6 @@ final class NetttInstallCommand extends Command
             if ($result->successful()) {
                 info($needsUpgrade ? 'Laravel Boost upgraded successfully.' : 'Laravel Boost installed successfully.');
 
-                $this->runBoostInstall();
-
                 if ($isStatamic) {
                     $this->installStatamicMcp();
                 }
@@ -267,10 +265,9 @@ final class NetttInstallCommand extends Command
             return;
         }
 
-        spin(
-            callback: fn () => Process::path(base_path())->run('php artisan boost:install'),
-            message: 'Running boost:install...'
-        );
+        $this->newLine();
+        info('Running boost:install...');
+        $this->call('boost:install');
     }
 
     private function getExistingFiles(array $files): array
