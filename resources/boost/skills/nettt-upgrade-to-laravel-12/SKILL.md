@@ -1,5 +1,5 @@
 ---
-name: nettt-upgrade
+name: nettt-upgrade-to-laravel-12
 description: Safe, controlled upgrade of Laravel projects to the latest versions (Laravel 12, Nova 5, Livewire 4, Filament 5, Tailwind 4, etc.). Works phase by phase with automatic validation and rollback capabilities.
 ---
 
