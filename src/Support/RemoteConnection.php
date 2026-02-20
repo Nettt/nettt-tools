@@ -1,0 +1,109 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Nettt\NetttTools\Support;
+
+use Illuminate\Process\ProcessResult;
+use Illuminate\Support\Facades\Process;
+use RuntimeException;
+
+final class RemoteConnection
+{
+    public function __construct(
+        private readonly string $host,
+        private readonly string $user,
+        private readonly int $port,
+        private readonly string $basePath,
+        private readonly ?string $siteFolder,
+    ) {}
+
+    public function getSshCommand(): string
+    {
+        return sprintf('ssh -p %d %s@%s', $this->port, $this->user, $this->host);
+    }
+
+    public function getSiteFolder(): string
+    {
+        if ($this->siteFolder === null) {
+            throw new RuntimeException('REMOTE_SITE_FOLDER is not set. Please set it in your environment or .env file.');
+        }
+
+        return $this->siteFolder;
+    }
+
+    public function getRemotePath(string $relativePath): string
+    {
+        return sprintf('%s/%s/%s', $this->basePath, $this->getSiteFolder(), $relativePath);
+    }
+
+    public function getSharedPath(string $relativePath): string
+    {
+        return sprintf('%s/%s/shared/%s', $this->basePath, $this->getSiteFolder(), $relativePath);
+    }
+
+    public function hasRsyncInstalled(): bool
+    {
+        $result = Process::run('command -v rsync');
+
+        return $result->successful();
+    }
+
+    public function hasRemoteRsync(): bool
+    {
+        $result = Process::run(sprintf(
+            '%s "command -v rsync >/dev/null 2>&1"',
+            $this->getSshCommand()
+        ));
+
+        return $result->successful();
+    }
+
+    public function rsyncFromRemote(string $remotePath, string $localPath, bool $delete = true): ProcessResult
+    {
+        $source = sprintf('%s@%s:%s/', $this->user, $this->host, $remotePath);
+
+        return $this->runRsync($source, $localPath.'/', $delete);
+    }
+
+    public function rsyncToRemote(string $localPath, string $remotePath, bool $delete = false): ProcessResult
+    {
+        $destination = sprintf('%s@%s:%s/', $this->user, $this->host, $remotePath);
+
+        return $this->runRsync($localPath.'/', $destination, $delete);
+    }
+
+    private function runRsync(string $source, string $destination, bool $delete): ProcessResult
+    {
+        $deleteFlag = $delete ? '--delete ' : '';
+
+        $command = sprintf(
+            'rsync -az %s--itemize-changes --human-readable --progress --exclude ".gitignore" --exclude ".gitkeep" -e "ssh -p %d" %s %s',
+            $deleteFlag,
+            $this->port,
+            $source,
+            $destination
+        );
+
+        return Process::timeout(600)->run($command);
+    }
+
+    public function executeRemoteCommand(string $command): ProcessResult
+    {
+        return Process::timeout(120)->run(sprintf(
+            '%s "%s"',
+            $this->getSshCommand(),
+            addslashes($command)
+        ));
+    }
+
+    public function testConnection(): bool
+    {
+        $result = Process::timeout(10)->run(sprintf(
+            '%s "echo ok"',
+            $this->getSshCommand()
+        ));
+
+        return $result->successful() && str_contains($result->output(), 'ok');
+    }
+}

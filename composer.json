@@ -1,0 +1,55 @@
+{
+    "name": "nettt/nettt-tools",
+    "description": "Deployment scripts and AI skills for Laravel and Statamic projects",
+    "keywords": ["laravel", "statamic", "deployment", "tools"],
+    "license": "MIT",
+    "authors": [
+        {
+            "name": "Nettt",
+            "email": "info@nettt.nl"
+        }
+    ],
+    "require": {
+        "php": "^8.2",
+        "illuminate/support": "^12.0",
+        "illuminate/console": "^12.0",
+        "laravel/prompts": "^0.3"
+    },
+    "require-dev": {
+        "laravel/pint": "^1.18",
+        "orchestra/testbench": "^10.0",
+        "pestphp/pest": "^3.0"
+    },
+    "suggest": {
+        "aws/aws-sdk-php": "Required for Laravel Cloud bucket sync (^3.0)"
+    },
+    "autoload": {
+        "psr-4": {
+            "Nettt\\NetttTools\\": "src/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "Nettt\\NetttTools\\Tests\\": "tests/"
+        }
+    },
+    "extra": {
+        "laravel": {
+            "providers": [
+                "Nettt\\NetttTools\\NetttToolsServiceProvider"
+            ]
+        }
+    },
+    "scripts": {
+        "test": "pest",
+        "format": "pint"
+    },
+    "minimum-stability": "stable",
+    "prefer-stable": true,
+    "config": {
+        "sort-packages": true,
+        "allow-plugins": {
+            "pestphp/pest-plugin": true
+        }
+    }
+}

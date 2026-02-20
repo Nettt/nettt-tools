@@ -1,0 +1,336 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Nettt\NetttTools\Services;
+
+use Illuminate\Support\Facades\Process;
+use Nettt\NetttTools\Enums\ProjectType;
+use Nettt\NetttTools\Support\SharedPaths;
+
+use function Laravel\Prompts\error;
+use function Laravel\Prompts\info;
+use function Laravel\Prompts\warning;
+
+final class DeploymentService
+{
+    private string $owner;
+
+    private string $group;
+
+    private string $releasePath;
+
+    private string $baseDir;
+
+    private string $sharedDir;
+
+    public function __construct()
+    {
+        $this->owner = config('nettt-tools.owner', 'nettt');
+        $this->group = config('nettt-tools.group', 'nettt');
+        $this->releasePath = base_path();
+        $this->baseDir = dirname(dirname($this->releasePath));
+        $this->sharedDir = $this->baseDir.'/shared';
+    }
+
+    public function run(ProjectType $type): int
+    {
+        if (! $this->validateEnvironment()) {
+            return 1;
+        }
+
+        info(sprintf('Running deployment for %s project...', $type->value));
+        info(sprintf('Release path: %s', $this->releasePath));
+
+        return $type->isStatamic()
+            ? $this->deployStatamic()
+            : $this->deployLaravel();
+    }
+
+    public function optimize(ProjectType $type): int
+    {
+        if (! $this->validateEnvironment()) {
+            return 1;
+        }
+
+        info('Running optimization tasks...');
+        info(sprintf('Release path: %s', $this->releasePath));
+
+        if ($type->isStatamic()) {
+            $this->clearStaticCache();
+            info('Removed Statamic static cache...');
+        }
+
+        if (! $this->runArtisanCommand('php artisan optimize:clear')) {
+            return 1;
+        }
+
+        if (! $this->runArtisanCommand('php artisan optimize')) {
+            return 1;
+        }
+
+        if ($type->isStatamic()) {
+            if (! $this->runArtisanCommand('php please stache:warm')) {
+                return 1;
+            }
+
+            if ($this->hasFullStaticCaching()) {
+                $this->warmStaticCache();
+                info('Warm static cache');
+            }
+        }
+
+        info('Optimization complete.');
+
+        return 0;
+    }
+
+    private function deployStatamic(): int
+    {
+        $sharedPaths = SharedPaths::statamic();
+
+        $this->ensureDirectory($this->sharedDir);
+
+        foreach ($sharedPaths as $path) {
+            $this->linkToShared($path);
+        }
+
+        $this->fixPermissions();
+
+        $this->ensurePublicSymlink();
+
+        $this->runNpmBuild();
+
+        $this->runTests();
+
+        $this->fixFinalPermissions();
+
+        info('Statamic deployment complete.');
+
+        return 0;
+    }
+
+    private function deployLaravel(): int
+    {
+        info('Running database migrations...');
+        Process::path($this->releasePath)->run('php artisan migrate --force');
+
+        $this->runNpmBuild();
+
+        $this->runTests();
+
+        $this->fixFinalPermissions();
+
+        info('Laravel deployment complete.');
+
+        return 0;
+    }
+
+    private function linkToShared(string $relativePath): void
+    {
+        $sharedTarget = $this->sharedDir.'/'.$relativePath;
+        $releaseSrc = $this->releasePath.'/'.$relativePath;
+
+        if (is_dir($sharedTarget)) {
+            if ($this->isEmptyDirectory($sharedTarget) && is_dir($releaseSrc) && ! is_link($releaseSrc)) {
+                $this->rsyncAll($releaseSrc, $sharedTarget);
+            }
+
+            if (file_exists($releaseSrc) || is_link($releaseSrc)) {
+                $this->removeRecursive($releaseSrc);
+            }
+
+            $this->ensureDirectory(dirname($releaseSrc));
+            symlink($sharedTarget, $releaseSrc);
+            $this->chown($releaseSrc);
+            info(sprintf('Linked %s to existing shared dir', $relativePath));
+
+            return;
+        }
+
+        $this->ensureDirectory($sharedTarget);
+
+        if (is_dir($releaseSrc) && ! is_link($releaseSrc)) {
+            $this->rsyncAll($releaseSrc, $sharedTarget);
+            $this->removeRecursive($releaseSrc);
+        }
+
+        $this->ensureDirectory(dirname($releaseSrc));
+        symlink($sharedTarget, $releaseSrc);
+        $this->chown($releaseSrc);
+
+        info(sprintf('Initialized shared and linked %s', $relativePath));
+    }
+
+    private function ensurePublicSymlink(): void
+    {
+        $rootPublic = $this->baseDir.'/public';
+        $currentPublic = $this->baseDir.'/current/public';
+
+        if (! is_link($rootPublic) || realpath($rootPublic) !== $currentPublic) {
+            warning('Root public is not correctly symlinked. Replacing with symlink to current/public.');
+
+            if (file_exists($rootPublic)) {
+                $this->removeRecursive($rootPublic);
+            }
+
+            if (is_dir($currentPublic)) {
+                symlink($currentPublic, $rootPublic);
+                $this->chown($rootPublic);
+                info(sprintf('Created symlink: %s -> %s', $rootPublic, $currentPublic));
+            } else {
+                warning(sprintf('Cannot create symlink: %s does not exist.', $currentPublic));
+            }
+        } else {
+            info('Root public already correctly symlinked to current/public.');
+        }
+    }
+
+    private function runNpmBuild(): void
+    {
+        info('Running npm install and build...');
+        Process::path($this->releasePath)->timeout(300)->run('npm install');
+        $result = Process::path($this->releasePath)->timeout(300)->run('npm run build');
+
+        if ($result->successful()) {
+            $this->chownRecursive($this->releasePath.'/node_modules');
+            $this->chownRecursive($this->releasePath.'/public/build');
+            info('NPM build completed.');
+        } else {
+            warning('NPM build completed with warnings.');
+        }
+    }
+
+    private function runTests(): void
+    {
+        info('Running deployment tests...');
+        $result = Process::path($this->releasePath)->run('php artisan test --group=deploy --stop-on-failure');
+
+        if ($result->successful()) {
+            info('Deployment tests passed.');
+        } else {
+            warning('Deployment tests completed with issues.');
+        }
+    }
+
+    private function clearStaticCache(): void
+    {
+        $staticPath = $this->releasePath.'/public/static';
+
+        if (! is_dir($staticPath)) {
+            return;
+        }
+
+        info('Clearing static cache...');
+        Process::run(sprintf('rm -rf %s/*', escapeshellarg($staticPath)));
+        info('Static cache cleared.');
+    }
+
+    private function warmStaticCache(): void
+    {
+        info('Warming static cache...');
+        Process::path($this->releasePath)->timeout(600)->run('php artisan statamic:static:warm');
+        info('Static cache warmed.');
+    }
+
+    private function hasFullStaticCaching(): bool
+    {
+        return config('statamic.static_caching.strategy') === 'full';
+    }
+
+    private function fixPermissions(): void
+    {
+        $this->setPermissions($this->sharedDir, 'Fixing shared directory permissions...');
+    }
+
+    private function fixFinalPermissions(): void
+    {
+        $this->setPermissions($this->releasePath, 'Setting final permissions...', makeArtisanExecutable: true);
+
+        info(sprintf('Final permissions set to %s:%s', $this->owner, $this->group));
+    }
+
+    private function setPermissions(string $path, string $message, bool $makeArtisanExecutable = false): void
+    {
+        info($message);
+        $this->chownRecursive($path);
+        // Use + instead of \; to batch chmod operations (much faster)
+        Process::run(sprintf('find %s -type d -exec chmod 775 {} +', escapeshellarg($path)));
+        Process::run(sprintf('find %s -type f -exec chmod 664 {} +', escapeshellarg($path)));
+
+        if ($makeArtisanExecutable) {
+            Process::run(sprintf('chmod +x %s/artisan', escapeshellarg($path)));
+        }
+    }
+
+    private function runArtisanCommand(string $command): bool
+    {
+        $result = Process::path($this->releasePath)->run($command);
+
+        if (! $result->successful()) {
+            error(sprintf('%s failed: %s', $command, $result->errorOutput()));
+
+            return false;
+        }
+
+        info($command);
+
+        return true;
+    }
+
+    private function validateEnvironment(): bool
+    {
+        if (! app()->environment('production')) {
+            error('Deployment tasks can only be run in production environment.');
+
+            return false;
+        }
+
+        return true;
+    }
+
+    private function ensureDirectory(string $path): void
+    {
+        if (! is_dir($path)) {
+            mkdir($path, 0775, true);
+        }
+        $this->chown($path);
+    }
+
+    private function rsyncAll(string $src, string $dst): void
+    {
+        if (is_dir($src)) {
+            Process::run(sprintf('rsync -a %s/ %s/', escapeshellarg($src), escapeshellarg($dst)));
+            $this->chownRecursive($dst);
+        }
+    }
+
+    private function removeRecursive(string $path): void
+    {
+        if (is_link($path) || (file_exists($path) && ! is_dir($path))) {
+            unlink($path);
+
+            return;
+        }
+
+        if (is_dir($path)) {
+            Process::run(sprintf('rm -rf %s', escapeshellarg($path)));
+        }
+    }
+
+    private function chown(string $path): void
+    {
+        @chown($path, $this->owner);
+        @chgrp($path, $this->group);
+    }
+
+    private function chownRecursive(string $path): void
+    {
+        Process::run(sprintf('chown -R %s:%s %s', $this->owner, $this->group, escapeshellarg($path)));
+    }
+
+    private function isEmptyDirectory(string $path): bool
+    {
+        return is_dir($path) && count(scandir($path)) <= 2;
+    }
+}

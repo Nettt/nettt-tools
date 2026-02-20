@@ -1,0 +1,77 @@
+# Changelog
+
+## 2026-02-20
+
+- Verbeterd: Verwijderen van legacy bestanden tijdens installatie werkt nu alleen voor Statamic projecten (voor Laravel wordt dit later toegevoegd)
+- Verbeterd: Package kan nu direct via composer geïnstalleerd worden zonder handmatig een VCS repository toe te voegen
+- Verbeterd: Boost wordt nu altijd als laatste stap uitgevoerd tijdens installatie
+- Verbeterd: Dubbele boost:update overgeslagen als deze al via composer hook wordt uitgevoerd
+- Opgeschoond: Codebase vereenvoudigd en dubbele code verwijderd
+
+## 2026-02-19
+
+- Fix: Standaard gedeelde paden (zoals public/assets) worden nu altijd meegenomen bij deployment, ook als de config niet up-to-date is
+
+## 2026-02-12
+
+- Nieuw: `resources/users` map wordt nu ook gedeeld tussen releases bij deployment van Statamic projecten
+- Fix: Naam en metadata-indeling van de PHP guidelines skill gecorrigeerd
+
+## 2026-02-10
+
+- Nieuw: PHP & Laravel coding guidelines (gebaseerd op Spatie) toegevoegd als AI skill met referentiedocumentatie
+
+## 2026-02-09
+
+- Verbeterd: Statamic 6 upgrade skill uitgebreid met uitgebreide Vue 3 migratie-handleiding en component-overzicht
+
+## 2026-02-06
+
+- Verbeterd: Static cache warming weer ingeschakeld tijdens deployment voor Statamic projecten
+- Nieuw: Stache cache wordt nu automatisch opgewarmd tijdens deployment
+- Fix: Stache warming draait nu alleen voor Statamic projecten (gebruikt `php please` i.p.v. `php artisan`)
+
+## 2026-02-05
+
+- Nieuw: Lokale dependencies worden automatisch bijgewerkt (composer update, npm update, npm build) tijdens installatie
+- Nieuw: Optionele installatie van Laravel Boost tijdens `nettt:install` voor AI-ondersteuning
+- Nieuw: AI skills kunnen direct gepubliceerd worden als Laravel Boost niet geïnstalleerd wordt
+- Nieuw: `nettt:start --install-skills` optie om AI skills te publiceren naar het project
+- Nieuw: Dev optie in het lokale menu om snel te starten met ontwikkelen (composer update, npm update, npm run dev)
+- Nieuw: Ondersteuning voor non-Laravel projecten met beperkt menu (alleen dev en skills opties)
+- Verbeterd: Skills publiceren overschrijft alleen geselecteerde skills, andere skills blijven behouden
+- Documentatie: Overzicht van alle beschikbare AI skills toegevoegd aan de README
+- Nieuw: Nettt-offer skill voor het genereren van professionele offertes voor websites, webshops en maatwerk applicaties
+- Nieuw: Statamic 6 upgrade skill met stapsgewijze handleiding en overzicht van alle breaking changes
+- Verbeterd: Statamic installatie verwijdert nu ook deploy.sh in de root directory
+- Verbeterd: Laravel Boost wordt nu automatisch geüpgraded naar versie 2+ als een oudere versie is geïnstalleerd
+- Verbeterd: Na installatie van Laravel Boost wordt automatisch boost:install of boost:update uitgevoerd
+- Verbeterd: Composer en npm updates verwijderd uit nettt:install (alleen beschikbaar via nettt:start dev optie)
+- Verbeterd: boost:update wordt nu automatisch uitgevoerd bij nettt:start en nettt:install wanneer boost.json aanwezig is
+- Verbeterd: Laravel Boost wordt nu altijd geïnstalleerd als versie 2 of hoger
+- Verbeterd: boost:install wordt nu altijd uitgevoerd als laatste stap van nettt:install
+- Nieuw: Statamic MCP wordt automatisch geïnstalleerd bij Statamic projecten met Laravel Boost
+- Verbeterd: Statamic 6 upgrade skill gebruikt nu direct composer require voor de upgrade
+- Nieuw: Release skill voor het maken van major, minor of bugfix releases met automatische versienummering
+- Verwijderd: Ingebouwde release functionaliteit en nettt-offer skill (vervangen door externe Claude Code skills)
+- Verbeterd: Dev optie voert nu npm run build uit in plaats van npm run dev
+- Verbeterd: Menu label van dev optie aangepast naar "run build"
+- Verbeterd: Release skill detecteert nu automatisch of versienummers met of zonder 'v' prefix worden gebruikt
+- Verbeterd: Deployment script toont nu duidelijkere voortgangsmeldingen zonder spinners
+- Verbeterd: Static cache warming tijdelijk uitgeschakeld tijdens deployment
+
+## 2026-02-04
+
+- Nieuw: Nettt-specifieke PHP coding guidelines als AI skill
+- Opgeschoond: Ongebruikte skills verwijderd
+- Verbeterd: Alle skill documentatie vertaald naar het Engels voor consistentie
+- Nieuw: Nettt Tools package voor Laravel en Statamic projecten
+- Nieuw: `nettt:start` commando met interactief menu voor deployment en synchronisatie
+- Nieuw: Content en database synchroniseren van productie naar lokaal (met automatische backup)
+- Nieuw: Content naar productie pushen voor Statamic projecten (met dubbele bevestiging en automatische backup)
+- Nieuw: Releases aanmaken met automatische versienummering en git tags
+- Nieuw: `nettt:install` commando als standaard eerste stap bij installatie
+- Nieuw: `nettt:install` verwijdert nu ook oude deployment scripts voor Laravel projecten (deploy.sh, dev.sh, gitdeploy.sh)
+- Nieuw: AI skills kunnen gepubliceerd worden naar projecten
+- Nieuw: Ondersteuning voor Laravel Cloud als deployment target naast eigen servers
+- Verbeterd: Statamic installatie verwijdert nu ook legacy scripts in de root directory (pullcontent.sh, pushcontent.sh, dev.sh)
