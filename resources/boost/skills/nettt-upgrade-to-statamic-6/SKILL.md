@@ -1,5 +1,5 @@
 ---
-name: nettt-statamic-6-upgrade
+name: nettt-upgrade-to-statamic-6
 description: Safe, controlled upgrade of Statamic 5 projects to Statamic 6. Works phase by phase with automatic validation and rollback capabilities. Handles Laravel 12, PHP 8.3+, Vue 3, and all breaking changes.
 ---
 

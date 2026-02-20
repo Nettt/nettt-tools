@@ -7,6 +7,9 @@
 - Verbeterd: Boost wordt nu altijd als laatste stap uitgevoerd tijdens installatie
 - Verbeterd: Dubbele boost:update overgeslagen als deze al via composer hook wordt uitgevoerd
 - Opgeschoond: Codebase vereenvoudigd en dubbele code verwijderd
+- Verbeterd: Documentatie volledig bijgewerkt en CLAUDE.md toegevoegd voor AI-agents
+- Opgeschoond: Oude prompts, ongebruikte scripts en verouderde skills verwijderd
+- Verbeterd: Upgrade skills hernoemd naar duidelijkere namen (nettt-upgrade-to-laravel-12, nettt-upgrade-to-statamic-6)
 
 ## 2026-02-19
 
