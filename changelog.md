@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-02-25
+
+- Nieuw: Todo skill toegevoegd waarmee AI-agents een gestructureerd plan met subtaken kan maken voor projecten
+
 ## 2026-02-20
 
 - Verbeterd: Verwijderen van legacy bestanden tijdens installatie werkt nu alleen voor Statamic projecten (voor Laravel wordt dit later toegevoegd)
