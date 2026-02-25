@@ -136,7 +136,10 @@ final class NetttStartCommand extends Command
             );
 
             info('Starting npm run build...');
-            Process::path(base_path())->tty()->run('npm run build');
+            $process = new \Symfony\Component\Process\Process(['npm', 'run', 'build'], base_path());
+            $process->setTty(\Symfony\Component\Process\Process::isTtySupported());
+            $process->setTimeout(null);
+            $process->run();
         }
 
         return self::SUCCESS;

@@ -3,6 +3,7 @@
 ## 2026-02-25
 
 - Nieuw: Todo skill toegevoegd waarmee AI-agents een gestructureerd plan met subtaken kan maken voor projecten
+- Verbeterd: Package kan nu ook geïnstalleerd worden in Laravel 11 projecten (naast Laravel 12)
 
 ## 2026-02-20
 
