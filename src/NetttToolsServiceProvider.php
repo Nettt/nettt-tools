@@ -7,6 +7,7 @@ namespace Nettt\NetttTools;
 use Illuminate\Support\ServiceProvider;
 use Nettt\NetttTools\Commands\NetttInstallCommand;
 use Nettt\NetttTools\Commands\NetttStartCommand;
+use Nettt\NetttTools\Commands\NetttTestMailCommand;
 use Nettt\NetttTools\Commands\NetttUpdateCommand;
 use Nettt\NetttTools\Enums\DeploymentTarget;
 use Nettt\NetttTools\Services\DeploymentService;
@@ -44,9 +45,12 @@ final class NetttToolsServiceProvider extends ServiceProvider
             ], 'nettt-tools-config');
 
             $this->commands([
+                // Deployment commands
                 NetttInstallCommand::class,
                 NetttStartCommand::class,
                 NetttUpdateCommand::class,
+                // Test commands
+                NetttTestMailCommand::class,
             ]);
         }
     }
