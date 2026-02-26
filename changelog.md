@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-02-26
+
+- Nieuw: `nettt:test-mail` commando toegevoegd om de mailconfiguratie te testen door een testmail te versturen
+
 ## 2026-02-25
 
 - Nieuw: Todo skill toegevoegd waarmee AI-agents een gestructureerd plan met subtaken kan maken voor projecten
