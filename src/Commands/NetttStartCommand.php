@@ -7,7 +7,6 @@ namespace Nettt\NetttTools\Commands;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Process;
-use Nettt\NetttTools\Enums\DeploymentTarget;
 use Nettt\NetttTools\Enums\Environment;
 use Nettt\NetttTools\Enums\ProjectType;
 use Nettt\NetttTools\Services\DeploymentService;
@@ -46,11 +45,9 @@ final class NetttStartCommand extends Command
 
         $env = $detector->detectEnvironment();
         $type = $detector->detectProjectType();
-        $target = $detector->detectDeploymentTarget();
 
         info(sprintf('Environment: %s', $env->value));
         info(sprintf('Project Type: %s', $type->value));
-        info(sprintf('Deployment Target: %s', $target->value));
 
         if ($this->option('dev') && $env->isLocal()) {
             return $this->runDev();
@@ -67,7 +64,7 @@ final class NetttStartCommand extends Command
         }
 
         return match ($env) {
-            Environment::Local => $this->localMenu($sync, $skills, $type, $target),
+            Environment::Local => $this->localMenu($sync, $skills, $type),
             Environment::Production => $this->productionMenu($deployment, $type),
         };
     }
@@ -93,22 +90,15 @@ final class NetttStartCommand extends Command
         SyncService $sync,
         SkillsPublisher $skills,
         ProjectType $type,
-        DeploymentTarget $target
     ): int {
-        $options = [
-            'dev' => 'Start development (update dependencies & run build)',
-            'pull' => $this->getPullLabel($target),
-        ];
-
-        if ($type->isStatamic()) {
-            $options['push'] = $this->getPushLabel($target);
-        }
-
-        $options['skills'] = 'Publish AI skills';
-
         $action = select(
             label: 'What would you like to do?',
-            options: $options
+            options: [
+                'dev' => 'Start development (update dependencies & run build)',
+                'pull' => 'Pull content/database from production',
+                'push' => 'Push content/database to production',
+                'skills' => 'Publish AI skills',
+            ]
         );
 
         return match ($action) {
@@ -161,22 +151,6 @@ final class NetttStartCommand extends Command
             'deploy' => $deployment->run($type),
             'optimize' => $deployment->optimize($type),
             default => 0,
-        };
-    }
-
-    private function getPullLabel(DeploymentTarget $target): string
-    {
-        return match ($target) {
-            DeploymentTarget::LaravelCloud => 'Pull content/database from Laravel Cloud',
-            DeploymentTarget::SelfHosted => 'Pull content/database from production',
-        };
-    }
-
-    private function getPushLabel(DeploymentTarget $target): string
-    {
-        return match ($target) {
-            DeploymentTarget::LaravelCloud => 'Push content to Laravel Cloud',
-            DeploymentTarget::SelfHosted => 'Push content to production',
         };
     }
 }

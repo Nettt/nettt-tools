@@ -68,3 +68,9 @@ it('self hosted strategy has statamic sync methods', function () {
     expect($reflection->hasMethod('pushAssets'))->toBeTrue();
     expect($reflection->hasMethod('createRemoteBackup'))->toBeTrue();
 });
+
+it('sync strategy interface has pushDatabase method', function () {
+    $reflection = new ReflectionClass(SyncStrategy::class);
+
+    expect($reflection->hasMethod('pushDatabase'))->toBeTrue();
+});

@@ -63,3 +63,4 @@ it('builds correct shared path', function () {
 
     expect($connection->getSharedPath('content'))->toBe('/srv/www/sites/my-site/shared/content');
 });
+

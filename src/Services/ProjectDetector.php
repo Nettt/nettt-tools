@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Nettt\NetttTools\Services;
 
-use Nettt\NetttTools\Enums\DeploymentTarget;
 use Nettt\NetttTools\Enums\Environment;
 use Nettt\NetttTools\Enums\ProjectType;
 
@@ -29,17 +28,6 @@ final class ProjectDetector
         }
 
         return $this->autoDetectProjectType();
-    }
-
-    public function detectDeploymentTarget(): DeploymentTarget
-    {
-        $configured = config('nettt-tools.deployment_target');
-
-        if ($configured !== null && $target = DeploymentTarget::tryFrom($configured)) {
-            return $target;
-        }
-
-        return $this->autoDetectDeploymentTarget();
     }
 
     public function isLaravelProject(): bool
@@ -77,20 +65,5 @@ final class ProjectDetector
 
         return isset($composer['require'][$package])
             || isset($composer['require-dev'][$package]);
-    }
-
-    private function autoDetectDeploymentTarget(): DeploymentTarget
-    {
-        if ($this->hasLaravelCloudConfig()) {
-            return DeploymentTarget::LaravelCloud;
-        }
-
-        return DeploymentTarget::SelfHosted;
-    }
-
-    private function hasLaravelCloudConfig(): bool
-    {
-        return config('nettt-tools.laravel_cloud.bucket.name') !== null
-            || config('nettt-tools.laravel_cloud.database.url') !== null;
     }
 }

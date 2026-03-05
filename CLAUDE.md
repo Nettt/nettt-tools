@@ -9,12 +9,12 @@ Laravel package providing deployment scripts and AI skills for Laravel and Stata
 ```
 src/
   Commands/          # Artisan commands (NetttInstallCommand, NetttStartCommand, NetttUpdateCommand)
-  Enums/             # Environment, ProjectType, DeploymentTarget
+  Enums/             # Environment, ProjectType
   Services/          # ProjectDetector, DeploymentService, SyncService, SkillsPublisher
   Strategies/
     Install/         # InstallStrategy interface + Statamic/Laravel implementations
-    Sync/            # SyncStrategy interface + SelfHosted/LaravelCloud implementations
-  Support/           # RemoteConnection, CloudBucketConnection, CloudDatabaseConnection, SharedPaths, ComposerScripts
+    Sync/            # SyncStrategy interface + SelfHostedSyncStrategy
+  Support/           # RemoteConnection, SharedPaths, ComposerScripts
   NetttToolsServiceProvider.php
 tests/
   Feature/           # Command tests
@@ -58,3 +58,6 @@ Architecture tests enforce: strict types, final classes, correct inheritance, no
 - `nettt:update` skips `boost:update` if it's already in the project's `post-update-cmd` (avoids double execution)
 - Legacy file removal during install only works for Statamic projects (Laravel is TODO)
 - `ComposerScripts` support class centralizes all `composer.json` script manipulation
+- Deployment targets are self-hosted only (vm06) — Laravel Cloud support was removed
+- Push and pull (assets + database) works for both Statamic and Laravel projects
+- Database sync uses `mysqldump`/`mysql` via SSH (remote uses `sudo`, reads DB name from `.env`)
