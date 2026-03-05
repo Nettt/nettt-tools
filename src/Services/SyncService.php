@@ -156,7 +156,7 @@ final class SyncService
         }
 
         $result = spin(
-            callback: fn () => Process::path(base_path())->run(
+            callback: fn () => Process::path(base_path())->timeout(300)->run(
                 sprintf('tar -czf %s %s 2>/dev/null || true', $backupFile, implode(' ', $existingPaths))
             ),
             message: 'Creating backup...'

@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-03-05 (patch)
+
+- Fix: Timeout verhoogd voor lokale backup bij sync (60s → 300s) om grote storage mappen te ondersteunen
+
 ## 2026-03-05
 
 - Nieuw: Content en database pushen naar productie werkt nu ook voor Laravel projecten (was alleen Statamic)
