@@ -33,39 +33,6 @@ return [
 
     /*
     |--------------------------------------------------------------------------
-    | Deployment Target
-    |--------------------------------------------------------------------------
-    |
-    | Override automatic deployment target detection. Leave null for auto-detection.
-    | Options: 'self-hosted', 'laravel-cloud'
-    |
-    */
-    'deployment_target' => env('NETTT_DEPLOYMENT_TARGET'),
-
-    /*
-    |--------------------------------------------------------------------------
-    | Laravel Cloud Configuration
-    |--------------------------------------------------------------------------
-    |
-    | Configure Laravel Cloud bucket and database connection details for syncing
-    | content and assets when using Laravel Cloud as deployment target.
-    |
-    */
-    'laravel_cloud' => [
-        'bucket' => [
-            'name' => env('LARAVEL_CLOUD_BUCKET_NAME'),
-            'region' => env('LARAVEL_CLOUD_BUCKET_REGION', 'eu-central-1'),
-            'endpoint' => env('LARAVEL_CLOUD_BUCKET_ENDPOINT'),
-            'access_key' => env('LARAVEL_CLOUD_BUCKET_ACCESS_KEY'),
-            'secret_key' => env('LARAVEL_CLOUD_BUCKET_SECRET_KEY'),
-        ],
-        'database' => [
-            'url' => env('LARAVEL_CLOUD_DATABASE_URL'),
-        ],
-    ],
-
-    /*
-    |--------------------------------------------------------------------------
     | Owner and Group
     |--------------------------------------------------------------------------
     |
@@ -85,13 +52,13 @@ return [
     |
     | Default statamic_paths: content, public/assets, resources/blueprints/forms,
     |   resources/forms, resources/users, users
-    | Default storage_paths: storage/form_data, storage/forms
+    | Default statamic_storage_paths: storage/form_data, storage/forms
     | Default laravel_paths: storage/app/public
     |
     */
     'shared' => [
         'statamic_paths' => [],
-        'storage_paths' => [],
+        'statamic_storage_paths' => [],
         'laravel_paths' => [],
     ],
 

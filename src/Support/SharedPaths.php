@@ -15,7 +15,7 @@ final class SharedPaths
         'users',
     ];
 
-    private const DEFAULT_STORAGE_PATHS = [
+    private const DEFAULT_STATAMIC_STORAGE_PATHS = [
         'storage/form_data',
         'storage/forms',
     ];
@@ -35,9 +35,9 @@ final class SharedPaths
     /**
      * @return array<string>
      */
-    public static function storage(): array
+    public static function statamicStorage(): array
     {
-        return self::resolve('storage_paths', self::DEFAULT_STORAGE_PATHS);
+        return self::resolve('statamic_storage_paths', self::DEFAULT_STATAMIC_STORAGE_PATHS);
     }
 
     /**

@@ -14,13 +14,9 @@ interface SyncStrategy
 
     public function pullDatabase(): int;
 
-    public function supportsAssetPush(): bool;
+    public function pushDatabase(): int;
 
-    public function supportsDatabasePull(): bool;
-
-    public function supportsRemoteBackup(): bool;
-
-    public function createRemoteBackup(): void;
+    public function createRemoteBackup(ProjectType $type): void;
 
     public function validateConnection(): bool;
 }

@@ -54,7 +54,7 @@ final class SyncService
             return $result;
         }
 
-        if ($this->strategy->supportsDatabasePull() && ! $type->isStatamic()) {
+        if (! $type->isStatamic()) {
             if (confirm(
                 label: 'Would you like to pull the database as well?',
                 default: false,
@@ -75,18 +75,6 @@ final class SyncService
 
     public function push(ProjectType $type): int
     {
-        if (! $type->isStatamic()) {
-            error('Push is only supported for Statamic projects.');
-
-            return 1;
-        }
-
-        if (! $this->strategy->supportsAssetPush()) {
-            error('Push is not supported for this deployment target.');
-
-            return 1;
-        }
-
         if (! $this->validateEnvironment()) {
             return 1;
         }
@@ -116,11 +104,34 @@ final class SyncService
             return 0;
         }
 
-        if ($this->strategy->supportsRemoteBackup()) {
-            $this->strategy->createRemoteBackup();
+        $this->strategy->createRemoteBackup($type);
+
+        $result = $this->strategy->pushAssets($type);
+
+        if ($result !== 0) {
+            return $result;
         }
 
-        return $this->strategy->pushAssets($type);
+        if (! $type->isStatamic()) {
+            if (confirm(
+                label: 'Would you like to push the database as well?',
+                default: false,
+                hint: 'This will replace the remote database with your local database.'
+            )) {
+                if (confirm(
+                    label: 'FINAL WARNING: This will REPLACE the production database. Are you absolutely sure?',
+                    default: false
+                )) {
+                    $dbResult = $this->strategy->pushDatabase();
+
+                    if ($dbResult !== 0) {
+                        error('Failed to push database.');
+                    }
+                }
+            }
+        }
+
+        return 0;
     }
 
     private function createBackup(ProjectType $type): void
@@ -133,7 +144,7 @@ final class SyncService
         $this->ensureDirectoryExists($backupDir);
 
         $paths = $type->isStatamic()
-            ? array_merge(SharedPaths::statamic(), SharedPaths::storage())
+            ? array_merge(SharedPaths::statamic(), SharedPaths::statamicStorage())
             : SharedPaths::laravel();
 
         $existingPaths = array_filter($paths, fn ($path) => file_exists(base_path($path)));

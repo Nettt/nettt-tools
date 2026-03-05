@@ -2,7 +2,6 @@
 
 declare(strict_types=1);
 
-use Nettt\NetttTools\Enums\DeploymentTarget;
 use Nettt\NetttTools\Enums\Environment;
 use Nettt\NetttTools\Enums\ProjectType;
 use Nettt\NetttTools\Services\ProjectDetector;
@@ -61,61 +60,6 @@ it('ignores invalid configured project type', function () {
     $detector = new ProjectDetector;
 
     expect($detector->detectProjectType())->toBe(ProjectType::Laravel);
-});
-
-it('uses configured deployment target when set to self-hosted', function () {
-    config()->set('nettt-tools.deployment_target', 'self-hosted');
-
-    $detector = new ProjectDetector;
-
-    expect($detector->detectDeploymentTarget())->toBe(DeploymentTarget::SelfHosted);
-});
-
-it('uses configured deployment target when set to laravel-cloud', function () {
-    config()->set('nettt-tools.deployment_target', 'laravel-cloud');
-
-    $detector = new ProjectDetector;
-
-    expect($detector->detectDeploymentTarget())->toBe(DeploymentTarget::LaravelCloud);
-});
-
-it('defaults to self-hosted when deployment target is not configured', function () {
-    config()->set('nettt-tools.deployment_target', null);
-    config()->set('nettt-tools.laravel_cloud.bucket.name', null);
-    config()->set('nettt-tools.laravel_cloud.database.url', null);
-
-    $detector = new ProjectDetector;
-
-    expect($detector->detectDeploymentTarget())->toBe(DeploymentTarget::SelfHosted);
-});
-
-it('auto-detects laravel cloud when bucket is configured', function () {
-    config()->set('nettt-tools.deployment_target', null);
-    config()->set('nettt-tools.laravel_cloud.bucket.name', 'my-bucket');
-
-    $detector = new ProjectDetector;
-
-    expect($detector->detectDeploymentTarget())->toBe(DeploymentTarget::LaravelCloud);
-});
-
-it('auto-detects laravel cloud when database url is configured', function () {
-    config()->set('nettt-tools.deployment_target', null);
-    config()->set('nettt-tools.laravel_cloud.bucket.name', null);
-    config()->set('nettt-tools.laravel_cloud.database.url', 'mysql://user:pass@host:3306/db');
-
-    $detector = new ProjectDetector;
-
-    expect($detector->detectDeploymentTarget())->toBe(DeploymentTarget::LaravelCloud);
-});
-
-it('ignores invalid configured deployment target', function () {
-    config()->set('nettt-tools.deployment_target', 'invalid');
-    config()->set('nettt-tools.laravel_cloud.bucket.name', null);
-    config()->set('nettt-tools.laravel_cloud.database.url', null);
-
-    $detector = new ProjectDetector;
-
-    expect($detector->detectDeploymentTarget())->toBe(DeploymentTarget::SelfHosted);
 });
 
 it('has isLaravelProject method that returns boolean', function () {

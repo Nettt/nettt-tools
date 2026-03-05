@@ -87,22 +87,12 @@ final class DeploymentService
 
     private function deployStatamic(): int
     {
-        $sharedPaths = SharedPaths::statamic();
-
-        $this->ensureDirectory($this->sharedDir);
-
-        foreach ($sharedPaths as $path) {
-            $this->linkToShared($path);
-        }
-
-        $this->fixPermissions();
+        $this->linkSharedPaths(SharedPaths::statamic());
 
         $this->ensurePublicSymlink();
 
         $this->runNpmBuild();
-
         $this->runTests();
-
         $this->fixFinalPermissions();
 
         info('Statamic deployment complete.');
@@ -112,18 +102,32 @@ final class DeploymentService
 
     private function deployLaravel(): int
     {
+        $this->linkSharedPaths(SharedPaths::laravel());
+
         info('Running database migrations...');
         Process::path($this->releasePath)->run('php artisan migrate --force');
 
         $this->runNpmBuild();
-
         $this->runTests();
-
         $this->fixFinalPermissions();
 
         info('Laravel deployment complete.');
 
         return 0;
+    }
+
+    /**
+     * @param  array<string>  $paths
+     */
+    private function linkSharedPaths(array $paths): void
+    {
+        $this->ensureDirectory($this->sharedDir);
+
+        foreach ($paths as $path) {
+            $this->linkToShared($path);
+        }
+
+        $this->fixPermissions();
     }
 
     private function linkToShared(string $relativePath): void

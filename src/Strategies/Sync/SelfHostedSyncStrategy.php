@@ -28,28 +28,32 @@ final class SelfHostedSyncStrategy implements SyncStrategy
 
     public function pushAssets(ProjectType $type): int
     {
-        if (! $type->isStatamic()) {
-            return 1;
-        }
-
-        return $this->pushStatamic();
+        return $type->isStatamic()
+            ? $this->pushStatamic()
+            : $this->pushLaravel();
     }
 
     public function pullDatabase(): int
     {
-        $timestamp = date('Y-m-d_H-i-s');
-        $dumpFile = sprintf('/tmp/%s_dump_%s.sql', $this->remote->getSiteFolder(), $timestamp);
+        $dumpFile = $this->dumpFilePath('dump');
+        $localDb = $this->localDatabaseName();
 
         info('Creating database dump on remote server...');
 
         $remoteDumpResult = spin(
             callback: fn () => $this->remote->executeRemoteCommand(
-                sprintf('cd %s/current && php artisan db:dump --path=%s', $this->remote->getRemotePath(''), $dumpFile)
+                sprintf(
+                    'cd %s/current && source .env && sudo mysqldump $DB_DATABASE --single-transaction --quick > %s',
+                    $this->remote->getRemotePath(''),
+                    $dumpFile
+                )
             ),
             message: 'Creating remote database dump...'
         );
 
         if (! $remoteDumpResult->successful()) {
+            $this->cleanupRemoteDumpFile($dumpFile);
+
             return 1;
         }
 
@@ -61,19 +65,22 @@ final class SelfHostedSyncStrategy implements SyncStrategy
         );
 
         if (! $downloadResult->successful()) {
+            $this->cleanupDumpFile($dumpFile);
+
             return 1;
         }
 
         info('Importing database dump locally...');
 
         $importResult = spin(
-            callback: fn () => Process::run(sprintf('php artisan db:import %s', $dumpFile)),
+            callback: fn () => Process::run(sprintf('mysql %s < %s', escapeshellarg($localDb), escapeshellarg($dumpFile))),
             message: 'Importing database...'
         );
 
+        $this->cleanupDumpFile($dumpFile);
+
         if ($importResult->successful()) {
             info('Database imported successfully.');
-            @unlink($dumpFile);
 
             return 0;
         }
@@ -81,19 +88,63 @@ final class SelfHostedSyncStrategy implements SyncStrategy
         return 1;
     }
 
-    public function supportsAssetPush(): bool
+    public function pushDatabase(): int
     {
-        return true;
-    }
+        $dumpFile = $this->dumpFilePath('push');
+        $localDb = $this->localDatabaseName();
 
-    public function supportsDatabasePull(): bool
-    {
-        return true;
-    }
+        info('Creating local database dump...');
 
-    public function supportsRemoteBackup(): bool
-    {
-        return true;
+        $dumpResult = spin(
+            callback: fn () => Process::run(sprintf(
+                'mysqldump %s --single-transaction --quick > %s',
+                escapeshellarg($localDb),
+                escapeshellarg($dumpFile)
+            )),
+            message: 'Dumping local database...'
+        );
+
+        if (! $dumpResult->successful()) {
+            @unlink($dumpFile);
+
+            return 1;
+        }
+
+        info('Uploading database dump to remote server...');
+
+        $uploadResult = spin(
+            callback: fn () => $this->remote->rsyncToRemote($dumpFile, $dumpFile, delete: false),
+            message: 'Uploading database dump...'
+        );
+
+        if (! $uploadResult->successful()) {
+            @unlink($dumpFile);
+
+            return 1;
+        }
+
+        info('Importing database on remote server...');
+
+        $importResult = spin(
+            callback: fn () => $this->remote->executeRemoteCommand(
+                sprintf(
+                    'cd %s/current && source .env && sudo mysql $DB_DATABASE < %s',
+                    $this->remote->getRemotePath(''),
+                    $dumpFile
+                )
+            ),
+            message: 'Importing database on remote server...'
+        );
+
+        $this->cleanupDumpFile($dumpFile);
+
+        if ($importResult->successful()) {
+            info('Database pushed successfully.');
+
+            return 0;
+        }
+
+        return 1;
     }
 
     public function validateConnection(): bool
@@ -105,11 +156,14 @@ final class SelfHostedSyncStrategy implements SyncStrategy
         return $this->hasRemoteRsync();
     }
 
-    public function createRemoteBackup(): void
+    public function createRemoteBackup(ProjectType $type): void
     {
         $timestamp = date('Y-m-d_H-i-s');
         $backupName = sprintf('content-backup-%s.tar.gz', $timestamp);
-        $sharedPaths = SharedPaths::statamic();
+
+        $sharedPaths = $type->isStatamic()
+            ? SharedPaths::statamic()
+            : SharedPaths::laravel();
 
         $command = sprintf(
             'cd %s/shared && tar -czf /tmp/%s %s 2>/dev/null || true',
@@ -133,7 +187,7 @@ final class SelfHostedSyncStrategy implements SyncStrategy
     private function pullStatamic(): int
     {
         $sharedPaths = SharedPaths::statamic();
-        $storagePaths = SharedPaths::storage();
+        $storagePaths = SharedPaths::statamicStorage();
 
         info('Syncing Statamic content from production...');
 
@@ -161,6 +215,21 @@ final class SelfHostedSyncStrategy implements SyncStrategy
         }
 
         info('Laravel content synced successfully.');
+
+        return 0;
+    }
+
+    private function pushLaravel(): int
+    {
+        $paths = SharedPaths::laravel();
+
+        info('Pushing Laravel assets to production...');
+
+        foreach ($paths as $path) {
+            $this->pushSharedPath($path);
+        }
+
+        info('Laravel assets pushed successfully.');
 
         return 0;
     }
@@ -274,6 +343,27 @@ final class SelfHostedSyncStrategy implements SyncStrategy
         } else {
             warning('Failed to clear remote static cache.');
         }
+    }
+
+    private function localDatabaseName(): string
+    {
+        return config('database.connections.mysql.database');
+    }
+
+    private function dumpFilePath(string $prefix): string
+    {
+        return sprintf('/tmp/%s_%s_%s.sql', $this->remote->getSiteFolder(), $prefix, date('Y-m-d_H-i-s'));
+    }
+
+    private function cleanupDumpFile(string $dumpFile): void
+    {
+        @unlink($dumpFile);
+        $this->cleanupRemoteDumpFile($dumpFile);
+    }
+
+    private function cleanupRemoteDumpFile(string $dumpFile): void
+    {
+        $this->remote->executeRemoteCommand(sprintf('rm -f %s', $dumpFile));
     }
 
     private function hasRemoteRsync(): bool

@@ -9,16 +9,12 @@ use Nettt\NetttTools\Commands\NetttInstallCommand;
 use Nettt\NetttTools\Commands\NetttStartCommand;
 use Nettt\NetttTools\Commands\NetttTestMailCommand;
 use Nettt\NetttTools\Commands\NetttUpdateCommand;
-use Nettt\NetttTools\Enums\DeploymentTarget;
 use Nettt\NetttTools\Services\DeploymentService;
 use Nettt\NetttTools\Services\ProjectDetector;
 use Nettt\NetttTools\Services\SkillsPublisher;
 use Nettt\NetttTools\Services\SyncService;
-use Nettt\NetttTools\Strategies\Sync\LaravelCloudSyncStrategy;
 use Nettt\NetttTools\Strategies\Sync\SelfHostedSyncStrategy;
 use Nettt\NetttTools\Strategies\Sync\SyncStrategy;
-use Nettt\NetttTools\Support\CloudBucketConnection;
-use Nettt\NetttTools\Support\CloudDatabaseConnection;
 use Nettt\NetttTools\Support\RemoteConnection;
 
 final class NetttToolsServiceProvider extends ServiceProvider
@@ -28,7 +24,6 @@ final class NetttToolsServiceProvider extends ServiceProvider
         $this->mergeConfigFrom(__DIR__.'/../config/nettt-tools.php', 'nettt-tools');
 
         $this->registerRemoteConnection();
-        $this->registerCloudConnections();
         $this->registerSyncStrategy();
 
         $this->app->singleton(ProjectDetector::class);
@@ -66,31 +61,8 @@ final class NetttToolsServiceProvider extends ServiceProvider
         ));
     }
 
-    private function registerCloudConnections(): void
-    {
-        $this->app->singleton(CloudBucketConnection::class, fn () => new CloudBucketConnection(
-            bucket: config('nettt-tools.laravel_cloud.bucket.name'),
-            region: config('nettt-tools.laravel_cloud.bucket.region', 'eu-central-1'),
-            endpoint: config('nettt-tools.laravel_cloud.bucket.endpoint'),
-            accessKey: config('nettt-tools.laravel_cloud.bucket.access_key'),
-            secretKey: config('nettt-tools.laravel_cloud.bucket.secret_key'),
-        ));
-
-        $this->app->singleton(CloudDatabaseConnection::class, fn () => new CloudDatabaseConnection(
-            databaseUrl: config('nettt-tools.laravel_cloud.database.url'),
-        ));
-    }
-
     private function registerSyncStrategy(): void
     {
-        $this->app->singleton(SyncStrategy::class, function ($app) {
-            $detector = $app->make(ProjectDetector::class);
-            $target = $detector->detectDeploymentTarget();
-
-            return match ($target) {
-                DeploymentTarget::LaravelCloud => $app->make(LaravelCloudSyncStrategy::class),
-                DeploymentTarget::SelfHosted => $app->make(SelfHostedSyncStrategy::class),
-            };
-        });
+        $this->app->singleton(SyncStrategy::class, SelfHostedSyncStrategy::class);
     }
 }

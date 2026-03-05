@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-03-05
+
+- Nieuw: Content en database pushen naar productie werkt nu ook voor Laravel projecten (was alleen Statamic)
+- Nieuw: Database synchronisatie (pull en push) via mysqldump/mysql voor self-hosted projecten
+- Nieuw: Gedeelde mappen (storage/app/public) worden nu automatisch gekoppeld bij Laravel deployments
+- Verwijderd: Laravel Cloud ondersteuning verwijderd (alleen self-hosted via vm06)
+- Opgeschoond: Code vereenvoudigd en dubbele code verwijderd na review
+
 ## 2026-02-26
 
 - Nieuw: `nettt:test-mail` commando toegevoegd om de mailconfiguratie te testen door een testmail te versturen
