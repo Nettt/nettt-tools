@@ -8,6 +8,7 @@
 - Verbeterd: Timeout voor bestandsoverdracht verhoogd van 10 naar 20 minuten
 - Fix: Lokale database sync gebruikt nu de juiste verbindingsinstellingen (host, poort, gebruiker) uit de Laravel configuratie
 - Fix: Database dump bestanden worden nu correct overgedragen via scp in plaats van rsync
+- Fix: Databasenaam op de server wordt nu betrouwbaar uitgelezen uit het .env bestand
 
 ## 2026-03-05 (patch)
 
