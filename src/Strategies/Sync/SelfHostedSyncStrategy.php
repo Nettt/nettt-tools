@@ -73,7 +73,7 @@ final class SelfHostedSyncStrategy implements SyncStrategy
         info('Importing database dump locally...');
 
         $importResult = spin(
-            callback: fn () => Process::run(sprintf('mysql %s < %s', escapeshellarg($localDb), escapeshellarg($dumpFile))),
+            callback: fn () => Process::run(sprintf('mysql %s %s < %s', $this->localMysqlFlags(), escapeshellarg($localDb), escapeshellarg($dumpFile))),
             message: 'Importing database...'
         );
 
@@ -97,7 +97,8 @@ final class SelfHostedSyncStrategy implements SyncStrategy
 
         $dumpResult = spin(
             callback: fn () => Process::run(sprintf(
-                'mysqldump %s --single-transaction --quick > %s',
+                'mysqldump %s %s --single-transaction --quick > %s',
+                $this->localMysqlFlags(),
                 escapeshellarg($localDb),
                 escapeshellarg($dumpFile)
             )),
@@ -352,6 +353,29 @@ final class SelfHostedSyncStrategy implements SyncStrategy
     private function localDatabaseName(): string
     {
         return config('database.connections.mysql.database');
+    }
+
+    private function localMysqlFlags(): string
+    {
+        $config = config('database.connections.mysql');
+
+        $flags = sprintf('-u %s', escapeshellarg($config['username'] ?? 'root'));
+
+        if (! empty($config['password'])) {
+            $flags .= sprintf(' -p%s', escapeshellarg($config['password']));
+        }
+
+        if (! empty($config['unix_socket'])) {
+            $flags .= sprintf(' --socket=%s', escapeshellarg($config['unix_socket']));
+        } elseif (! empty($config['host'])) {
+            $flags .= sprintf(' -h %s', escapeshellarg($config['host']));
+
+            if (! empty($config['port'])) {
+                $flags .= sprintf(' -P %s', escapeshellarg((string) $config['port']));
+            }
+        }
+
+        return $flags;
     }
 
     private function dumpFilePath(string $prefix): string
