@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-03-06
+
+- Nieuw: Polyscope configuratie toegevoegd voor lokale ontwikkeling met Herd
+
 ## 2026-03-05 (patch)
 
 - Fix: Timeout verhoogd voor lokale backup bij sync (60s → 300s) om grote storage mappen te ondersteunen
