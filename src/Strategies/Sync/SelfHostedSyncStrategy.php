@@ -105,6 +105,7 @@ final class SelfHostedSyncStrategy implements SyncStrategy
         );
 
         if (! $dumpResult->successful()) {
+            warning(sprintf('Failed to dump local database: %s', $dumpResult->errorOutput()));
             @unlink($dumpFile);
 
             return 1;
@@ -118,6 +119,7 @@ final class SelfHostedSyncStrategy implements SyncStrategy
         );
 
         if (! $uploadResult->successful()) {
+            warning(sprintf('Failed to upload database dump: %s', $uploadResult->errorOutput()));
             @unlink($dumpFile);
 
             return 1;
@@ -143,6 +145,8 @@ final class SelfHostedSyncStrategy implements SyncStrategy
 
             return 0;
         }
+
+        warning(sprintf('Failed to import database on remote: %s', $importResult->errorOutput()));
 
         return 1;
     }
