@@ -166,15 +166,19 @@ final class SelfHostedSyncStrategy implements SyncStrategy
         $timestamp = date('Y-m-d_H-i-s');
         $backupName = sprintf('content-backup-%s.tar.gz', $timestamp);
 
-        $sharedPaths = $type->isStatamic()
+        $paths = $type->isStatamic()
             ? SharedPaths::statamic()
             : SharedPaths::laravel();
 
+        $baseDir = $type->isStatamic()
+            ? sprintf('%s/shared', $this->remote->getRemotePath(''))
+            : sprintf('%s/current', $this->remote->getRemotePath(''));
+
         $command = sprintf(
-            'cd %s/shared && tar -czf /tmp/%s %s 2>/dev/null || true',
-            $this->remote->getRemotePath(''),
+            'cd %s && tar -czf /tmp/%s %s 2>/dev/null || true',
+            $baseDir,
             $backupName,
-            implode(' ', $sharedPaths)
+            implode(' ', $paths)
         );
 
         $result = spin(
@@ -231,7 +235,7 @@ final class SelfHostedSyncStrategy implements SyncStrategy
         info('Pushing Laravel assets to production...');
 
         foreach ($paths as $path) {
-            $this->pushSharedPath($path);
+            $this->pushStoragePath($path);
         }
 
         info('Laravel assets pushed successfully.');
@@ -293,6 +297,29 @@ final class SelfHostedSyncStrategy implements SyncStrategy
     {
         $localPath = base_path($relativePath);
         $remotePath = $this->remote->getSharedPath($relativePath);
+
+        if (! is_dir($localPath)) {
+            warning(sprintf('Local path does not exist: %s', $relativePath));
+
+            return;
+        }
+
+        $result = spin(
+            callback: fn () => $this->remote->rsyncToRemote($localPath, $remotePath, delete: true),
+            message: sprintf('Pushing %s...', $relativePath)
+        );
+
+        if ($result->successful()) {
+            info(sprintf('Pushed: %s', $relativePath));
+        } else {
+            warning(sprintf('Failed to push %s: %s', $relativePath, $result->errorOutput()));
+        }
+    }
+
+    private function pushStoragePath(string $relativePath): void
+    {
+        $localPath = base_path($relativePath);
+        $remotePath = $this->remote->getRemotePath($relativePath);
 
         if (! is_dir($localPath)) {
             warning(sprintf('Local path does not exist: %s', $relativePath));

@@ -9,6 +9,7 @@
 - Fix: Lokale database sync gebruikt nu de juiste verbindingsinstellingen (host, poort, gebruiker) uit de Laravel configuratie
 - Fix: Database dump bestanden worden nu correct overgedragen via scp in plaats van rsync
 - Fix: Databasenaam op de server wordt nu betrouwbaar uitgelezen uit het .env bestand
+- Fix: Laravel deployment maakt geen onnodige shared map meer aan voor storage (storage is al persistent tussen releases)
 
 ## 2026-03-05 (patch)
 

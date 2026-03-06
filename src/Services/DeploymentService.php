@@ -102,8 +102,6 @@ final class DeploymentService
 
     private function deployLaravel(): int
     {
-        $this->linkSharedPaths(SharedPaths::laravel());
-
         $this->ensurePublicSymlink();
 
         info('Running database migrations...');
