@@ -88,6 +88,34 @@ final class RemoteConnection
         return Process::timeout(1200)->run($command);
     }
 
+    public function scpToRemote(string $localPath, string $remotePath): ProcessResult
+    {
+        $command = sprintf(
+            'scp -P %d %s %s@%s:%s',
+            $this->port,
+            escapeshellarg($localPath),
+            $this->user,
+            $this->host,
+            escapeshellarg($remotePath)
+        );
+
+        return Process::timeout(600)->run($command);
+    }
+
+    public function scpFromRemote(string $remotePath, string $localPath): ProcessResult
+    {
+        $command = sprintf(
+            'scp -P %d %s@%s:%s %s',
+            $this->port,
+            $this->user,
+            $this->host,
+            escapeshellarg($remotePath),
+            escapeshellarg($localPath)
+        );
+
+        return Process::timeout(600)->run($command);
+    }
+
     public function executeRemoteCommand(string $command): ProcessResult
     {
         return Process::timeout(120)->run(sprintf(
