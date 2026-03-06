@@ -60,7 +60,7 @@ final class SelfHostedSyncStrategy implements SyncStrategy
         info('Downloading database dump...');
 
         $downloadResult = spin(
-            callback: fn () => $this->remote->rsyncFromRemote($dumpFile, $dumpFile, delete: false),
+            callback: fn () => $this->remote->scpFromRemote($dumpFile, $dumpFile),
             message: 'Downloading database dump...'
         );
 
@@ -115,7 +115,7 @@ final class SelfHostedSyncStrategy implements SyncStrategy
         info('Uploading database dump to remote server...');
 
         $uploadResult = spin(
-            callback: fn () => $this->remote->rsyncToRemote($dumpFile, $dumpFile, delete: false),
+            callback: fn () => $this->remote->scpToRemote($dumpFile, $dumpFile),
             message: 'Uploading database dump...'
         );
 

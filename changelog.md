@@ -7,6 +7,7 @@
 - Verbeterd: Database push bij Laravel projecten gebeurt nu automatisch zonder extra bevestiging
 - Verbeterd: Timeout voor bestandsoverdracht verhoogd van 10 naar 20 minuten
 - Fix: Lokale database sync gebruikt nu de juiste verbindingsinstellingen (host, poort, gebruiker) uit de Laravel configuratie
+- Fix: Database dump bestanden worden nu correct overgedragen via scp in plaats van rsync
 
 ## 2026-03-05 (patch)
 
