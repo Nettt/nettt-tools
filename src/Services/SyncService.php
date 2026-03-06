@@ -34,7 +34,7 @@ final class SyncService
         if (! confirm(
             label: 'This will download content from the production server and overwrite local files. Continue?',
             default: false,
-            hint: 'A backup will be offered before syncing.'
+            hint: 'A local backup will be offered before syncing.'
         )) {
             warning('Sync cancelled.');
 
@@ -43,7 +43,7 @@ final class SyncService
 
         if (confirm(
             label: 'Create a backup of local content before syncing?',
-            default: true
+            default: false
         )) {
             $this->createBackup($type);
         }
@@ -88,7 +88,7 @@ final class SyncService
         if (! confirm(
             label: 'Are you sure you want to push local content to production?',
             default: false,
-            hint: 'This is a destructive operation. A remote backup will be created first.'
+            hint: 'This is a destructive operation. A remote backup will be offered before pushing.'
         )) {
             warning('Push cancelled.');
 
@@ -104,7 +104,12 @@ final class SyncService
             return 0;
         }
 
-        $this->strategy->createRemoteBackup($type);
+        if (confirm(
+            label: 'Create a remote backup before pushing?',
+            default: false
+        )) {
+            $this->strategy->createRemoteBackup($type);
+        }
 
         $result = $this->strategy->pushAssets($type);
 

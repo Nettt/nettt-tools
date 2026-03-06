@@ -104,6 +104,8 @@ final class DeploymentService
     {
         $this->linkSharedPaths(SharedPaths::laravel());
 
+        $this->ensurePublicSymlink();
+
         info('Running database migrations...');
         Process::path($this->releasePath)->run('php artisan migrate --force');
 
