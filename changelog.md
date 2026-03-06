@@ -3,6 +3,9 @@
 ## 2026-03-06
 
 - Nieuw: Polyscope configuratie toegevoegd voor lokale ontwikkeling met Herd
+- Verbeterd: Bij Laravel projecten wordt de database nu als eerste gesynchroniseerd, daarna pas de bestanden
+- Verbeterd: Database push bij Laravel projecten gebeurt nu automatisch zonder extra bevestiging
+- Verbeterd: Timeout voor bestandsoverdracht verhoogd van 10 naar 20 minuten
 
 ## 2026-03-05 (patch)
 

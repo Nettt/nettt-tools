@@ -85,7 +85,7 @@ final class RemoteConnection
             $destination
         );
 
-        return Process::timeout(600)->run($command);
+        return Process::timeout(1200)->run($command);
     }
 
     public function executeRemoteCommand(string $command): ProcessResult

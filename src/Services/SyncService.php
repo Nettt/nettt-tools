@@ -48,12 +48,6 @@ final class SyncService
             $this->createBackup($type);
         }
 
-        $result = $this->strategy->pullAssets($type);
-
-        if ($result !== 0) {
-            return $result;
-        }
-
         if (! $type->isStatamic()) {
             if (confirm(
                 label: 'Would you like to pull the database as well?',
@@ -66,6 +60,12 @@ final class SyncService
                     error('Failed to pull database.');
                 }
             }
+        }
+
+        $result = $this->strategy->pullAssets($type);
+
+        if ($result !== 0) {
+            return $result;
         }
 
         $this->invalidateCache();
@@ -111,29 +111,20 @@ final class SyncService
             $this->strategy->createRemoteBackup($type);
         }
 
+        if (! $type->isStatamic()) {
+
+            $dbResult = $this->strategy->pushDatabase();
+
+            if ($dbResult !== 0) {
+                error('Failed to push database.');
+            }
+
+        }
+
         $result = $this->strategy->pushAssets($type);
 
         if ($result !== 0) {
             return $result;
-        }
-
-        if (! $type->isStatamic()) {
-            if (confirm(
-                label: 'Would you like to push the database as well?',
-                default: false,
-                hint: 'This will replace the remote database with your local database.'
-            )) {
-                if (confirm(
-                    label: 'FINAL WARNING: This will REPLACE the production database. Are you absolutely sure?',
-                    default: false
-                )) {
-                    $dbResult = $this->strategy->pushDatabase();
-
-                    if ($dbResult !== 0) {
-                        error('Failed to push database.');
-                    }
-                }
-            }
         }
 
         return 0;
