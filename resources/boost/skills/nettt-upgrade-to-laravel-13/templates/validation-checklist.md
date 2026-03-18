@@ -1,4 +1,4 @@
-# Upgrade Validation Checklist Template
+# Upgrade Validation Checklist - Laravel 13
 
 Copy and adjust for each upgrade project.
 
@@ -10,7 +10,7 @@ Copy and adjust for each upgrade project.
 |------|-------|
 | **Project Name** | |
 | **Upgrade Date** | |
-| **Upgrade Branch** | `upgrade/laravel-12-YYYYMMDD` |
+| **Upgrade Branch** | `upgrade/laravel-13-YYYYMMDD` |
 | **Database Backup** | |
 
 ---
@@ -19,12 +19,11 @@ Copy and adjust for each upgrade project.
 
 | Component | Before | After | Status |
 |-----------|--------|-------|--------|
-| PHP | | | |
-| Laravel | | 12.x | |
-| Nova | | 5.x | |
-| Livewire | | 4.x | |
-| Filament | | 5.x | |
-| Tailwind | | 4.x | |
+| PHP | | >= 8.3 | |
+| Laravel | 12.x | 13.x | |
+| PHPUnit | | 12.x | |
+| Pest | | 4.x | |
+| Tinker | | 3.x | |
 
 ---
 
@@ -33,6 +32,7 @@ Copy and adjust for each upgrade project.
 | Check | Status | Notes |
 |-------|--------|-------|
 | Git status clean | [ ] | |
+| PHP 8.3+ confirmed | [ ] | |
 | Upgrade branch created | [ ] | |
 | Database backup made | [ ] | |
 | Package compatibility checked | [ ] | |
@@ -50,82 +50,78 @@ Copy and adjust for each upgrade project.
 | Caches cleared | [ ] | |
 | npm install successful | [ ] | |
 | npm run build successful | [ ] | |
-| `php artisan --version` shows v12 | [ ] | |
+| `php artisan --version` shows v13 | [ ] | |
 | Homepage loads | [ ] | |
 | No PHP errors in logs | [ ] | |
 
 ---
 
-## Phase 1.5: Slim Skeleton
+## Phase 2: Security - CSRF Middleware
 
 | Check | Status | Notes |
 |-------|--------|-------|
-| Custom middleware identified | [ ] | |
-| bootstrap/app.php created | [ ] | |
-| routes/console.php updated | [ ] | |
-| bootstrap/providers.php created | [ ] | |
-| AppServiceProvider consolidated | [ ] | |
-| config/app.php simplified | [ ] | |
-| Old files removed | [ ] | |
-| Routes work | [ ] | |
-| Schedule commands visible | [ ] | |
+| VerifyCsrfToken references found | [ ] | |
+| Renamed to PreventRequestForgery | [ ] | |
+| bootstrap/app.php updated | [ ] | |
+| Route middleware references updated | [ ] | |
+| Test references updated | [ ] | |
+| Forms submit correctly | [ ] | |
+| Webhooks accessible | [ ] | |
 
 ---
 
-## Phase 2: Nova 5 (if applicable)
+## Phase 3: Cache & Session
 
 | Check | Status | Notes |
 |-------|--------|-------|
-| Nova packages updated | [ ] | |
-| eminiarts/nova-tabs removed | [ ] | |
-| Tabs migrated to Panels | [ ] | |
-| Static properties to methods | [ ] | |
-| Nova admin loads | [ ] | |
-| Resources visible | [ ] | |
-| Create/Edit works | [ ] | |
-| Flexible content blocks work | [ ] | |
-| Media uploads work | [ ] | |
+| serializable_classes added to config | [ ] | |
+| Cache prefix pinned in .env | [ ] | |
+| Session cookie pinned in .env | [ ] | |
+| Custom cache stores updated (touch) | [ ] | |
+| Cache operations work | [ ] | |
+| Sessions persist (login/logout) | [ ] | |
 
 ---
 
-## Phase 3: Livewire 4 (if applicable)
+## Phase 4: Eloquent & Database
 
 | Check | Status | Notes |
 |-------|--------|-------|
-| Livewire package updated | [ ] | |
-| Listeners to #[On()] attributes | [ ] | |
-| JavaScript events updated | [ ] | |
-| Components load | [ ] | |
-| Events trigger correctly | [ ] | |
-| Interactive elements work | [ ] | |
+| Model boot methods checked | [ ] | |
+| Polymorphic pivots verified | [ ] | |
+| DELETE with JOIN tested | [ ] | |
+| Container nullable injection checked | [ ] | |
+| Database operations work | [ ] | |
 
 ---
 
-## Phase 4: Filament 5 (if applicable)
+## Phase 5: Queue & Events
 
 | Check | Status | Notes |
 |-------|--------|-------|
-| Filament package updated | [ ] | |
-| Panel configuration updated | [ ] | |
-| Resources updated | [ ] | |
-| Admin panel loads | [ ] | |
-| CRUD operations work | [ ] | |
+| JobAttempted listeners updated | [ ] | |
+| QueueBusy listeners updated | [ ] | |
+| Custom queue drivers updated | [ ] | |
+| Queue jobs process correctly | [ ] | |
 
 ---
 
-## Phase 5: Tailwind 4 (if applicable)
+## Phase 6: Miscellaneous
 
 | Check | Status | Notes |
 |-------|--------|-------|
-| Tailwind v4 installed | [ ] | |
-| Configuration migrated | [ ] | |
-| npm run build successful | [ ] | |
-| Styling correct | [ ] | |
-| Dark mode works (if present) | [ ] | |
+| Domain route precedence checked | [ ] | |
+| Password reset subject updated | [ ] | |
+| Pagination views updated | [ ] | |
+| Js::from unicode checked | [ ] | |
+| Manager::extend callbacks checked | [ ] | |
+| String factory in tests checked | [ ] | |
+| Schedule deferral checked | [ ] | |
+| Contract methods added | [ ] | |
 
 ---
 
-## Phase 6: Final Testing
+## Phase 9: Final Testing
 
 ### Frontend
 

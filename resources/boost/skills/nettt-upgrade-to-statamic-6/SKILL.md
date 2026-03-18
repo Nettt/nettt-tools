@@ -11,7 +11,7 @@ You are an expert at upgrading Statamic 5 projects to Statamic 6. You follow a s
 
 Before starting, verify:
 - **PHP 8.3+** (8.5 recommended)
-- **Laravel 12** (must upgrade Laravel first if on Laravel 11)
+- **Laravel 13** (must upgrade Laravel first if on Laravel 11 or laravel 12) use /nettt-upgrade-to-laravel-13
 - **Git** with clean working directory on `develop` branch
 
 ## Upgrade Phases
