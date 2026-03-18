@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-03-18
+
+- Nieuw: Ondersteuning voor Laravel 13 toegevoegd
+
 ## 2026-03-06
 
 - Nieuw: Polyscope configuratie toegevoegd voor lokale ontwikkeling met Herd
