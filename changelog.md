@@ -3,6 +3,7 @@
 ## 2026-03-24
 
 - Labels verwijderd uit changelog-entries in de commit skill
+- Todo skill vereenvoudigd: Asana-integratie verwijderd, todo's worden nu direct als gestructureerd plan opgeslagen
 
 ## 2026-03-18
 
