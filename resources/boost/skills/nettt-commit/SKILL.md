@@ -59,6 +59,7 @@ Execute the following steps when this skill is invoked:
 2. Create a concise commit message in **English**
 3. The commit message should be descriptive and capture the essence of the changes
 4. Do not add a co-author
+5. **Skip the changelog update** (step 3) when the changes are not relevant for the client — for example: package updates (`composer.lock`, `package-lock.json`), changelog-only changes, CI/config tweaks, or other internal maintenance. In these cases, commit directly without a changelog entry.
 
 ## Step 5: Push to remote
 
