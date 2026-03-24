@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-03-24
+
+- Labels verwijderd uit changelog-entries in de commit skill
+
 ## 2026-03-18
 
 - Nieuw: Ondersteuning voor Laravel 13 toegevoegd

@@ -45,8 +45,12 @@ Execute the following steps when this skill is invoked:
 - Keep it short and concise (1-2 sentences max)
 - Focus on what the change means for the user/client, not on technical details
 - Avoid technical terms where possible
+- **Do NOT prefix entries with labels** like "Fix:", "Bugfix:", "New:", "Nieuw:", "Aangepast:", "Edit:", "Update:", or similar. Just describe the change directly.
 - Examples:
-  - Good: "Nieuw: gemiddelde orderwaarde en aantal producten per bestelling toegevoegd aan het maandoverzicht"
+  - Good: "Gemiddelde orderwaarde en aantal producten per bestelling toegevoegd aan het maandoverzicht"
+  - Good: "Probleem opgelost waarbij de zoekfunctie niet werkte op mobiel"
+  - Bad: "Nieuw: gemiddelde orderwaarde toegevoegd aan het maandoverzicht"
+  - Bad: "Fix: zoekfunctie werkte niet op mobiel"
   - Bad: "Refactored DashboardService getMonthlyRevenue method with subquery join"
 
 ## Step 4: Commit the changes
