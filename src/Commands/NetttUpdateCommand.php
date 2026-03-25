@@ -6,10 +6,9 @@ namespace Nettt\NetttTools\Commands;
 
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\File;
-use Illuminate\Support\Facades\Process;
 use Nettt\NetttTools\Support\ComposerScripts;
 
-use function Laravel\Prompts\spin;
+use function Laravel\Prompts\info;
 
 final class NetttUpdateCommand extends Command
 {
@@ -27,10 +26,25 @@ final class NetttUpdateCommand extends Command
             return self::SUCCESS;
         }
 
-        spin(
-            callback: fn () => Process::path(base_path())->run('php artisan boost:update'),
-            message: 'Updating Laravel Boost...'
-        );
+        info('Updating Laravel Boost...');
+
+        $process = new \Symfony\Component\Process\Process(['php', 'artisan', 'boost:update', '--ansi'], base_path());
+        $process->setTimeout(null);
+
+        if (\Symfony\Component\Process\Process::isTtySupported()) {
+            $process->setTty(true);
+            $process->run();
+        } else {
+            $process->run(function (string $type, string $output): void {
+                $this->output->write($output);
+            });
+        }
+
+        if ($process->getExitCode() !== 0) {
+            $this->components->error('Laravel Boost update failed with exit code ' . $process->getExitCode());
+
+            return self::FAILURE;
+        }
 
         return self::SUCCESS;
     }
