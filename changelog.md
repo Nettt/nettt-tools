@@ -3,6 +3,7 @@
 ## 2026-03-25
 
 - Verbeterd: Output van composer en npm commando's is nu zichtbaar tijdens het updaten, inclusief foutmeldingen en interactieve vragen
+- Verbeterd: Output van Laravel Boost update is nu ook zichtbaar in plaats van verborgen achter een spinner
 
 ## 2026-03-24
 
