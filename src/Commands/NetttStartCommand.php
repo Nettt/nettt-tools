@@ -6,7 +6,6 @@ namespace Nettt\NetttTools\Commands;
 
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\File;
-use Illuminate\Support\Facades\Process;
 use Nettt\NetttTools\Enums\Environment;
 use Nettt\NetttTools\Enums\ProjectType;
 use Nettt\NetttTools\Services\DeploymentService;
@@ -17,7 +16,6 @@ use Nettt\NetttTools\Support\ComposerScripts;
 
 use function Laravel\Prompts\info;
 use function Laravel\Prompts\select;
-use function Laravel\Prompts\spin;
 
 final class NetttStartCommand extends Command
 {
@@ -114,25 +112,53 @@ final class NetttStartCommand extends Command
     {
         ComposerScripts::ensureUpdateHookInstalled();
 
-        spin(
-            callback: fn () => Process::path(base_path())->run('composer update'),
-            message: 'Running composer update...'
-        );
+        info('Running composer update...');
+        $composerResult = $this->runInteractiveProcess(['composer', 'update']);
+
+        if ($composerResult !== 0) {
+            $this->components->error('Composer update failed with exit code ' . $composerResult);
+
+            return self::FAILURE;
+        }
 
         if (File::exists(base_path('package.json'))) {
-            spin(
-                callback: fn () => Process::path(base_path())->run('npm update'),
-                message: 'Running npm update...'
-            );
+            info('Running npm update...');
+            $npmResult = $this->runInteractiveProcess(['npm', 'update']);
+
+            if ($npmResult !== 0) {
+                $this->components->error('NPM update failed with exit code ' . $npmResult);
+
+                return self::FAILURE;
+            }
 
             info('Starting npm run build...');
-            $process = new \Symfony\Component\Process\Process(['npm', 'run', 'build'], base_path());
-            $process->setTty(\Symfony\Component\Process\Process::isTtySupported());
-            $process->setTimeout(null);
-            $process->run();
+            $buildResult = $this->runInteractiveProcess(['npm', 'run', 'build']);
+
+            if ($buildResult !== 0) {
+                $this->components->error('NPM build failed with exit code ' . $buildResult);
+
+                return self::FAILURE;
+            }
         }
 
         return self::SUCCESS;
+    }
+
+    private function runInteractiveProcess(array $command): int
+    {
+        $process = new \Symfony\Component\Process\Process($command, base_path());
+        $process->setTimeout(null);
+
+        if (\Symfony\Component\Process\Process::isTtySupported()) {
+            $process->setTty(true);
+            $process->run();
+        } else {
+            $process->run(function (string $type, string $output): void {
+                $this->output->write($output);
+            });
+        }
+
+        return $process->getExitCode();
     }
 
     private function productionMenu(
