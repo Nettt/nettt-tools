@@ -5,6 +5,7 @@
 - Opgelost: Permissiefout bij het bouwen van assets (Vite) tijdens deployment op de server
 - Opgelost: Foutmelding over ontbrekende boost-commando's op de productieomgeving
 - Verbeterd: Bij het deployen van Laravel-applicaties worden nu gedeelde mappen gekoppeld en de storage-symlink aangemaakt
+- Opgelost: Storage-symlink werkt nu correct bij deployments door te verwijzen via de current-map
 
 ## 2026-03-25
 
