@@ -194,6 +194,7 @@ final class DeploymentService
     {
         info('Running npm install and build...');
         Process::path($this->releasePath)->timeout(300)->run('npm install');
+        Process::path($this->releasePath)->run('chmod +x node_modules/.bin/*');
         $result = Process::path($this->releasePath)->timeout(300)->run('npm run build');
 
         if ($result->successful()) {
@@ -264,6 +265,11 @@ final class DeploymentService
 
         if ($makeArtisanExecutable) {
             Process::run(sprintf('chmod +x %s/artisan', escapeshellarg($path)));
+        }
+
+        $nodeBinPath = $path.'/node_modules/.bin';
+        if (is_dir($nodeBinPath)) {
+            Process::run(sprintf('chmod +x %s/*', escapeshellarg($nodeBinPath)));
         }
     }
 
