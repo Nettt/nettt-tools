@@ -22,6 +22,10 @@ final class NetttUpdateCommand extends Command
             return self::SUCCESS;
         }
 
+        if (! array_key_exists('boost:update', $this->getApplication()->all())) {
+            return self::SUCCESS;
+        }
+
         if (ComposerScripts::hasPostUpdateHook('boost:update')) {
             return self::SUCCESS;
         }

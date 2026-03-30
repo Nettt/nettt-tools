@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-03-30
+
+- Opgelost: Permissiefout bij het bouwen van assets (Vite) tijdens deployment op de server
+- Opgelost: Foutmelding over ontbrekende boost-commando's op de productieomgeving
+
 ## 2026-03-25
 
 - Verbeterd: Output van composer en npm commando's is nu zichtbaar tijdens het updaten, inclusief foutmeldingen en interactieve vragen

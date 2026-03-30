@@ -265,9 +265,18 @@ final class NetttInstallCommand extends Command
             return;
         }
 
+        if (! $this->commandExists('boost:install')) {
+            return;
+        }
+
         $this->newLine();
         info('Running boost:install...');
         $this->call('boost:install');
+    }
+
+    private function commandExists(string $command): bool
+    {
+        return array_key_exists($command, $this->getApplication()->all());
     }
 
     private function getExistingFiles(array $files): array
