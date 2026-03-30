@@ -109,8 +109,7 @@ final class DeploymentService
         info('Running database migrations...');
         Process::path($this->releasePath)->run('php artisan migrate --force');
 
-        info('Creating storage symlink...');
-        Process::path($this->releasePath)->run('php artisan storage:link');
+        $this->ensureStorageSymlink();
 
         $this->runNpmBuild();
         $this->runTests();
@@ -193,6 +192,21 @@ final class DeploymentService
         } else {
             info('Root public already correctly symlinked to current/public.');
         }
+    }
+
+    private function ensureStorageSymlink(): void
+    {
+        $publicStorage = $this->releasePath.'/public/storage';
+        $storageTarget = $this->baseDir.'/current/storage/app/public';
+
+        if (is_link($publicStorage)) {
+            unlink($publicStorage);
+        }
+
+        symlink($storageTarget, $publicStorage);
+        $this->chown($publicStorage);
+
+        info(sprintf('Created storage symlink: %s -> %s', $publicStorage, $storageTarget));
     }
 
     private function runNpmBuild(): void
