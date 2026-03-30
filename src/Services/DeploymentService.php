@@ -102,10 +102,15 @@ final class DeploymentService
 
     private function deployLaravel(): int
     {
+        $this->linkSharedPaths(SharedPaths::laravel());
+
         $this->ensurePublicSymlink();
 
         info('Running database migrations...');
         Process::path($this->releasePath)->run('php artisan migrate --force');
+
+        info('Creating storage symlink...');
+        Process::path($this->releasePath)->run('php artisan storage:link');
 
         $this->runNpmBuild();
         $this->runTests();
