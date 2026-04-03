@@ -61,3 +61,36 @@ Architecture tests enforce: strict types, final classes, correct inheritance, no
 - Deployment targets are self-hosted only (vm06) — Laravel Cloud support was removed
 - Push and pull (assets + database) works for both Statamic and Laravel projects
 - Database sync uses `mysqldump`/`mysql` via SSH (remote uses `sudo`, reads DB name from `.env`)
+
+## Updating Bundled Skills from Upstream
+
+Some skills in `resources/boost/skills/` are sourced from external repositories. To update them, fetch all files from the upstream repo and overwrite the local copies.
+
+### Upstream sources
+
+| Local skill directory | Upstream repository | Upstream path |
+|---|---|---|
+| `agent-browser` | `vercel-labs/agent-browser` | `skills/agent-browser` |
+| `spatie-laravel-php-standards` | `spatie/boost-spatie-guidelines` | `resources/boost/skills/spatie-laravel-php-standards` |
+
+### Update procedure
+
+```bash
+# 1. List upstream files (recursively for subdirs)
+gh api repos/<owner>/<repo>/contents/<path> --jq '.[].path'
+
+# 2. Fetch each file via GitHub API
+gh api repos/<owner>/<repo>/contents/<file-path> --jq '.content' | base64 -d > /tmp/upstream-file
+
+# 3. Overwrite local files and add any new files
+cp /tmp/upstream-file resources/boost/skills/<skill>/<file>
+
+# 4. Check for removed files upstream and delete locally
+# 5. Commit and release
+```
+
+### Important notes
+
+- Keep the local skill `name` in SKILL.md frontmatter in sync with the directory name
+- If upstream renames the skill, rename the local directory too and update all references (CLAUDE.md, other skills that depend on it)
+- After updating, check `git diff` to review changes before committing

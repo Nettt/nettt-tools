@@ -8,6 +8,6 @@ tags: php, laravel, nettt, coding standards
 
 ## Foundation
 
-This skill builds upon the **php-guidelines-from-spatie** skill. Follow the Spatie guidelines as the foundation first, then apply the Nettt-specific conventions below.
+This skill builds upon the **spatie-laravel-php-standards** skill. Follow the Spatie guidelines as the foundation first, then apply the Nettt-specific conventions below.
 
-> **Important:** Always use the `php-guidelines-from-spatie` skill as the basis for all PHP/Laravel code.
+> **Important:** Always use the `spatie-laravel-php-standards` skill as the basis for all PHP/Laravel code.
