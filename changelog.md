@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-04-03
+
+- Gitattributes toegevoegd zodat ontwikkelbestanden (tests, configuratie, changelog) niet meer meegeleverd worden bij installatie via Composer
+- Ongebruikte bestanden opgeruimd (env-voorbeeld en Herd-configuratie)
+
 ## 2026-03-30
 
 - Opgelost: Permissiefout bij het bouwen van assets (Vite) tijdens deployment op de server
