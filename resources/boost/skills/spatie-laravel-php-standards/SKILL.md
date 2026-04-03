@@ -1,9 +1,9 @@
 ---
-name: php-guidelines-from-spatie
+name: spatie-laravel-php-standards
 description: Apply Spatie's Laravel and PHP coding standards for any task that creates, edits, reviews, refactors, or formats Laravel/PHP code or Blade templates; use for controllers, Eloquent models, routes, config, validation, migrations, tests, and related files to align with Laravel conventions and PSR-12.
 license: MIT
 metadata:
-author: Spatie
+  author: Spatie
 ---
 
 # Spatie Laravel & PHP Guidelines

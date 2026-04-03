@@ -65,9 +65,9 @@ use Spatie\Url\Url;
 
 ```php
 /**
-* @param array<int, MyObject> $myArray
-* @param int $typedArgument
-*/
+ * @param array<int, MyObject> $myArray
+ * @param int $typedArgument
+ */
 function someFunction(array $myArray, int $typedArgument) {}
 ```
 
@@ -75,8 +75,8 @@ function someFunction(array $myArray, int $typedArgument) {}
 
 ```php
 /** @return array{
-first: SomeClass,
-second: SomeClass
+   first: SomeClass,
+   second: SomeClass
 } */
 ```
 
@@ -90,11 +90,11 @@ second: SomeClass
 ```php
 // Happy path last
 if (! $user) {
-return null;
+    return null;
 }
 
 if (! $user->isActive()) {
-return null;
+    return null;
 }
 
 // Process active user...
@@ -104,13 +104,13 @@ $name = $isFoo ? 'foo' : 'bar';
 
 // Multi-line ternary
 $result = $object instanceof Model
-? $object->name
-: 'A default value';
+    ? $object->name
+    : 'A default value';
 
 // Ternary instead of else
 $condition
-? $this->doSomething()
-: $this->doSomethingElse();
+    ? $this->doSomething()
+    : $this->doSomethingElse();
 ```
 
 ## Laravel Conventions
@@ -140,8 +140,8 @@ $condition
 
 ```php
 $items->each(function (Item $item) {
-$this->info("Processing item id `{$item->id}`...");
-$this->processItem($item);
+    $this->info("Processing item id `{$item->id}`...");
+    $this->processItem($item);
 });
 
 $this->comment("Processed {$items->count()} items.");
@@ -161,8 +161,8 @@ $this->comment("Processed {$items->count()} items.");
 // Single line with space after //
 
 /*
-* Multi-line blocks start with single *
-*/
+ * Multi-line blocks start with single *
+ */
 ```
 
 - Refactor comments into descriptive function names
@@ -179,9 +179,9 @@ $this->comment("Processed {$items->count()} items.");
 ```php
 public function rules()
 {
-return [
-'email' => ['required', 'email'],
-];
+    return [
+        'email' => ['required', 'email'],
+    ];
 }
 ```
 
@@ -189,7 +189,7 @@ return [
 
 ```php
 Validator::extend('organisation_type', function ($attribute, $value) {
-return OrganisationType::isValid($value);
+    return OrganisationType::isValid($value);
 });
 ```
 
@@ -199,7 +199,7 @@ return OrganisationType::isValid($value);
 
 ```blade
 @if($condition)
-Something
+    Something
 @endif
 ```
 

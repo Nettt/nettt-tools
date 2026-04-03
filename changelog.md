@@ -4,6 +4,9 @@
 
 - Gitattributes toegevoegd zodat ontwikkelbestanden (tests, configuratie, changelog) niet meer meegeleverd worden bij installatie via Composer
 - Ongebruikte bestanden opgeruimd (env-voorbeeld en Herd-configuratie)
+- Agent-browser en Spatie PHP-skills bijgewerkt naar de nieuwste versie van de originele bronnen
+- Spatie skill hernoemd naar spatie-laravel-php-standards (conform upstream)
+- Documentatie toegevoegd voor het bijwerken van skills vanuit externe bronnen
 
 ## 2026-03-30
 
