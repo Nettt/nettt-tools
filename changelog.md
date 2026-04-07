@@ -3,6 +3,7 @@
 ## 2026-04-07
 
 - Nieuw: Documentatie-skill toegevoegd waarmee automatisch volledige projectdocumentatie gegenereerd wordt voor ontwikkelaars en klanten
+- Verbeterd: Todo-skill controleert nu of de benodigde mappenstructuur (`prompts/todo`, `prompts/documentation`, `prompts/_finished`) aanwezig is en maakt deze indien nodig automatisch aan
 
 ## 2026-04-03
 
