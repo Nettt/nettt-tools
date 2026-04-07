@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-04-07
+
+- Nieuw: Documentatie-skill toegevoegd waarmee automatisch volledige projectdocumentatie gegenereerd wordt voor ontwikkelaars en klanten
+
 ## 2026-04-03
 
 - Gitattributes toegevoegd zodat ontwikkelbestanden (tests, configuratie, changelog) niet meer meegeleverd worden bij installatie via Composer
