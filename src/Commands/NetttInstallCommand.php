@@ -43,10 +43,6 @@ final class NetttInstallCommand extends Command
 
         $this->suggestLaravelBoost($type->isStatamic());
 
-        if (! $type->isStatamic()) {
-            warning('Legacy file removal for Laravel projects is not yet implemented.');
-        }
-
         $existingFiles = $this->getExistingFiles($strategy->getFilesToRemove());
         $existingDirectories = $this->getExistingDirectories($strategy->getDirectoriesToRemove());
 

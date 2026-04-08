@@ -56,7 +56,7 @@ Architecture tests enforce: strict types, final classes, correct inheritance, no
 
 - `boost:install` always runs last during `nettt:install` to ensure all packages are properly configured
 - `nettt:update` skips `boost:update` if it's already in the project's `post-update-cmd` (avoids double execution)
-- Legacy file removal during install only works for Statamic projects (Laravel is TODO)
+- Legacy file removal during install is comprehensive for Statamic projects; Laravel currently only removes `gitdeploy.sh` / `git-deploy.sh`
 - `ComposerScripts` support class centralizes all `composer.json` script manipulation
 - Deployment targets are self-hosted only (vm06) — Laravel Cloud support was removed
 - Push and pull (assets + database) works for both Statamic and Laravel projects
