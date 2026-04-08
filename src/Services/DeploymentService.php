@@ -107,7 +107,9 @@ final class DeploymentService
         $this->ensurePublicSymlink();
 
         info('Running database migrations...');
-        Process::path($this->releasePath)->run('php artisan migrate --force');
+        if (! $this->runArtisanCommand('php artisan migrate --force')) {
+            return 1;
+        }
 
         $this->ensureStorageSymlink();
 

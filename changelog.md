@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-04-08
+
+- Opgelost: Bij een mislukte database-migratie tijdens deployment (bijvoorbeeld door onjuiste database-gegevens) stopt het proces nu direct met een duidelijke foutmelding, in plaats van door te lopen tot aan de optimalisatiestap
+
 ## 2026-04-07
 
 - Nieuw: Documentatie-skill toegevoegd waarmee automatisch volledige projectdocumentatie gegenereerd wordt voor ontwikkelaars en klanten
