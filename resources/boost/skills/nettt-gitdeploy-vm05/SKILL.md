@@ -15,7 +15,16 @@ Deze skill bundelt het `gitdeploy.sh` script en gebruikt het om alle wijzigingen
 
 ## Stappen
 
-### Stap 1: Bepaal de basis (laatste release)
+### Stap 1: Controleer op niet-gecommitte wijzigingen
+
+1. Voer `git status` uit om te controleren of er nog niet-gecommitte wijzigingen zijn.
+2. Als er nog openstaande wijzigingen zijn:
+   - Meld dit aan de gebruiker.
+   - Roep de `/nettt-commit` skill aan om alle wijzigingen eerst te committen en te pushen.
+   - Wacht tot de commit is afgerond voordat je verder gaat.
+3. Pas daarna ga je door naar de volgende stap — anders worden niet-gecommitte wijzigingen niet meegenomen in de deploy bundel.
+
+### Stap 2: Bepaal de basis (laatste release)
 
 1. Haal de laatste release tag op:
    ```bash
@@ -24,13 +33,13 @@ Deze skill bundelt het `gitdeploy.sh` script en gebruikt het om alle wijzigingen
 2. Als er geen tag bestaat, vraag de gebruiker om een commit/tag/branch op te geven.
 3. Bevestig met de gebruiker welke basis gebruikt wordt vóór je verder gaat.
 
-### Stap 2: Ruim oud `gitdeploy.sh` script op
+### Stap 3: Ruim oud `gitdeploy.sh` script op
 
 1. Controleer of er een `gitdeploy.sh` (of `git-deploy.sh`) bestand in de project root staat.
 2. Als dit het geval is: verwijder het bestand. Het gebundelde script in de skill is de canonieke versie en een losse kopie in de root is overbodig en raakt mogelijk verouderd.
 3. Meld aan de gebruiker welk bestand is verwijderd.
 
-### Stap 3: Zorg dat `/deploy` in `.gitignore` staat
+### Stap 4: Zorg dat `/deploy` in `.gitignore` staat
 
 1. Lees `.gitignore` in de project root.
 2. Controleer of `/deploy` (of een equivalent zoals `deploy/`) al uitgesloten is.
@@ -40,7 +49,7 @@ Deze skill bundelt het `gitdeploy.sh` script en gebruikt het om alle wijzigingen
    ```
 4. Als er nog geen `.gitignore` bestaat, maak deze aan met deze regel.
 
-### Stap 4: Voer het gitdeploy script uit
+### Stap 5: Voer het gitdeploy script uit
 
 1. Het script is gebundeld bij deze skill onder `scripts/gitdeploy.sh`.
 2. Maak het script uitvoerbaar en voer het uit vanuit de project root, met de release tag als argument:
@@ -52,7 +61,7 @@ Deze skill bundelt het `gitdeploy.sh` script en gebruikt het om alle wijzigingen
    - `deleted.txt` met verwijderde paden (handmatig verwijderen via FTP)
    - `renames.txt` met hernoemde bestanden (oude paden blijven op server staan)
 
-### Stap 5: Rapporteer aan de gebruiker
+### Stap 6: Rapporteer aan de gebruiker
 
 1. Toon hoeveel bestanden zijn gekopieerd.
 2. Wijs op `deleted.txt` en `renames.txt` als deze bestaan — de gebruiker moet die paden handmatig op de server opruimen.
