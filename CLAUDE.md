@@ -70,7 +70,8 @@ Some skills in `resources/boost/skills/` are sourced from external repositories.
 
 | Local skill directory | Upstream repository | Upstream path |
 |---|---|---|
-| `agent-browser` | `vercel-labs/agent-browser` | `skills/agent-browser` |
+| `agent-browser` | `vercel-labs/agent-browser` | `resources/boost/skills/agent-browser` |
+| `frontend-design` | `anthropics/skills` | `resources/boost/skills/frontend-design` |
 | `spatie-laravel-php-standards` | `spatie/boost-spatie-guidelines` | `resources/boost/skills/spatie-laravel-php-standards` |
 
 ### Update procedure
