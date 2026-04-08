@@ -5,6 +5,7 @@
 - Opgelost: Bij een mislukte database-migratie tijdens deployment (bijvoorbeeld door onjuiste database-gegevens) stopt het proces nu direct met een duidelijke foutmelding, in plaats van door te lopen tot aan de optimalisatiestap
 - Nieuwe skill `nettt-gitdeploy-vm05` toegevoegd waarmee alle wijzigingen sinds de laatste release verzameld worden in een `deploy/` map, klaar om via FTP naar de server te uploaden
 - Verouderde `gitdeploy.sh` / `git-deploy.sh` scripts in de project root worden nu automatisch opgeruimd bij `nettt:install`, zowel voor Statamic- als Laravel-projecten
+- `nettt-gitdeploy-vm05` skill controleert nu eerst op niet-gecommitte wijzigingen en commit deze automatisch voordat de deploy bundel wordt samengesteld
 
 ## 2026-04-07
 
