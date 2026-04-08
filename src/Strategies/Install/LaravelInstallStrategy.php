@@ -9,7 +9,10 @@ final class LaravelInstallStrategy implements InstallStrategy
     /** @return array<string> */
     public function getFilesToRemove(): array
     {
-        return [];
+        return [
+            'gitdeploy.sh',
+            'git-deploy.sh',
+        ];
     }
 
     /** @return array<string> */

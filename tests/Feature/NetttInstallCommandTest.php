@@ -55,10 +55,11 @@ it('statamic strategy has correct migration message', function () {
     expect($strategy->getMigrationMessage())->toContain('shell scripts');
 });
 
-it('laravel strategy has no files to remove', function () {
+it('laravel strategy removes legacy gitdeploy scripts', function () {
     $strategy = new LaravelInstallStrategy;
 
-    expect($strategy->getFilesToRemove())->toBeEmpty();
+    expect($strategy->getFilesToRemove())->toContain('gitdeploy.sh');
+    expect($strategy->getFilesToRemove())->toContain('git-deploy.sh');
 });
 
 it('laravel strategy has no directories to remove', function () {

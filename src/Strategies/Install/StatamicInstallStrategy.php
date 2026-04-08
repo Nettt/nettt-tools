@@ -25,6 +25,8 @@ final class StatamicInstallStrategy implements InstallStrategy
             'release.sh',
             'commit.sh',
             'nettt',
+            'gitdeploy.sh',
+            'git-deploy.sh',
         ];
     }
 
