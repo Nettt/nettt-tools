@@ -1,6 +1,6 @@
 ---
 name: nettt-add-todo
-description: This skill create a todo for this project
+description: This skill creates a todo for this project
 license: MIT
 metadata:
     author: Nettt
@@ -8,30 +8,29 @@ metadata:
 
 # Nettt add todo
 
-Deze skill maakt een todo aan voor dit project. Dit werkt als volgt:
+This skill creates a todo for this project. It works as follows:
 
-1. **Controleer en maak indien nodig de directory structuur aan.** De todo's worden opgeslagen in een `prompts` directory in de root van het project met de volgende structuur:
+1. **Check and, if needed, create the directory structure.** Todos are stored in a `prompts` directory in the project root with the following structure:
 
    ```
    prompts/
-     _finished/      # Alle afgeronde todo-documenten
+     _finished/      # All finished todo documents
        .gitkeep
-     documentation/  # Alle benodigde info en context bij de todo's
+     documentation/  # All required info and context for the todos
        .gitkeep
-     todo/           # De actuele/openstaande todo's
+     todo/           # The current/open todos
        .gitkeep
    ```
 
-   Als deze structuur (of een van de subdirectories) nog niet bestaat, maak deze dan eerst aan. Elke directory moet een `.gitkeep` bestand bevatten zodat lege directories door git worden bijgehouden.
+   If this structure (or any of the subdirectories) does not yet exist, create it first. Each directory must contain a `.gitkeep` file so that empty directories are tracked by git.
 
-2. Gebruik de /plan modus
-3. Bekijk de input en maak een plan
-4. Schrijf de todo in het volgende format:
-   - **Titel:** Een duidelijke titel als heading (`# Plan: ...`)
-   - **Context:** Korte omschrijving van het probleem of de aanleiding (wat en waarom)
-   - **Changes:** Gedetailleerde technische omschrijving per wijziging, inclusief bestandslocaties en code-voorbeelden
-   - **Files Summary:** Tabel met alle betrokken bestanden en hun wijzigingen
-   - **Implementation Order:** Genummerde volgorde voor implementatie
-   - **Verification:** Stappen om te verifiëren dat de implementatie correct is
-5. Schrijf de todo weg naar `prompts/todo/YYYY-MM-DD_naam_van_todo.md`
-
+2. Use /plan mode
+3. Review the input and create a plan
+4. Write the todo in the following format:
+   - **Title:** A clear title as a heading (`# Plan: ...`)
+   - **Context:** Short description of the problem or motivation (what and why)
+   - **Changes:** Detailed technical description per change, including file locations and code examples
+   - **Files Summary:** Table with all affected files and their changes
+   - **Implementation Order:** Numbered order for implementation
+   - **Verification:** Steps to verify that the implementation is correct
+5. Write the todo to `prompts/todo/YYYY-MM-DD_name_of_todo.md`
