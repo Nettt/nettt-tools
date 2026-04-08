@@ -7,6 +7,9 @@
 - Verouderde `gitdeploy.sh` / `git-deploy.sh` scripts in de project root worden nu automatisch opgeruimd bij `nettt:install`, zowel voor Statamic- als Laravel-projecten
 - `nettt-gitdeploy-vm05` skill controleert nu eerst op niet-gecommitte wijzigingen en commit deze automatisch voordat de deploy bundel wordt samengesteld
 - Skills `nettt-add-todo` en `nettt-gitdeploy-vm05` vertaald naar het Engels voor consistente documentatie
+- `frontend-design` skill toegevoegd aan de lijst met skills die vanuit externe bronnen worden bijgewerkt
+- `agent-browser` skill bijgewerkt naar de nieuwste versie vanuit de upstream repository
+- Verouderde `seo-audit` skill verwijderd
 
 ## 2026-04-07
 
