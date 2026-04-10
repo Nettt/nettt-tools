@@ -123,9 +123,9 @@ final class NetttLaunchCommand extends Command
             $this->newLine();
             info('=== Dry-run summary ===');
             info('The following steps would be executed:');
-            info("1. Server: sudo sh /root/addsite.sh {$domain} {$slug}");
+            info("1. Server: sudo sh /home/nettt/addsite.sh {$domain} {$slug}");
             if ($createDatabase) {
-                info("2. Server: sudo sh /root/create-db.sh {$dbName}");
+                info("2. Server: sudo sh /home/nettt/create-db.sh {$dbName}");
             }
             info('3. Envoyer: Create project with repo '.$repository);
             info("4. Envoyer: Add server VM06 with path {$deploymentPath}");
@@ -265,7 +265,7 @@ final class NetttLaunchCommand extends Command
     private function setupServer(RemoteConnection $remote, string $domain, string $slug, bool $createDatabase, ?string $dbName, ?array &$dbCredentials): bool
     {
         info("Creating site on vm06: {$domain}...");
-        $result = $remote->executeRemoteCommand("sudo sh /root/addsite.sh {$domain} {$slug}");
+        $result = $remote->executeRemoteCommand("sudo sh /home/nettt/addsite.sh {$domain} {$slug}");
 
         $this->line($result->output());
 
@@ -284,7 +284,7 @@ final class NetttLaunchCommand extends Command
         if ($createDatabase && $dbName !== null) {
             $this->newLine();
             info("Creating database: {$dbName}...");
-            $result = $remote->executeRemoteCommand("sudo sh /root/create-db.sh {$dbName}");
+            $result = $remote->executeRemoteCommand("sudo sh /home/nettt/create-db.sh {$dbName}");
 
             $output = $result->output();
             $this->line($output);

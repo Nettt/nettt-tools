@@ -121,7 +121,7 @@ Show a summary:
 Show what will happen:
 ```
 🖥️  SERVER ACTION:
-    Command: sudo sh /root/addsite.sh {slug}.n3ttt.nl {slug}
+    Command: sudo sh /home/nettt/addsite.sh {slug}.n3ttt.nl {slug}
     This creates: directory, nginx config, PHP-FPM pool, SSL certificate, cron job
 ```
 
@@ -129,7 +129,7 @@ Ask: **"May I create the site on vm06?"** — Wait for confirmation.
 
 Execute:
 ```bash
-ssh -p 22222 nettt@vm06.nettt.nl "sudo sh /root/addsite.sh {slug}.n3ttt.nl {slug}"
+ssh -p 22222 nettt@vm06.nettt.nl "sudo sh /home/nettt/addsite.sh {slug}.n3ttt.nl {slug}"
 ```
 
 **Show the full output.** Check if the command was successful (exit code 0). On error: **STOP** and show the error message.
@@ -141,7 +141,7 @@ Only execute if the user chose "yes" for database creation.
 Show:
 ```
 🗄️  DATABASE ACTION:
-    Command: sudo sh /root/create-db.sh {slug}_cms
+    Command: sudo sh /home/nettt/create-db.sh {slug}_cms
     This creates: MySQL database, user and password
 ```
 
@@ -149,7 +149,7 @@ Ask: **"May I create the database?"** — Wait for confirmation.
 
 Execute:
 ```bash
-ssh -p 22222 nettt@vm06.nettt.nl "sudo sh /root/create-db.sh {slug}_cms"
+ssh -p 22222 nettt@vm06.nettt.nl "sudo sh /home/nettt/create-db.sh {slug}_cms"
 ```
 
 **Show the full output.** Parse the DB credentials from the output (DB_DATABASE, DB_USERNAME, DB_PASSWORD) and save them for later use.
