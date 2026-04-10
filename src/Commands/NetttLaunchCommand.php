@@ -155,12 +155,6 @@ final class NetttLaunchCommand extends Command
             return self::FAILURE;
         }
 
-        if (! confirm('Server setup is complete. Continue with Envoyer?')) {
-            $this->showCompletedSteps();
-
-            return self::SUCCESS;
-        }
-
         // 5. Envoyer setup
         $this->newLine();
         info('=== Envoyer Setup ===');
@@ -172,12 +166,6 @@ final class NetttLaunchCommand extends Command
             $this->showCompletedSteps();
 
             return self::FAILURE;
-        }
-
-        if (! confirm('Envoyer setup is complete. Continue with environment and deployment?')) {
-            $this->showCompletedSteps();
-
-            return self::SUCCESS;
         }
 
         // 6. Environment setup
@@ -198,24 +186,19 @@ final class NetttLaunchCommand extends Command
         // 7. First deployment
         $this->newLine();
         info('=== First Deployment ===');
+        $this->runFirstDeployment($envoyer, $projectData);
 
-        if (confirm('Start first deployment? This creates the directory structure on the server.')) {
-            $this->runFirstDeployment($envoyer, $projectData);
-        }
+        // 8. Auto-deploy
+        $this->newLine();
+        $this->enableAutoDeploy($envoyer, $projectData);
 
-        // 8. Push content
+        // 9. Push content
         $this->newLine();
         info('=== Content Push ===');
-        warning('Wait for the first deployment to finish in Envoyer before pushing content.');
+        warning('Waiting for first deployment to finish...');
 
-        if (confirm('Push local content to production now? (database + files)', default: false)) {
+        if (confirm('Push local content to production? (database + files)')) {
             $this->pushContent($projectType);
-        }
-
-        // 9. Auto-deploy
-        $this->newLine();
-        if (confirm('Enable push-to-deploy?', default: true)) {
-            $this->enableAutoDeploy($envoyer, $projectData);
         }
 
         // 10. Summary
@@ -401,16 +384,6 @@ final class NetttLaunchCommand extends Command
         $this->newLine();
         info('Environment variables for Envoyer:');
         $this->line($envContent);
-        $this->newLine();
-
-        warning('Review the environment above. Only non-default, project-specific variables are included.');
-
-        if (! confirm('Set environment in Envoyer?', default: true)) {
-            warning('Environment skipped. Set this up manually via Envoyer.');
-            $this->completedSteps[] = 'Environment SKIPPED — set up manually';
-
-            return true;
-        }
 
         try {
             $envoyer->updateEnvironment(
