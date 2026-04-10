@@ -6,8 +6,10 @@ namespace Nettt\NetttTools\Commands;
 
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\File;
+use Nettt\NetttTools\Enums\ProjectType;
 use Nettt\NetttTools\Exceptions\EnvoyerApiException;
 use Nettt\NetttTools\Services\EnvoyerService;
+use Nettt\NetttTools\Strategies\Sync\SyncStrategy;
 use Nettt\NetttTools\Support\RemoteConnection;
 
 use function Laravel\Prompts\confirm;
@@ -201,10 +203,14 @@ final class NetttLaunchCommand extends Command
             $this->runFirstDeployment($envoyer, $projectData);
         }
 
-        // 8. Content push reminder
+        // 8. Push content
         $this->newLine();
-        info('After a successful deployment, push local content with:');
-        info('  php artisan nettt:start → Push content');
+        info('=== Content Push ===');
+        warning('Wait for the first deployment to finish in Envoyer before pushing content.');
+
+        if (confirm('Push local content to production now? (database + files)', default: false)) {
+            $this->pushContent($projectType);
+        }
 
         // 9. Auto-deploy
         $this->newLine();
@@ -548,6 +554,34 @@ final class NetttLaunchCommand extends Command
         } catch (EnvoyerApiException $e) {
             warning('Failed to start deployment: '.$e->getMessage());
             warning('Start the deployment manually via Envoyer.');
+        }
+    }
+
+    private function pushContent(string $projectType): void
+    {
+        $strategy = app(SyncStrategy::class);
+        $type = ProjectType::from($projectType);
+
+        if ($type->isLaravel()) {
+            info('Pushing database to production...');
+            $dbResult = $strategy->pushDatabase();
+
+            if ($dbResult === 0) {
+                $this->line('✓ Database pushed to production');
+                $this->completedSteps[] = 'Database pushed to production';
+            } else {
+                warning('Failed to push database.');
+            }
+        }
+
+        info('Pushing files to production...');
+        $assetResult = $strategy->pushAssets($type);
+
+        if ($assetResult === 0) {
+            $this->line('✓ Files pushed to production');
+            $this->completedSteps[] = 'Files pushed to production';
+        } else {
+            warning('Failed to push files.');
         }
     }
 

@@ -322,6 +322,53 @@ curl -s -X POST \
 
 Show: "✓ Deployment started — check status at: https://envoyer.io/projects/{project_id}"
 
+## Step 11b: Push content to production
+
+**Wait for the first deployment to finish before proceeding.** Check the deployment status:
+```bash
+curl -s -H "Authorization: Bearer {token}" -H "Accept: application/json" \
+  https://envoyer.io/api/projects/{project_id}/deployments
+```
+Wait until `last_deployment_status` is `finished`.
+
+Once the deployment is finished, ask: **"Push local content to production now? This pushes database and files."**
+
+If yes:
+
+### For Laravel projects: push database first
+```bash
+# Dump local database
+mysqldump -u {local_db_user} {local_db_name} --single-transaction --quick > /tmp/push_db.sql
+
+# Upload to server
+scp -P 22222 /tmp/push_db.sql nettt@vm06.nettt.nl:/tmp/push_db.sql
+
+# Import on server
+ssh -p 22222 nettt@vm06.nettt.nl "DB_DATABASE=$(grep -oP '^DB_DATABASE=\K.*' /srv/www/sites/{slug}.n3ttt.nl/shared/.env) && sudo mysql \$DB_DATABASE < /tmp/push_db.sql"
+
+# Cleanup
+rm /tmp/push_db.sql
+ssh -p 22222 nettt@vm06.nettt.nl "rm /tmp/push_db.sql"
+```
+
+### Push files (all project types)
+```bash
+rsync -az --itemize-changes --human-readable --progress \
+  --exclude ".gitignore" --exclude ".gitkeep" \
+  -e "ssh -p 22222" \
+  storage/app/public/ nettt@vm06.nettt.nl:/srv/www/sites/{slug}.n3ttt.nl/shared/storage/app/public/
+```
+
+For **Statamic** projects, also push content directories:
+```bash
+rsync -az --itemize-changes --human-readable --progress \
+  --exclude ".gitignore" --exclude ".gitkeep" \
+  -e "ssh -p 22222" \
+  content/ nettt@vm06.nettt.nl:/srv/www/sites/{slug}.n3ttt.nl/shared/content/
+```
+
+**Show the full output of each command.**
+
 ## Step 12: Enable push-to-deploy
 
 Ask: **"Enable push-to-deploy? (every push to {branch} triggers a deployment)"**
