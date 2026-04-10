@@ -5,11 +5,14 @@ declare(strict_types=1);
 namespace Nettt\NetttTools;
 
 use Illuminate\Support\ServiceProvider;
+use Nettt\NetttTools\Commands\NetttDomainCommand;
 use Nettt\NetttTools\Commands\NetttInstallCommand;
+use Nettt\NetttTools\Commands\NetttLaunchCommand;
 use Nettt\NetttTools\Commands\NetttStartCommand;
 use Nettt\NetttTools\Commands\NetttTestMailCommand;
 use Nettt\NetttTools\Commands\NetttUpdateCommand;
 use Nettt\NetttTools\Services\DeploymentService;
+use Nettt\NetttTools\Services\EnvoyerService;
 use Nettt\NetttTools\Services\ProjectDetector;
 use Nettt\NetttTools\Services\SkillsPublisher;
 use Nettt\NetttTools\Services\SyncService;
@@ -25,6 +28,7 @@ final class NetttToolsServiceProvider extends ServiceProvider
 
         $this->registerRemoteConnection();
         $this->registerSyncStrategy();
+        $this->registerEnvoyerService();
 
         $this->app->singleton(ProjectDetector::class);
         $this->app->singleton(DeploymentService::class);
@@ -44,6 +48,9 @@ final class NetttToolsServiceProvider extends ServiceProvider
                 NetttInstallCommand::class,
                 NetttStartCommand::class,
                 NetttUpdateCommand::class,
+                // VM06 server management
+                NetttLaunchCommand::class,
+                NetttDomainCommand::class,
                 // Test commands
                 NetttTestMailCommand::class,
             ]);
@@ -64,5 +71,12 @@ final class NetttToolsServiceProvider extends ServiceProvider
     private function registerSyncStrategy(): void
     {
         $this->app->singleton(SyncStrategy::class, SelfHostedSyncStrategy::class);
+    }
+
+    private function registerEnvoyerService(): void
+    {
+        $this->app->singleton(EnvoyerService::class, fn () => new EnvoyerService(
+            token: (string) config('nettt-tools.envoyer.token'),
+        ));
     }
 }

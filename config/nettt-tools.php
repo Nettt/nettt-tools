@@ -87,4 +87,17 @@ return [
         'directory' => 'backups',
         'prefix' => 'devsync',
     ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Envoyer Configuration
+    |--------------------------------------------------------------------------
+    |
+    | Configure the Envoyer API connection for automated project setup
+    | and domain management.
+    |
+    */
+    'envoyer' => [
+        'token' => env('ENVOYER_API_TOKEN'),
+    ],
 ];

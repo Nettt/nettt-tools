@@ -49,3 +49,11 @@ arch('sync strategies are final')
 arch('support classes are final')
     ->expect('Nettt\NetttTools\Support')
     ->toBeFinal();
+
+arch('exceptions extend RuntimeException or Exception')
+    ->expect('Nettt\NetttTools\Exceptions')
+    ->toExtend('RuntimeException');
+
+arch('exceptions are final')
+    ->expect('Nettt\NetttTools\Exceptions')
+    ->toBeFinal();
