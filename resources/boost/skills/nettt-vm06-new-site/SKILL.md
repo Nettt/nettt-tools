@@ -121,7 +121,7 @@ Show a summary:
 Show what will happen:
 ```
 🖥️  SERVER ACTION:
-    Command: sudo sh /root/addsite.sh {slug}.n3ttt.nl {slug}
+    Command: sudo sh /home/nettt/addsite.sh {slug}.n3ttt.nl {slug}
     This creates: directory, nginx config, PHP-FPM pool, SSL certificate, cron job
 ```
 
@@ -129,7 +129,7 @@ Ask: **"May I create the site on vm06?"** — Wait for confirmation.
 
 Execute:
 ```bash
-ssh -p 22222 nettt@vm06.nettt.nl "sudo sh /root/addsite.sh {slug}.n3ttt.nl {slug}"
+ssh -p 22222 nettt@vm06.nettt.nl "sudo sh /home/nettt/addsite.sh {slug}.n3ttt.nl {slug}"
 ```
 
 **Show the full output.** Check if the command was successful (exit code 0). On error: **STOP** and show the error message.
@@ -141,7 +141,7 @@ Only execute if the user chose "yes" for database creation.
 Show:
 ```
 🗄️  DATABASE ACTION:
-    Command: sudo sh /root/create-db.sh {slug}_cms
+    Command: sudo sh /home/nettt/create-db.sh {slug}_cms
     This creates: MySQL database, user and password
 ```
 
@@ -149,7 +149,7 @@ Ask: **"May I create the database?"** — Wait for confirmation.
 
 Execute:
 ```bash
-ssh -p 22222 nettt@vm06.nettt.nl "sudo sh /root/create-db.sh {slug}_cms"
+ssh -p 22222 nettt@vm06.nettt.nl "sudo sh /home/nettt/create-db.sh {slug}_cms"
 ```
 
 **Show the full output.** Parse the DB credentials from the output (DB_DATABASE, DB_USERNAME, DB_PASSWORD) and save them for later use.
@@ -321,6 +321,53 @@ curl -s -X POST \
 ```
 
 Show: "✓ Deployment started — check status at: https://envoyer.io/projects/{project_id}"
+
+## Step 11b: Push content to production
+
+**Wait for the first deployment to finish before proceeding.** Check the deployment status:
+```bash
+curl -s -H "Authorization: Bearer {token}" -H "Accept: application/json" \
+  https://envoyer.io/api/projects/{project_id}/deployments
+```
+Wait until `last_deployment_status` is `finished`.
+
+Once the deployment is finished, ask: **"Push local content to production now? This pushes database and files."**
+
+If yes:
+
+### For Laravel projects: push database first
+```bash
+# Dump local database
+mysqldump -u {local_db_user} {local_db_name} --single-transaction --quick > /tmp/push_db.sql
+
+# Upload to server
+scp -P 22222 /tmp/push_db.sql nettt@vm06.nettt.nl:/tmp/push_db.sql
+
+# Import on server
+ssh -p 22222 nettt@vm06.nettt.nl "DB_DATABASE=$(grep -oP '^DB_DATABASE=\K.*' /srv/www/sites/{slug}.n3ttt.nl/shared/.env) && sudo mysql \$DB_DATABASE < /tmp/push_db.sql"
+
+# Cleanup
+rm /tmp/push_db.sql
+ssh -p 22222 nettt@vm06.nettt.nl "rm /tmp/push_db.sql"
+```
+
+### Push files (all project types)
+```bash
+rsync -az --itemize-changes --human-readable --progress \
+  --exclude ".gitignore" --exclude ".gitkeep" \
+  -e "ssh -p 22222" \
+  storage/app/public/ nettt@vm06.nettt.nl:/srv/www/sites/{slug}.n3ttt.nl/shared/storage/app/public/
+```
+
+For **Statamic** projects, also push content directories:
+```bash
+rsync -az --itemize-changes --human-readable --progress \
+  --exclude ".gitignore" --exclude ".gitkeep" \
+  -e "ssh -p 22222" \
+  content/ nettt@vm06.nettt.nl:/srv/www/sites/{slug}.n3ttt.nl/shared/content/
+```
+
+**Show the full output of each command.**
 
 ## Step 12: Enable push-to-deploy
 

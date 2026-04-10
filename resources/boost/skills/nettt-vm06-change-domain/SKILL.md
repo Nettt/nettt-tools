@@ -123,7 +123,7 @@ Show summary:
 Show what will happen:
 ```
 🖥️  SERVER ACTION:
-    Command: sudo sh /root/change-domain.sh {old_domain} {new_domain}
+    Command: sudo sh /home/nettt/change-domain.sh {old_domain} {new_domain}
 
     This changes:
     - Directory name
@@ -137,7 +137,7 @@ Ask: **"May I change the domain on vm06? This is the most critical step."** — 
 
 Execute:
 ```bash
-ssh -p 22222 nettt@vm06.nettt.nl "sudo sh /root/change-domain.sh {old_domain} {new_domain}"
+ssh -p 22222 nettt@vm06.nettt.nl "sudo sh /home/nettt/change-domain.sh {old_domain} {new_domain}"
 ```
 
 **Show the full output.** Check exit code.

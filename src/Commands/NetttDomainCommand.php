@@ -123,7 +123,7 @@ final class NetttDomainCommand extends Command
             $this->newLine();
             info('=== Dry-run summary ===');
             info('The following steps would be executed:');
-            info("1. Server: sudo sh /root/change-domain.sh {$oldDomain} {$newDomain}");
+            info("1. Server: sudo sh /home/nettt/change-domain.sh {$oldDomain} {$newDomain}");
             info("   - Directory: {$oldPath} → {$newPath}");
             info('   - Nginx, PHP-FPM, SSL, cron will be updated');
             if ($envoyerProject !== null && $envoyerServer !== null) {
@@ -162,7 +162,7 @@ final class NetttDomainCommand extends Command
         info('=== Server Changes ===');
         info("Changing domain on vm06: {$oldDomain} → {$newDomain}...");
 
-        $result = $remote->executeRemoteCommand("sudo sh /root/change-domain.sh {$oldDomain} {$newDomain}");
+        $result = $remote->executeRemoteCommand("sudo sh /home/nettt/change-domain.sh {$oldDomain} {$newDomain}");
 
         $this->line($result->output());
 

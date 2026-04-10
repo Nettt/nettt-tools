@@ -6,8 +6,10 @@ namespace Nettt\NetttTools\Commands;
 
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\File;
+use Nettt\NetttTools\Enums\ProjectType;
 use Nettt\NetttTools\Exceptions\EnvoyerApiException;
 use Nettt\NetttTools\Services\EnvoyerService;
+use Nettt\NetttTools\Strategies\Sync\SyncStrategy;
 use Nettt\NetttTools\Support\RemoteConnection;
 
 use function Laravel\Prompts\confirm;
@@ -123,9 +125,9 @@ final class NetttLaunchCommand extends Command
             $this->newLine();
             info('=== Dry-run summary ===');
             info('The following steps would be executed:');
-            info("1. Server: sudo sh /root/addsite.sh {$domain} {$slug}");
+            info("1. Server: sudo sh /home/nettt/addsite.sh {$domain} {$slug}");
             if ($createDatabase) {
-                info("2. Server: sudo sh /root/create-db.sh {$dbName}");
+                info("2. Server: sudo sh /home/nettt/create-db.sh {$dbName}");
             }
             info('3. Envoyer: Create project with repo '.$repository);
             info("4. Envoyer: Add server VM06 with path {$deploymentPath}");
@@ -153,12 +155,6 @@ final class NetttLaunchCommand extends Command
             return self::FAILURE;
         }
 
-        if (! confirm('Server setup is complete. Continue with Envoyer?')) {
-            $this->showCompletedSteps();
-
-            return self::SUCCESS;
-        }
-
         // 5. Envoyer setup
         $this->newLine();
         info('=== Envoyer Setup ===');
@@ -170,12 +166,6 @@ final class NetttLaunchCommand extends Command
             $this->showCompletedSteps();
 
             return self::FAILURE;
-        }
-
-        if (! confirm('Envoyer setup is complete. Continue with environment and deployment?')) {
-            $this->showCompletedSteps();
-
-            return self::SUCCESS;
         }
 
         // 6. Environment setup
@@ -196,20 +186,19 @@ final class NetttLaunchCommand extends Command
         // 7. First deployment
         $this->newLine();
         info('=== First Deployment ===');
+        $this->runFirstDeployment($envoyer, $projectData);
 
-        if (confirm('Start first deployment? This creates the directory structure on the server.')) {
-            $this->runFirstDeployment($envoyer, $projectData);
-        }
-
-        // 8. Content push reminder
+        // 8. Auto-deploy
         $this->newLine();
-        info('After a successful deployment, push local content with:');
-        info('  php artisan nettt:start → Push content');
+        $this->enableAutoDeploy($envoyer, $projectData);
 
-        // 9. Auto-deploy
+        // 9. Push content
         $this->newLine();
-        if (confirm('Enable push-to-deploy?', default: true)) {
-            $this->enableAutoDeploy($envoyer, $projectData);
+        info('=== Content Push ===');
+        warning('Waiting for first deployment to finish...');
+
+        if (confirm('Push local content to production? (database + files)')) {
+            $this->pushContent($projectType);
         }
 
         // 10. Summary
@@ -265,7 +254,7 @@ final class NetttLaunchCommand extends Command
     private function setupServer(RemoteConnection $remote, string $domain, string $slug, bool $createDatabase, ?string $dbName, ?array &$dbCredentials): bool
     {
         info("Creating site on vm06: {$domain}...");
-        $result = $remote->executeRemoteCommand("sudo sh /root/addsite.sh {$domain} {$slug}");
+        $result = $remote->executeRemoteCommand("sudo sh /home/nettt/addsite.sh {$domain} {$slug}");
 
         $this->line($result->output());
 
@@ -284,7 +273,7 @@ final class NetttLaunchCommand extends Command
         if ($createDatabase && $dbName !== null) {
             $this->newLine();
             info("Creating database: {$dbName}...");
-            $result = $remote->executeRemoteCommand("sudo sh /root/create-db.sh {$dbName}");
+            $result = $remote->executeRemoteCommand("sudo sh /home/nettt/create-db.sh {$dbName}");
 
             $output = $result->output();
             $this->line($output);
@@ -395,16 +384,6 @@ final class NetttLaunchCommand extends Command
         $this->newLine();
         info('Environment variables for Envoyer:');
         $this->line($envContent);
-        $this->newLine();
-
-        warning('Review the environment above. Only non-default, project-specific variables are included.');
-
-        if (! confirm('Set environment in Envoyer?', default: true)) {
-            warning('Environment skipped. Set this up manually via Envoyer.');
-            $this->completedSteps[] = 'Environment SKIPPED — set up manually';
-
-            return true;
-        }
 
         try {
             $envoyer->updateEnvironment(
@@ -548,6 +527,34 @@ final class NetttLaunchCommand extends Command
         } catch (EnvoyerApiException $e) {
             warning('Failed to start deployment: '.$e->getMessage());
             warning('Start the deployment manually via Envoyer.');
+        }
+    }
+
+    private function pushContent(string $projectType): void
+    {
+        $strategy = app(SyncStrategy::class);
+        $type = ProjectType::from($projectType);
+
+        if ($type->isLaravel()) {
+            info('Pushing database to production...');
+            $dbResult = $strategy->pushDatabase();
+
+            if ($dbResult === 0) {
+                $this->line('✓ Database pushed to production');
+                $this->completedSteps[] = 'Database pushed to production';
+            } else {
+                warning('Failed to push database.');
+            }
+        }
+
+        info('Pushing files to production...');
+        $assetResult = $strategy->pushAssets($type);
+
+        if ($assetResult === 0) {
+            $this->line('✓ Files pushed to production');
+            $this->completedSteps[] = 'Files pushed to production';
+        } else {
+            warning('Failed to push files.');
         }
     }
 
