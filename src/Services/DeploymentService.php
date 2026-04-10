@@ -57,6 +57,7 @@ final class DeploymentService
         info(sprintf('Release path: %s', $this->releasePath));
 
         $this->ensurePublicSymlink();
+        $this->ensureStorageSymlink();
 
         if ($type->isStatamic()) {
             $this->clearStaticCache();
@@ -107,13 +108,12 @@ final class DeploymentService
         $this->linkSharedPaths(SharedPaths::laravel());
 
         $this->ensurePublicSymlink();
+        $this->ensureStorageSymlink();
 
         info('Running database migrations...');
         if (! $this->runArtisanCommand('php artisan migrate --force')) {
             return 1;
         }
-
-        $this->ensureStorageSymlink();
 
         $this->runNpmBuild();
         $this->runTests();

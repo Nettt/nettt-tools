@@ -37,18 +37,17 @@ final class SelfHostedSyncStrategy implements SyncStrategy
     {
         $dumpFile = $this->dumpFilePath('dump');
         $localDb = $this->localDatabaseName();
+        $outputCallback = $this->outputCallback();
 
         info('Creating database dump on remote server...');
 
-        $remoteDumpResult = spin(
-            callback: fn () => $this->remote->executeLongRunningRemoteCommand(
-                sprintf(
-                    'DB_DATABASE=$(grep -oP "^DB_DATABASE=\K.*" %s/shared/.env) && sudo mysqldump $DB_DATABASE --single-transaction --quick > %s',
-                    $this->remote->getRemotePath(''),
-                    $dumpFile
-                )
+        $remoteDumpResult = $this->remote->executeLongRunningRemoteCommand(
+            sprintf(
+                'DB_DATABASE=$(grep -oP "^DB_DATABASE=\K.*" %s/shared/.env) && sudo mysqldump $DB_DATABASE --single-transaction --quick > %s',
+                $this->remote->getRemotePath(''),
+                $dumpFile
             ),
-            message: 'Creating remote database dump...'
+            $outputCallback
         );
 
         if (! $remoteDumpResult->successful()) {
@@ -59,10 +58,7 @@ final class SelfHostedSyncStrategy implements SyncStrategy
 
         info('Downloading database dump...');
 
-        $downloadResult = spin(
-            callback: fn () => $this->remote->scpFromRemote($dumpFile, $dumpFile),
-            message: 'Downloading database dump...'
-        );
+        $downloadResult = $this->remote->scpFromRemote($dumpFile, $dumpFile, $outputCallback);
 
         if (! $downloadResult->successful()) {
             $this->cleanupDumpFile($dumpFile);
@@ -72,9 +68,9 @@ final class SelfHostedSyncStrategy implements SyncStrategy
 
         info('Importing database dump locally...');
 
-        $importResult = spin(
-            callback: fn () => Process::run(sprintf('mysql %s %s < %s', $this->localMysqlFlags(), escapeshellarg($localDb), escapeshellarg($dumpFile))),
-            message: 'Importing database...'
+        $importResult = Process::run(
+            sprintf('mysql %s %s < %s', $this->localMysqlFlags(), escapeshellarg($localDb), escapeshellarg($dumpFile)),
+            $outputCallback
         );
 
         $this->cleanupDumpFile($dumpFile);
@@ -92,17 +88,18 @@ final class SelfHostedSyncStrategy implements SyncStrategy
     {
         $dumpFile = $this->dumpFilePath('push');
         $localDb = $this->localDatabaseName();
+        $outputCallback = $this->outputCallback();
 
         info('Creating local database dump...');
 
-        $dumpResult = spin(
-            callback: fn () => Process::run(sprintf(
+        $dumpResult = Process::run(
+            sprintf(
                 'mysqldump %s %s --single-transaction --quick > %s',
                 $this->localMysqlFlags(),
                 escapeshellarg($localDb),
                 escapeshellarg($dumpFile)
-            )),
-            message: 'Dumping local database...'
+            ),
+            $outputCallback
         );
 
         if (! $dumpResult->successful()) {
@@ -114,10 +111,7 @@ final class SelfHostedSyncStrategy implements SyncStrategy
 
         info('Uploading database dump to remote server...');
 
-        $uploadResult = spin(
-            callback: fn () => $this->remote->scpToRemote($dumpFile, $dumpFile),
-            message: 'Uploading database dump...'
-        );
+        $uploadResult = $this->remote->scpToRemote($dumpFile, $dumpFile, $outputCallback);
 
         if (! $uploadResult->successful()) {
             warning(sprintf('Failed to upload database dump: %s', $uploadResult->errorOutput()));
@@ -128,15 +122,13 @@ final class SelfHostedSyncStrategy implements SyncStrategy
 
         info('Importing database on remote server...');
 
-        $importResult = spin(
-            callback: fn () => $this->remote->executeLongRunningRemoteCommand(
-                sprintf(
-                    'DB_DATABASE=$(grep -oP "^DB_DATABASE=\K.*" %s/shared/.env) && sudo mysql $DB_DATABASE < %s',
-                    $this->remote->getRemotePath(''),
-                    $dumpFile
-                )
+        $importResult = $this->remote->executeLongRunningRemoteCommand(
+            sprintf(
+                'DB_DATABASE=$(grep -oP "^DB_DATABASE=\K.*" %s/shared/.env) && sudo mysql $DB_DATABASE < %s',
+                $this->remote->getRemotePath(''),
+                $dumpFile
             ),
-            message: 'Importing database on remote server...'
+            $outputCallback
         );
 
         $this->cleanupDumpFile($dumpFile);
@@ -181,10 +173,9 @@ final class SelfHostedSyncStrategy implements SyncStrategy
             implode(' ', $paths)
         );
 
-        $result = spin(
-            callback: fn () => $this->remote->executeRemoteCommand($command),
-            message: 'Creating remote backup...'
-        );
+        info('Creating remote backup...');
+
+        $result = $this->remote->executeRemoteCommand($command, $this->outputCallback());
 
         if ($result->successful()) {
             info(sprintf('Remote backup created: /tmp/%s', $backupName));
@@ -281,10 +272,9 @@ final class SelfHostedSyncStrategy implements SyncStrategy
 
         $this->ensureDirectoryExists($ensureParent ? dirname($localPath) : $localPath);
 
-        $result = spin(
-            callback: fn () => $this->remote->rsyncFromRemote($remotePath, $localPath),
-            message: sprintf('Syncing %s...', $relativePath)
-        );
+        info(sprintf('Syncing %s...', $relativePath));
+
+        $result = $this->remote->rsyncFromRemote($remotePath, $localPath, onOutput: $this->outputCallback());
 
         if ($result->successful()) {
             info(sprintf('Synced: %s', $relativePath));
@@ -304,10 +294,9 @@ final class SelfHostedSyncStrategy implements SyncStrategy
             return;
         }
 
-        $result = spin(
-            callback: fn () => $this->remote->rsyncToRemote($localPath, $remotePath, delete: true),
-            message: sprintf('Pushing %s...', $relativePath)
-        );
+        info(sprintf('Pushing %s...', $relativePath));
+
+        $result = $this->remote->rsyncToRemote($localPath, $remotePath, delete: true, onOutput: $this->outputCallback());
 
         if ($result->successful()) {
             info(sprintf('Pushed: %s', $relativePath));
@@ -327,10 +316,9 @@ final class SelfHostedSyncStrategy implements SyncStrategy
             return;
         }
 
-        $result = spin(
-            callback: fn () => $this->remote->rsyncToRemote($localPath, $remotePath, delete: true),
-            message: sprintf('Pushing %s...', $relativePath)
-        );
+        info(sprintf('Pushing %s...', $relativePath));
+
+        $result = $this->remote->rsyncToRemote($localPath, $remotePath, delete: true, onOutput: $this->outputCallback());
 
         if ($result->successful()) {
             info(sprintf('Pushed: %s', $relativePath));
@@ -346,10 +334,9 @@ final class SelfHostedSyncStrategy implements SyncStrategy
             $this->remote->getRemotePath('')
         );
 
-        $result = spin(
-            callback: fn () => $this->remote->executeRemoteCommand($command),
-            message: 'Clearing remote Statamic stache...'
-        );
+        info('Clearing remote Statamic stache...');
+
+        $result = $this->remote->executeRemoteCommand($command);
 
         if ($result->successful()) {
             info('Remote stache cleared.');
@@ -365,10 +352,9 @@ final class SelfHostedSyncStrategy implements SyncStrategy
             $this->remote->getRemotePath('')
         );
 
-        $result = spin(
-            callback: fn () => $this->remote->executeRemoteCommand($command),
-            message: 'Clearing remote static cache...'
-        );
+        info('Clearing remote static cache...');
+
+        $result = $this->remote->executeRemoteCommand($command);
 
         if ($result->successful()) {
             info('Remote static cache cleared.');
@@ -427,6 +413,16 @@ final class SelfHostedSyncStrategy implements SyncStrategy
             callback: fn () => $this->remote->hasRemoteRsync(),
             message: 'Checking remote server...'
         );
+    }
+
+    private function outputCallback(): \Closure
+    {
+        return function (string $type, string $output): void {
+            collect(explode("\n", $output))
+                ->map(fn (string $line) => trim($line))
+                ->filter(fn (string $line) => $line !== '')
+                ->each(fn (string $line) => info(sprintf('  %s', $line)));
+        };
     }
 
     private function ensureDirectoryExists(string $path): void

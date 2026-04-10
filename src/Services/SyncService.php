@@ -151,11 +151,10 @@ final class SyncService
             return;
         }
 
-        $result = spin(
-            callback: fn () => Process::path(base_path())->timeout(300)->run(
-                sprintf('tar -czf %s %s 2>/dev/null || true', $backupFile, implode(' ', $existingPaths))
-            ),
-            message: 'Creating backup...'
+        info('Creating backup...');
+
+        $result = Process::path(base_path())->timeout(300)->run(
+            sprintf('tar -czf %s %s 2>/dev/null || true', $backupFile, implode(' ', $existingPaths))
         );
 
         if ($result->successful() && file_exists(base_path($backupFile))) {
@@ -167,17 +166,14 @@ final class SyncService
 
     private function invalidateCache(): void
     {
-        spin(
-            callback: function () {
-                Process::path(base_path())->run('php artisan cache:clear');
-                Process::path(base_path())->run('php artisan view:clear');
+        info('Invalidating cache...');
 
-                if (class_exists(\Statamic\Statamic::class)) {
-                    Process::path(base_path())->run('php artisan statamic:stache:clear');
-                }
-            },
-            message: 'Invalidating cache...'
-        );
+        Process::path(base_path())->run('php artisan cache:clear');
+        Process::path(base_path())->run('php artisan view:clear');
+
+        if (class_exists(\Statamic\Statamic::class)) {
+            Process::path(base_path())->run('php artisan statamic:stache:clear');
+        }
 
         info('Cache invalidated.');
     }
