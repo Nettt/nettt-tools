@@ -56,6 +56,8 @@ final class DeploymentService
         info('Running optimization tasks...');
         info(sprintf('Release path: %s', $this->releasePath));
 
+        $this->ensurePublicSymlink();
+
         if ($type->isStatamic()) {
             $this->clearStaticCache();
             info('Removed Statamic static cache...');
