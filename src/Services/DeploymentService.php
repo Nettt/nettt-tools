@@ -177,22 +177,24 @@ final class DeploymentService
         $rootPublic = $this->baseDir.'/public';
         $currentPublic = $this->baseDir.'/current/public';
 
-        if (! is_link($rootPublic) || realpath($rootPublic) !== $currentPublic) {
-            warning('Root public is not correctly symlinked. Replacing with symlink to current/public.');
-
-            if (file_exists($rootPublic)) {
-                $this->removeRecursive($rootPublic);
-            }
-
-            if (is_dir($currentPublic)) {
-                symlink($currentPublic, $rootPublic);
-                $this->chown($rootPublic);
-                info(sprintf('Created symlink: %s -> %s', $rootPublic, $currentPublic));
-            } else {
-                warning(sprintf('Cannot create symlink: %s does not exist.', $currentPublic));
-            }
-        } else {
+        if (is_link($rootPublic) && readlink($rootPublic) === $currentPublic) {
             info('Root public already correctly symlinked to current/public.');
+
+            return;
+        }
+
+        warning('Root public is not correctly symlinked. Replacing with symlink to current/public.');
+
+        if (file_exists($rootPublic) || is_link($rootPublic)) {
+            $this->removeRecursive($rootPublic);
+        }
+
+        if (is_dir($currentPublic)) {
+            symlink($currentPublic, $rootPublic);
+            $this->chown($rootPublic);
+            info(sprintf('Created symlink: %s -> %s', $rootPublic, $currentPublic));
+        } else {
+            warning(sprintf('Cannot create symlink: %s does not exist.', $currentPublic));
         }
     }
 
