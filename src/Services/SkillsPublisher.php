@@ -51,37 +51,45 @@ final class SkillsPublisher
         return $this->publishSkills($selectedSkills);
     }
 
-    public function publishAll(): int
+    public function publishAll(bool $silent = false): int
     {
         $availableSkills = $this->getAvailableSkills();
 
         if (empty($availableSkills)) {
-            warning('No skills available to publish.');
+            if (! $silent) {
+                warning('No skills available to publish.');
+            }
 
             return 0;
         }
 
-        return $this->publishSkills(array_keys($availableSkills));
+        return $this->publishSkills(array_keys($availableSkills), $silent);
     }
 
-    private function publishSkills(array $skillNames): int
+    private function publishSkills(array $skillNames, bool $silent = false): int
     {
         $this->ensureDirectory($this->targetPath);
 
         $published = 0;
 
         foreach ($skillNames as $skillName) {
-            $result = spin(
-                callback: fn () => $this->copySkill($skillName),
-                message: sprintf('Publishing %s...', $skillName)
-            );
+            if ($silent) {
+                $result = $this->copySkill($skillName);
+            } else {
+                $result = spin(
+                    callback: fn () => $this->copySkill($skillName),
+                    message: sprintf('Publishing %s...', $skillName)
+                );
+            }
 
             if ($result) {
                 $published++;
             }
         }
 
-        info(sprintf('Published %d skills to %s', $published, $this->targetPath));
+        if (! $silent) {
+            info(sprintf('Published %d skills to %s', $published, $this->targetPath));
+        }
 
         return 0;
     }

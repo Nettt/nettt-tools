@@ -116,7 +116,7 @@ final class NetttStartCommand extends Command
         $composerResult = $this->runInteractiveProcess(['composer', 'update']);
 
         if ($composerResult !== 0) {
-            $this->components->error('Composer update failed with exit code ' . $composerResult);
+            $this->components->error('Composer update failed with exit code '.$composerResult);
 
             return self::FAILURE;
         }
@@ -126,7 +126,7 @@ final class NetttStartCommand extends Command
             $npmResult = $this->runInteractiveProcess(['npm', 'update']);
 
             if ($npmResult !== 0) {
-                $this->components->error('NPM update failed with exit code ' . $npmResult);
+                $this->components->error('NPM update failed with exit code '.$npmResult);
 
                 return self::FAILURE;
             }
@@ -135,7 +135,7 @@ final class NetttStartCommand extends Command
             $buildResult = $this->runInteractiveProcess(['npm', 'run', 'build']);
 
             if ($buildResult !== 0) {
-                $this->components->error('NPM build failed with exit code ' . $buildResult);
+                $this->components->error('NPM build failed with exit code '.$buildResult);
 
                 return self::FAILURE;
             }

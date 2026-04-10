@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Nettt\NetttTools\Support;
 
+use Closure;
 use Illuminate\Process\ProcessResult;
 use Illuminate\Support\Facades\Process;
 use RuntimeException;
@@ -59,21 +60,21 @@ final class RemoteConnection
         return $result->successful();
     }
 
-    public function rsyncFromRemote(string $remotePath, string $localPath, bool $delete = true): ProcessResult
+    public function rsyncFromRemote(string $remotePath, string $localPath, bool $delete = true, ?Closure $onOutput = null): ProcessResult
     {
         $source = sprintf('%s@%s:%s/', $this->user, $this->host, $remotePath);
 
-        return $this->runRsync($source, $localPath.'/', $delete);
+        return $this->runRsync($source, $localPath.'/', $delete, $onOutput);
     }
 
-    public function rsyncToRemote(string $localPath, string $remotePath, bool $delete = false): ProcessResult
+    public function rsyncToRemote(string $localPath, string $remotePath, bool $delete = false, ?Closure $onOutput = null): ProcessResult
     {
         $destination = sprintf('%s@%s:%s/', $this->user, $this->host, $remotePath);
 
-        return $this->runRsync($localPath.'/', $destination, $delete);
+        return $this->runRsync($localPath.'/', $destination, $delete, $onOutput);
     }
 
-    private function runRsync(string $source, string $destination, bool $delete): ProcessResult
+    private function runRsync(string $source, string $destination, bool $delete, ?Closure $onOutput = null): ProcessResult
     {
         $deleteFlag = $delete ? '--delete ' : '';
 
@@ -85,10 +86,10 @@ final class RemoteConnection
             $destination
         );
 
-        return Process::timeout(3600)->run($command);
+        return Process::timeout(3600)->run($command, $onOutput);
     }
 
-    public function scpToRemote(string $localPath, string $remotePath): ProcessResult
+    public function scpToRemote(string $localPath, string $remotePath, ?Closure $onOutput = null): ProcessResult
     {
         $command = sprintf(
             'scp -P %d %s %s@%s:%s',
@@ -99,10 +100,10 @@ final class RemoteConnection
             escapeshellarg($remotePath)
         );
 
-        return Process::timeout(600)->run($command);
+        return Process::timeout(600)->run($command, $onOutput);
     }
 
-    public function scpFromRemote(string $remotePath, string $localPath): ProcessResult
+    public function scpFromRemote(string $remotePath, string $localPath, ?Closure $onOutput = null): ProcessResult
     {
         $command = sprintf(
             'scp -P %d %s@%s:%s %s',
@@ -113,25 +114,25 @@ final class RemoteConnection
             escapeshellarg($localPath)
         );
 
-        return Process::timeout(600)->run($command);
+        return Process::timeout(600)->run($command, $onOutput);
     }
 
-    public function executeRemoteCommand(string $command): ProcessResult
+    public function executeRemoteCommand(string $command, ?Closure $onOutput = null): ProcessResult
     {
         return Process::timeout(120)->run(sprintf(
             '%s "%s"',
             $this->getSshCommand(),
             addslashes($command)
-        ));
+        ), $onOutput);
     }
 
-    public function executeLongRunningRemoteCommand(string $command): ProcessResult
+    public function executeLongRunningRemoteCommand(string $command, ?Closure $onOutput = null): ProcessResult
     {
         return Process::timeout(3600)->run(sprintf(
             '%s "%s"',
             $this->getSshCommand(),
             addslashes($command)
-        ));
+        ), $onOutput);
     }
 
     public function testConnection(): bool

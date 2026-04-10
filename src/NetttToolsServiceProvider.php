@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Nettt\NetttTools;
 
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\ServiceProvider;
 use Nettt\NetttTools\Commands\NetttDomainCommand;
 use Nettt\NetttTools\Commands\NetttInstallCommand;
@@ -18,7 +19,9 @@ use Nettt\NetttTools\Services\SkillsPublisher;
 use Nettt\NetttTools\Services\SyncService;
 use Nettt\NetttTools\Strategies\Sync\SelfHostedSyncStrategy;
 use Nettt\NetttTools\Strategies\Sync\SyncStrategy;
+use Nettt\NetttTools\Support\ComposerScripts;
 use Nettt\NetttTools\Support\RemoteConnection;
+use Symfony\Component\Console\Output\ConsoleOutput;
 
 final class NetttToolsServiceProvider extends ServiceProvider
 {
@@ -35,6 +38,8 @@ final class NetttToolsServiceProvider extends ServiceProvider
         $this->app->singleton(SyncService::class);
         $this->app->singleton(SkillsPublisher::class);
     }
+
+    private static bool $installing = false;
 
     public function boot(): void
     {
@@ -54,7 +59,27 @@ final class NetttToolsServiceProvider extends ServiceProvider
                 // Test commands
                 NetttTestMailCommand::class,
             ]);
+
+            $this->app->booted(fn () => $this->autoInstallIfNeeded());
         }
+    }
+
+    private function autoInstallIfNeeded(): void
+    {
+        if (self::$installing) {
+            return;
+        }
+
+        if ($this->app->runningUnitTests()) {
+            return;
+        }
+
+        if (ComposerScripts::hasPostUpdateHook('nettt:update')) {
+            return;
+        }
+
+        self::$installing = true;
+        Artisan::call('nettt:install', ['--force' => true], new ConsoleOutput);
     }
 
     private function registerRemoteConnection(): void

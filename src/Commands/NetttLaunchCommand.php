@@ -496,8 +496,8 @@ final class NetttLaunchCommand extends Command
     private function buildMinimalProductionEnv(string $domain, ?array $dbCredentials): string
     {
         $lines = [
-            "APP_ENV=production",
-            "APP_DEBUG=false",
+            'APP_ENV=production',
+            'APP_DEBUG=false',
             "APP_URL=https://{$domain}",
             "REMOTE_SITE_FOLDER={$domain}",
         ];

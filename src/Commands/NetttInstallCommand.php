@@ -13,6 +13,7 @@ use Nettt\NetttTools\Strategies\Install\InstallStrategy;
 use Nettt\NetttTools\Strategies\Install\LaravelInstallStrategy;
 use Nettt\NetttTools\Strategies\Install\StatamicInstallStrategy;
 use Nettt\NetttTools\Support\ComposerScripts;
+use Nettt\NetttTools\Support\PackageHelper;
 
 use function Laravel\Prompts\confirm;
 use function Laravel\Prompts\error;
@@ -224,35 +225,17 @@ final class NetttInstallCommand extends Command
 
     private function isLaravelBoostInstalled(): bool
     {
-        return $this->isPackageInstalled('laravel/boost');
+        return PackageHelper::isInstalled('laravel/boost');
     }
 
     private function isPackageInstalled(string $package): bool
     {
-        if (! class_exists(\Composer\InstalledVersions::class)) {
-            return false;
-        }
-
-        try {
-            return \Composer\InstalledVersions::isInstalled($package);
-        } catch (\OutOfBoundsException) {
-            return false;
-        }
+        return PackageHelper::isInstalled($package);
     }
 
     private function getLaravelBoostVersion(): ?string
     {
-        if (! class_exists(\Composer\InstalledVersions::class)) {
-            return null;
-        }
-
-        try {
-            $version = \Composer\InstalledVersions::getVersion('laravel/boost');
-
-            return $version ? ltrim($version, 'v') : null;
-        } catch (\OutOfBoundsException) {
-            return null;
-        }
+        return PackageHelper::getVersion('laravel/boost');
     }
 
     private function runBoostInstall(): void
