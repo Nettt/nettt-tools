@@ -85,7 +85,7 @@ final class RemoteConnection
             $destination
         );
 
-        return Process::timeout(1200)->run($command);
+        return Process::timeout(3600)->run($command);
     }
 
     public function scpToRemote(string $localPath, string $remotePath): ProcessResult
@@ -119,6 +119,15 @@ final class RemoteConnection
     public function executeRemoteCommand(string $command): ProcessResult
     {
         return Process::timeout(120)->run(sprintf(
+            '%s "%s"',
+            $this->getSshCommand(),
+            addslashes($command)
+        ));
+    }
+
+    public function executeLongRunningRemoteCommand(string $command): ProcessResult
+    {
+        return Process::timeout(3600)->run(sprintf(
             '%s "%s"',
             $this->getSshCommand(),
             addslashes($command)

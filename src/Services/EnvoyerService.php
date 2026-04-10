@@ -1,0 +1,224 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Nettt\NetttTools\Services;
+
+use Illuminate\Http\Client\Response;
+use Illuminate\Support\Facades\Http;
+use Nettt\NetttTools\Exceptions\EnvoyerApiException;
+
+final class EnvoyerService
+{
+    private const BASE_URL = 'https://envoyer.io/api';
+
+    private const SERVER_NAME = 'VM06';
+
+    private const SERVER_HOST = 'vm06.nettt.nl';
+
+    private const SERVER_PORT = '22222';
+
+    private const SERVER_CONNECT_AS = 'nettt';
+
+    public function __construct(
+        private readonly string $token,
+    ) {}
+
+    public function listProjects(): array
+    {
+        return $this->get('projects', 'list projects')['projects'];
+    }
+
+    public function getProject(int $projectId): array
+    {
+        return $this->get("projects/{$projectId}", 'get project')['project'];
+    }
+
+    public function createProject(string $name, string $repository, string $branch = 'main'): array
+    {
+        return $this->post('projects', [
+            'name' => $name,
+            'provider' => 'bitbucket',
+            'repository' => $repository,
+            'branch' => $branch,
+            'type' => 'laravel-5',
+            'retain_deployments' => 4,
+            'composer' => true,
+            'composer_dev' => true,
+            'composer_quiet' => false,
+        ], 'create project')['project'];
+    }
+
+    public function updateProject(int $projectId, array $data): array
+    {
+        return $this->put("projects/{$projectId}", $data, 'update project')['project'];
+    }
+
+    public function updateProjectSource(int $projectId, array $data): void
+    {
+        $this->put("projects/{$projectId}/source", $data, 'update project source');
+    }
+
+    public function addServer(int $projectId, string $deploymentPath, string $phpVersion = 'php85'): array
+    {
+        return $this->post("projects/{$projectId}/servers", [
+            'name' => self::SERVER_NAME,
+            'connectAs' => self::SERVER_CONNECT_AS,
+            'host' => self::SERVER_HOST,
+            'port' => self::SERVER_PORT,
+            'phpVersion' => $phpVersion,
+            'receivesCodeDeployments' => true,
+            'deploymentPath' => $deploymentPath,
+        ], 'add server')['server'];
+    }
+
+    public function getServerPublicKey(int $projectId, int $serverId): string
+    {
+        $server = $this->get(
+            "projects/{$projectId}/servers/{$serverId}",
+            'get server SSH key',
+        )['server'];
+
+        return trim($server['public_key']);
+    }
+
+    public function refreshServerConnection(int $projectId, int $serverId): void
+    {
+        $this->post(
+            "projects/{$projectId}/servers/{$serverId}/refresh",
+            [],
+            'verify server connection',
+        );
+    }
+
+    public function getServer(int $projectId, int $serverId): array
+    {
+        return $this->get(
+            "projects/{$projectId}/servers/{$serverId}",
+            'get server',
+        )['server'];
+    }
+
+    public function updateServer(int $projectId, int $serverId, array $data): void
+    {
+        $this->put(
+            "projects/{$projectId}/servers/{$serverId}",
+            $data,
+            'update server',
+        );
+    }
+
+    public function createDeploymentHooks(int $projectId, int $serverId): void
+    {
+        $this->post("projects/{$projectId}/hooks", [
+            'name' => 'Bash deploy',
+            'script' => "cd {{ release }}\n\nphp artisan nettt:start --deploy",
+            'runAs' => self::SERVER_CONNECT_AS,
+            'actionId' => 2,
+            'timing' => 'after',
+            'servers' => [$serverId],
+        ], 'create deployment hook "Bash deploy"');
+
+        $this->post("projects/{$projectId}/hooks", [
+            'name' => 'Invalidate and warm cache',
+            'script' => "cd {{ release }}\n\nphp artisan nettt:start --optimize",
+            'runAs' => self::SERVER_CONNECT_AS,
+            'actionId' => 4,
+            'timing' => 'after',
+            'servers' => [$serverId],
+        ], 'create deployment hook "Invalidate and warm cache"');
+    }
+
+    public function updateEnvironment(int $projectId, string $key, string $contents, array $serverIds): void
+    {
+        $this->put("projects/{$projectId}/environment", [
+            'key' => $key,
+            'contents' => $contents,
+            'servers' => $serverIds,
+        ], 'update environment');
+    }
+
+    public function deploy(int $projectId): array
+    {
+        return $this->post(
+            "projects/{$projectId}/deployments",
+            ['from' => 'branch', 'branch' => 'main'],
+            'start deployment',
+        )['deployment'];
+    }
+
+    public function enablePushToDeploy(int $projectId): void
+    {
+        $this->updateProjectSource($projectId, [
+            'push_to_deploy' => true,
+        ]);
+    }
+
+    public function findProjectByDeploymentPath(string $path): ?array
+    {
+        $projects = $this->listProjects();
+
+        foreach ($projects as $project) {
+            foreach ($project['servers'] as $server) {
+                if (rtrim($server['deployment_path'], '/') === rtrim($path, '/')) {
+                    return $project;
+                }
+            }
+        }
+
+        return null;
+    }
+
+    public function findProjectByRepository(string $repository): ?array
+    {
+        $projects = $this->listProjects();
+
+        foreach ($projects as $project) {
+            if ($project['plain_repository'] === $repository) {
+                return $project;
+            }
+        }
+
+        return null;
+    }
+
+    private function get(string $endpoint, string $action): array
+    {
+        $response = Http::withToken($this->token)
+            ->accept('application/json')
+            ->get(self::BASE_URL."/{$endpoint}");
+
+        return $this->handleResponse($response, $action);
+    }
+
+    private function post(string $endpoint, array $data, string $action): array
+    {
+        $response = Http::withToken($this->token)
+            ->accept('application/json')
+            ->post(self::BASE_URL."/{$endpoint}", $data);
+
+        return $this->handleResponse($response, $action);
+    }
+
+    private function put(string $endpoint, array $data, string $action): array
+    {
+        $response = Http::withToken($this->token)
+            ->accept('application/json')
+            ->put(self::BASE_URL."/{$endpoint}", $data);
+
+        return $this->handleResponse($response, $action);
+    }
+
+    private function handleResponse(Response $response, string $action): array
+    {
+        if ($response->failed()) {
+            throw new EnvoyerApiException(
+                action: $action,
+                statusCode: $response->status(),
+                responseBody: $response->body(),
+            );
+        }
+
+        return $response->json() ?? [];
+    }
+}

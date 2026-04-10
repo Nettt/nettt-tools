@@ -3,6 +3,11 @@
 ## 2026-04-10
 
 - Public symlink wordt nu automatisch aangemaakt tijdens de optimalisatiestap van een deployment
+- Volledige automatisering van het aanmaken van nieuwe sites op vm06 met Envoyer-koppeling via het nieuwe `nettt:vm06-new-site` command en bijbehorende skill
+- Domeinnaam wijzigen van bestaande projecten op vm06 en in Envoyer via het nieuwe `nettt:vm06-change-domain` command en bijbehorende skill
+- Envoyer API-integratie toegevoegd voor het automatisch aanmaken van projecten, servers, deployment hooks en environment-instellingen
+- Timeouts voor database-synchronisatie en rsync verhoogd zodat ook grote projecten (6GB+) zonder problemen gesynchroniseerd kunnen worden
+- Environment-instellingen voor Envoyer worden nu automatisch gegenereerd op basis van de lokale `.env`, aangepast voor productie
 
 ## 2026-04-08
 
