@@ -75,4 +75,3 @@ it('has executeLongRunningRemoteCommand method', function () {
 
     expect(method_exists($connection, 'executeLongRunningRemoteCommand'))->toBeTrue();
 });
-

@@ -248,7 +248,7 @@ final class NetttDomainCommand extends Command
             }
         }
 
-        $this->completedSteps[] = "REMOTE_SITE_FOLDER updated in local .env";
+        $this->completedSteps[] = 'REMOTE_SITE_FOLDER updated in local .env';
     }
 
     private function showCompletedSteps(): void

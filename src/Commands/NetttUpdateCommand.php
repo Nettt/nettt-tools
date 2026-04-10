@@ -5,8 +5,11 @@ declare(strict_types=1);
 namespace Nettt\NetttTools\Commands;
 
 use Illuminate\Console\Command;
-use Illuminate\Support\Facades\File;
+use Nettt\NetttTools\Services\ProjectDetector;
+use Nettt\NetttTools\Services\SkillsPublisher;
 use Nettt\NetttTools\Support\ComposerScripts;
+use Nettt\NetttTools\Support\PackageHelper;
+use Symfony\Component\Process\Process;
 
 use function Laravel\Prompts\info;
 
@@ -16,40 +19,69 @@ final class NetttUpdateCommand extends Command
 
     protected $description = 'Run post-update tasks (triggered after composer update)';
 
-    public function handle(): int
+    public function handle(ProjectDetector $detector): int
     {
-        if (! File::exists(base_path('boost.json'))) {
-            return self::SUCCESS;
-        }
+        $this->updateBoost();
+        $this->updateStatamicMcp($detector);
+        $this->publishSkills();
 
-        if (! array_key_exists('boost:update', $this->getApplication()->all())) {
-            return self::SUCCESS;
+        return self::SUCCESS;
+    }
+
+    private function updateBoost(): void
+    {
+        if (! $this->commandExists('boost:update')) {
+            return;
         }
 
         if (ComposerScripts::hasPostUpdateHook('boost:update')) {
-            return self::SUCCESS;
+            return;
         }
 
         info('Updating Laravel Boost...');
+        $this->runProcess(['php', 'artisan', 'boost:update', '--ansi']);
+    }
 
-        $process = new \Symfony\Component\Process\Process(['php', 'artisan', 'boost:update', '--ansi'], base_path());
+    private function updateStatamicMcp(ProjectDetector $detector): void
+    {
+        if (! $detector->detectProjectType()->isStatamic()) {
+            return;
+        }
+
+        if (! PackageHelper::isInstalled('cboxdk/statamic-mcp')) {
+            return;
+        }
+
+        info('Updating Statamic MCP...');
+        $this->runProcess(['composer', 'update', 'cboxdk/statamic-mcp', '--dev']);
+
+        if ($this->commandExists('mcp:statamic:install')) {
+            info('Running Statamic MCP install...');
+            $this->call('mcp:statamic:install');
+        }
+    }
+
+    private function publishSkills(): void
+    {
+        info('Updating skills...');
+        app(SkillsPublisher::class)->publishAll(silent: true);
+    }
+
+    private function runProcess(array $command): void
+    {
+        $process = new Process($command, base_path());
         $process->setTimeout(null);
 
-        if (\Symfony\Component\Process\Process::isTtySupported()) {
+        if (Process::isTtySupported()) {
             $process->setTty(true);
             $process->run();
         } else {
-            $process->run(function (string $type, string $output): void {
-                $this->output->write($output);
-            });
+            $process->run(fn (string $type, string $output) => $this->output->write($output));
         }
+    }
 
-        if ($process->getExitCode() !== 0) {
-            $this->components->error('Laravel Boost update failed with exit code ' . $process->getExitCode());
-
-            return self::FAILURE;
-        }
-
-        return self::SUCCESS;
+    private function commandExists(string $command): bool
+    {
+        return array_key_exists($command, $this->getApplication()->all());
     }
 }

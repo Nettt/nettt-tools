@@ -15,3 +15,8 @@ it('has descriptive description', function () {
 
     expect($command->getDescription())->toContain('post-update');
 });
+
+it('succeeds without boost or statamic mcp installed', function () {
+    $this->artisan('nettt:update')
+        ->assertSuccessful();
+});

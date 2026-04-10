@@ -2,6 +2,8 @@
 
 ## 2026-04-10
 
+- Package wordt nu automatisch geïnstalleerd na `composer require` — handmatig `nettt:install` draaien is niet meer nodig
+- `nettt:update` werkt nu ook de Statamic MCP bij en herpubliceert skills automatisch bij elke `composer update`
 - Public symlink wordt nu automatisch aangemaakt tijdens de optimalisatiestap van een deployment
 - Volledige automatisering van het aanmaken van nieuwe sites op vm06 met Envoyer-koppeling via het nieuwe `nettt:vm06-new-site` command en bijbehorende skill
 - Domeinnaam wijzigen van bestaande projecten op vm06 en in Envoyer via het nieuwe `nettt:vm06-change-domain` command en bijbehorende skill
