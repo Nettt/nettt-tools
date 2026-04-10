@@ -41,7 +41,7 @@ final class SelfHostedSyncStrategy implements SyncStrategy
         info('Creating database dump on remote server...');
 
         $remoteDumpResult = spin(
-            callback: fn () => $this->remote->executeRemoteCommand(
+            callback: fn () => $this->remote->executeLongRunningRemoteCommand(
                 sprintf(
                     'DB_DATABASE=$(grep -oP "^DB_DATABASE=\K.*" %s/shared/.env) && sudo mysqldump $DB_DATABASE --single-transaction --quick > %s',
                     $this->remote->getRemotePath(''),
@@ -129,7 +129,7 @@ final class SelfHostedSyncStrategy implements SyncStrategy
         info('Importing database on remote server...');
 
         $importResult = spin(
-            callback: fn () => $this->remote->executeRemoteCommand(
+            callback: fn () => $this->remote->executeLongRunningRemoteCommand(
                 sprintf(
                     'DB_DATABASE=$(grep -oP "^DB_DATABASE=\K.*" %s/shared/.env) && sudo mysql $DB_DATABASE < %s',
                     $this->remote->getRemotePath(''),

@@ -64,3 +64,15 @@ it('builds correct shared path', function () {
     expect($connection->getSharedPath('content'))->toBe('/srv/www/sites/my-site/shared/content');
 });
 
+it('has executeLongRunningRemoteCommand method', function () {
+    $connection = new RemoteConnection(
+        host: 'example.com',
+        user: 'deploy',
+        port: 22,
+        basePath: '/srv/www/sites',
+        siteFolder: 'my-site',
+    );
+
+    expect(method_exists($connection, 'executeLongRunningRemoteCommand'))->toBeTrue();
+});
+

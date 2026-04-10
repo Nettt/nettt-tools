@@ -1,0 +1,164 @@
+<?php
+
+declare(strict_types=1);
+
+use Illuminate\Support\Facades\Http;
+use Nettt\NetttTools\Exceptions\EnvoyerApiException;
+use Nettt\NetttTools\Services\EnvoyerService;
+
+beforeEach(function () {
+    $this->service = new EnvoyerService(token: 'test-token');
+});
+
+it('lists projects', function () {
+    Http::fake([
+        'envoyer.io/api/projects' => Http::response(['projects' => [
+            ['id' => 1, 'name' => 'Test'],
+        ]]),
+    ]);
+
+    $projects = $this->service->listProjects();
+
+    expect($projects)->toHaveCount(1)
+        ->and($projects[0]['name'])->toBe('Test');
+});
+
+it('creates a project with correct parameters', function () {
+    Http::fake([
+        'envoyer.io/api/projects' => Http::response(['project' => [
+            'id' => 42,
+            'name' => 'my-project',
+        ]]),
+    ]);
+
+    $project = $this->service->createProject('my-project', 'nettt/my-project.git', 'main');
+
+    expect($project['id'])->toBe(42);
+
+    Http::assertSent(function ($request) {
+        return $request->url() === 'https://envoyer.io/api/projects'
+            && $request['name'] === 'my-project'
+            && $request['provider'] === 'bitbucket'
+            && $request['repository'] === 'nettt/my-project.git'
+            && $request['branch'] === 'main'
+            && $request['type'] === 'laravel-5';
+    });
+});
+
+it('adds a server with vm06 defaults', function () {
+    Http::fake([
+        'envoyer.io/api/projects/42/servers' => Http::response(['server' => [
+            'id' => 99,
+            'name' => 'VM06',
+        ]]),
+    ]);
+
+    $server = $this->service->addServer(42, '/srv/www/sites/test.n3ttt.nl', 'php85');
+
+    expect($server['id'])->toBe(99);
+
+    Http::assertSent(function ($request) {
+        return $request['host'] === 'vm06.nettt.nl'
+            && $request['port'] === '22222'
+            && $request['connectAs'] === 'nettt'
+            && $request['deploymentPath'] === '/srv/www/sites/test.n3ttt.nl'
+            && $request['phpVersion'] === 'php85';
+    });
+});
+
+it('creates two deployment hooks', function () {
+    Http::fake([
+        'envoyer.io/api/projects/42/hooks' => Http::response([]),
+    ]);
+
+    $this->service->createDeploymentHooks(42, 99);
+
+    Http::assertSentCount(2);
+
+    Http::assertSent(function ($request) {
+        return $request['name'] === 'Bash deploy'
+            && $request['actionId'] === 2
+            && $request['timing'] === 'after'
+            && str_contains($request['script'], 'nettt:start --deploy');
+    });
+
+    Http::assertSent(function ($request) {
+        return $request['name'] === 'Invalidate and warm cache'
+            && $request['actionId'] === 4
+            && $request['timing'] === 'after'
+            && str_contains($request['script'], 'nettt:start --optimize');
+    });
+});
+
+it('throws EnvoyerApiException on failed requests', function () {
+    Http::fake([
+        'envoyer.io/api/projects' => Http::response('Unauthorized', 401),
+    ]);
+
+    $this->service->listProjects();
+})->throws(EnvoyerApiException::class);
+
+it('finds project by deployment path', function () {
+    Http::fake([
+        'envoyer.io/api/projects' => Http::response(['projects' => [
+            [
+                'id' => 1,
+                'name' => 'Project A',
+                'servers' => [['deployment_path' => '/srv/www/sites/a.n3ttt.nl']],
+            ],
+            [
+                'id' => 2,
+                'name' => 'Project B',
+                'servers' => [['deployment_path' => '/srv/www/sites/b.n3ttt.nl']],
+            ],
+        ]]),
+    ]);
+
+    $result = $this->service->findProjectByDeploymentPath('/srv/www/sites/b.n3ttt.nl');
+
+    expect($result)->not->toBeNull()
+        ->and($result['name'])->toBe('Project B');
+});
+
+it('returns null when project not found by deployment path', function () {
+    Http::fake([
+        'envoyer.io/api/projects' => Http::response(['projects' => [
+            [
+                'id' => 1,
+                'name' => 'Project A',
+                'servers' => [['deployment_path' => '/srv/www/sites/a.n3ttt.nl']],
+            ],
+        ]]),
+    ]);
+
+    $result = $this->service->findProjectByDeploymentPath('/srv/www/sites/nonexistent.n3ttt.nl');
+
+    expect($result)->toBeNull();
+});
+
+it('finds project by repository', function () {
+    Http::fake([
+        'envoyer.io/api/projects' => Http::response(['projects' => [
+            ['id' => 1, 'name' => 'Test', 'plain_repository' => 'nettt/test.git'],
+            ['id' => 2, 'name' => 'Other', 'plain_repository' => 'nettt/other.git'],
+        ]]),
+    ]);
+
+    $result = $this->service->findProjectByRepository('nettt/test.git');
+
+    expect($result)->not->toBeNull()
+        ->and($result['id'])->toBe(1);
+});
+
+it('enables push to deploy', function () {
+    Http::fake([
+        'envoyer.io/api/projects/42/source' => Http::response([]),
+    ]);
+
+    $this->service->enablePushToDeploy(42);
+
+    Http::assertSent(function ($request) {
+        return $request->method() === 'PUT'
+            && $request['push_to_deploy'] === true;
+    });
+});
