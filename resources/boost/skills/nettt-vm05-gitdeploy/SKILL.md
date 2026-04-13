@@ -1,5 +1,5 @@
 ---
-name: nettt-gitdeploy-vm05
+name: nettt-vm05-gitdeploy
 description: Collects all changes since the latest release into a /deploy directory in the project root, ready to upload to the server via FTP. Use this skill when the user asks for a deploy bundle, FTP upload package, or wants to collect changes since the latest release.
 ---
 
@@ -54,7 +54,7 @@ This skill bundles the `gitdeploy.sh` script and uses it to collect all changes 
 1. The script is bundled with this skill under `scripts/gitdeploy.sh`.
 2. Make the script executable and run it from the project root, with the release tag as argument:
    ```bash
-   bash .ai/skills/nettt-gitdeploy-vm05/scripts/gitdeploy.sh <release-tag>
+   bash .ai/skills/nettt-vm05-gitdeploy/scripts/gitdeploy.sh <release-tag>
    ```
 3. The script creates a `deploy/` directory in the current working directory containing:
    - All changed/added files (directory structure preserved)
