@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-04-13
+
+- Skill `nettt-gitdeploy-vm05` hernoemd naar `nettt-vm05-gitdeploy` voor consistente naamgeving
+
 ## 2026-04-12
 
 - --no-scripts toegevoegd aan runProcess om een oneindige lus te voorkomen
