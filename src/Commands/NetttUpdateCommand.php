@@ -53,7 +53,7 @@ final class NetttUpdateCommand extends Command
         }
 
         info('Updating Statamic MCP...');
-        $this->runProcess(['composer', 'update', 'cboxdk/statamic-mcp', '--dev']);
+        $this->runProcess(['composer', 'update', 'cboxdk/statamic-mcp', '--dev', '--no-scripts']);
 
         if ($this->commandExists('mcp:statamic:install')) {
             info('Running Statamic MCP install...');
