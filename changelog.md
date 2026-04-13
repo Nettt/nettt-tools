@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-04-12
+
+- --no-scripts toegevoegd aan runProcess om een oneindige lus te voorkomen
+
 ## 2026-04-10
 
 - Package wordt nu automatisch geïnstalleerd na `composer require` — handmatig `nettt:install` draaien is niet meer nodig
