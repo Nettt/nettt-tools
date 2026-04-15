@@ -6,12 +6,12 @@ namespace Nettt\NetttTools;
 
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\ServiceProvider;
-use Nettt\NetttTools\Commands\NetttDomainCommand;
 use Nettt\NetttTools\Commands\NetttInstallCommand;
-use Nettt\NetttTools\Commands\NetttLaunchCommand;
 use Nettt\NetttTools\Commands\NetttStartCommand;
 use Nettt\NetttTools\Commands\NetttTestMailCommand;
 use Nettt\NetttTools\Commands\NetttUpdateCommand;
+use Nettt\NetttTools\Commands\NetttVm06ChangeDomainCommand;
+use Nettt\NetttTools\Commands\NetttVm06NewSiteCommand;
 use Nettt\NetttTools\Services\DeploymentService;
 use Nettt\NetttTools\Services\EnvoyerService;
 use Nettt\NetttTools\Services\ProjectDetector;
@@ -54,8 +54,8 @@ final class NetttToolsServiceProvider extends ServiceProvider
                 NetttStartCommand::class,
                 NetttUpdateCommand::class,
                 // VM06 server management
-                NetttLaunchCommand::class,
-                NetttDomainCommand::class,
+                NetttVm06NewSiteCommand::class,
+                NetttVm06ChangeDomainCommand::class,
                 // Test commands
                 NetttTestMailCommand::class,
             ]);
