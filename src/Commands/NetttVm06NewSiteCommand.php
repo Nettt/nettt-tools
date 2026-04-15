@@ -50,6 +50,12 @@ final class NetttVm06NewSiteCommand extends Command
             return self::FAILURE;
         }
 
+        if (empty(config('nettt-tools.envoyer.token'))) {
+            error('ENVOYER_API_TOKEN is not set in your .env file.');
+
+            return self::FAILURE;
+        }
+
         $repository = text(
             label: 'Bitbucket repository',
             default: "nettt/{$slug}.git",
@@ -85,13 +91,6 @@ final class NetttVm06NewSiteCommand extends Command
         $dbName = $createDatabase ? "{$slug}_cms" : null;
         $deploymentPath = "/srv/www/sites/{$domain}";
 
-        $token = config('nettt-tools.envoyer.token');
-        if (empty($token)) {
-            error('ENVOYER_API_TOKEN is not set in your .env file.');
-
-            return self::FAILURE;
-        }
-
         $this->newLine();
         info('=== Overview ===');
         $this->table(
@@ -116,23 +115,7 @@ final class NetttVm06NewSiteCommand extends Command
         }
 
         if ($this->dryRun) {
-            $this->newLine();
-            info('=== Dry-run summary ===');
-            info('The following steps would be executed:');
-            info("1. Server: sudo sh /home/nettt/addsite.sh {$domain} {$slug}");
-            if ($createDatabase) {
-                info("2. Server: sudo sh /home/nettt/create-db.sh {$dbName}");
-            }
-            info('3. Envoyer: Create project with repo '.$repository);
-            info("4. Envoyer: Add server VM06 with path {$deploymentPath}");
-            info('5. Server: Add Envoyer SSH key to authorized_keys');
-            info('6. Envoyer: Create deployment hooks (deploy + optimize)');
-            info('7. Envoyer: Set environment variables from local .env');
-            info('8. Local: Set REMOTE_SITE_FOLDER in .env and .env.example');
-            info('9. Envoyer: Start first deployment');
-            info('10. Envoyer: Enable push-to-deploy');
-            $this->newLine();
-            info('Dry-run completed. No changes were made.');
+            $this->printDryRunSummary($domain, $slug, $dbName, $repository, $deploymentPath, $createDatabase);
 
             return self::SUCCESS;
         }
@@ -195,6 +178,27 @@ final class NetttVm06NewSiteCommand extends Command
         return self::SUCCESS;
     }
 
+    private function printDryRunSummary(string $domain, string $slug, ?string $dbName, string $repository, string $deploymentPath, bool $createDatabase): void
+    {
+        $this->newLine();
+        info('=== Dry-run summary ===');
+        info('The following steps would be executed:');
+        info("1. Server: sudo sh /home/nettt/addsite.sh {$domain} {$slug}");
+        if ($createDatabase) {
+            info("2. Server: sudo sh /home/nettt/create-db.sh {$dbName}");
+        }
+        info('3. Envoyer: Create project with repo '.$repository);
+        info("4. Envoyer: Add server VM06 with path {$deploymentPath}");
+        info('5. Server: Add Envoyer SSH key to authorized_keys');
+        info('6. Envoyer: Create deployment hooks (deploy + optimize)');
+        info('7. Envoyer: Set environment variables from local .env');
+        info('8. Local: Set REMOTE_SITE_FOLDER in .env and .env.example');
+        info('9. Envoyer: Start first deployment');
+        info('10. Envoyer: Enable push-to-deploy');
+        $this->newLine();
+        info('Dry-run completed. No changes were made.');
+    }
+
     private function preFlightChecks(RemoteConnection $remote, EnvoyerService $envoyer, string $domain, string $repository): bool
     {
         info('Testing SSH connection to vm06...');
@@ -206,9 +210,7 @@ final class NetttVm06NewSiteCommand extends Command
         $this->line('  ✓ SSH connection works');
 
         info("Checking if {$domain} already exists on vm06...");
-        $result = $remote->executeRemoteCommand("test -d /srv/www/sites/{$domain} && echo 'EXISTS' || echo 'NOT_FOUND'");
-
-        if (str_contains($result->output(), 'EXISTS')) {
+        if ($this->remoteDirectoryExists($remote, "/srv/www/sites/{$domain}")) {
             error("Domain {$domain} already exists on vm06. Choose a different name.");
 
             return false;
@@ -235,6 +237,13 @@ final class NetttVm06NewSiteCommand extends Command
         $this->line('✓ All pre-flight checks passed');
 
         return true;
+    }
+
+    private function remoteDirectoryExists(RemoteConnection $remote, string $path): bool
+    {
+        $result = $remote->executeRemoteCommand("test -d {$path} && echo 'EXISTS' || echo 'NOT_FOUND'");
+
+        return str_contains($result->output(), 'EXISTS');
     }
 
     private function setupServer(RemoteConnection $remote, string $domain, string $slug, bool $createDatabase, ?string $dbName, ?array &$dbCredentials): bool
@@ -397,10 +406,6 @@ final class NetttVm06NewSiteCommand extends Command
             return $this->buildMinimalProductionEnv($domain, $dbCredentials);
         }
 
-        $localEnv = File::get($localEnvPath);
-        $lines = explode("\n", $localEnv);
-        $result = [];
-
         $skipPrefixes = [
             'DEBUGBAR_', 'TELESCOPE_', 'IGNITION_', 'VITE_', 'MIX_',
             'ENVOYER_API_TOKEN', 'HERD_', 'REVERB_',
@@ -429,9 +434,9 @@ final class NetttVm06NewSiteCommand extends Command
             $overrides['DB_PASSWORD'] = $dbCredentials['password'];
         }
 
-        $seenKeys = [];
+        $result = [];
 
-        foreach ($lines as $line) {
+        foreach (explode("\n", File::get($localEnvPath)) as $line) {
             $trimmed = trim($line);
 
             if ($trimmed === '' || str_starts_with($trimmed, '#')) {
@@ -450,15 +455,7 @@ final class NetttVm06NewSiteCommand extends Command
                 continue;
             }
 
-            $skip = false;
-            foreach ($skipPrefixes as $prefix) {
-                if (str_starts_with($key, $prefix)) {
-                    $skip = true;
-
-                    break;
-                }
-            }
-            if ($skip || in_array($key, $skipKeys, true)) {
+            if ($this->keyHasPrefix($key, $skipPrefixes) || in_array($key, $skipKeys, true)) {
                 continue;
             }
 
@@ -468,8 +465,6 @@ final class NetttVm06NewSiteCommand extends Command
             } else {
                 $result[] = $trimmed;
             }
-
-            $seenKeys[] = $key;
         }
 
         foreach ($overrides as $key => $value) {
@@ -477,6 +472,17 @@ final class NetttVm06NewSiteCommand extends Command
         }
 
         return implode("\n", $result);
+    }
+
+    private function keyHasPrefix(string $key, array $prefixes): bool
+    {
+        foreach ($prefixes as $prefix) {
+            if (str_starts_with($key, $prefix)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private function buildMinimalProductionEnv(string $domain, ?array $dbCredentials): string
@@ -620,28 +626,27 @@ final class NetttVm06NewSiteCommand extends Command
 
     private function parseDatabaseCredentials(string $output): ?array
     {
-        $database = null;
-        $username = null;
-        $password = null;
+        $keys = [
+            'database' => 'DB_DATABASE',
+            'username' => 'DB_USERNAME',
+            'password' => 'DB_PASSWORD',
+        ];
+
+        $credentials = [];
 
         foreach (explode("\n", $output) as $line) {
-            if (str_starts_with($line, 'DB_DATABASE=')) {
-                $database = trim(substr($line, strlen('DB_DATABASE=')));
-            } elseif (str_starts_with($line, 'DB_USERNAME=')) {
-                $username = trim(substr($line, strlen('DB_USERNAME=')));
-            } elseif (str_starts_with($line, 'DB_PASSWORD=')) {
-                $password = trim(substr($line, strlen('DB_PASSWORD=')));
+            foreach ($keys as $field => $envKey) {
+                $prefix = "{$envKey}=";
+                if (str_starts_with($line, $prefix)) {
+                    $credentials[$field] = trim(substr($line, strlen($prefix)));
+                }
             }
         }
 
-        if ($database === null || $username === null || $password === null) {
+        if (count($credentials) !== count($keys)) {
             return null;
         }
 
-        return [
-            'database' => $database,
-            'username' => $username,
-            'password' => $password,
-        ];
+        return $credentials;
     }
 }

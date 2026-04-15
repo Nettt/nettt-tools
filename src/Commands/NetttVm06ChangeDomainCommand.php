@@ -46,81 +46,17 @@ final class NetttVm06ChangeDomainCommand extends Command
         $this->newLine();
         info('=== Pre-flight checks ===');
 
-        info('Testing SSH connection to vm06...');
-        if (! $remote->testConnection()) {
-            error('Cannot establish SSH connection to vm06.');
-
+        if (! $this->checkServerState($remote, $oldDomain, $newDomain, $oldPath, $newPath)) {
             return self::FAILURE;
         }
-        $this->line('  ✓ SSH connection works');
 
-        info("Checking if {$oldDomain} exists on vm06...");
-        $result = $remote->executeRemoteCommand("test -d {$oldPath} && echo 'EXISTS' || echo 'NOT_FOUND'");
-
-        if (! str_contains($result->output(), 'EXISTS')) {
-            error("{$oldDomain} does not exist on vm06. Check the domain name.");
-
-            return self::FAILURE;
-        }
-        $this->line("  ✓ {$oldDomain} exists on server");
-
-        info("Checking if {$newDomain} already exists on vm06...");
-        $result = $remote->executeRemoteCommand("test -d {$newPath} && echo 'EXISTS' || echo 'NOT_FOUND'");
-
-        if (str_contains($result->output(), 'EXISTS')) {
-            error("{$newDomain} already exists on vm06. Choose a different domain.");
-
-            return self::FAILURE;
-        }
-        $this->line("  ✓ {$newDomain} does not exist on server yet");
-
-        $envoyerProject = null;
-        $envoyerServer = null;
-
-        $token = config('nettt-tools.envoyer.token');
-        if (! empty($token)) {
-            info("Searching for Envoyer project for {$oldDomain}...");
-
-            try {
-                $envoyerProject = $envoyer->findProjectByDeploymentPath($oldPath);
-
-                if ($envoyerProject !== null) {
-                    $this->line("  ✓ Envoyer project found: \"{$envoyerProject['name']}\" (ID: {$envoyerProject['id']})");
-
-                    foreach ($envoyerProject['servers'] as $server) {
-                        if (rtrim($server['deployment_path'], '/') === rtrim($oldPath, '/')) {
-                            $envoyerServer = $server;
-
-                            break;
-                        }
-                    }
-                } else {
-                    warning("  No Envoyer project found for {$oldPath}. Envoyer will not be updated.");
-                }
-            } catch (EnvoyerApiException $e) {
-                warning('  Cannot reach Envoyer: '.$e->getMessage());
-            }
-        } else {
-            warning('  ENVOYER_API_TOKEN not set — skipping Envoyer.');
-        }
+        [$envoyerProject, $envoyerServer] = $this->findEnvoyerProject($envoyer, $oldDomain, $oldPath);
 
         $this->newLine();
         $this->line('✓ All pre-flight checks passed');
 
         if ($this->dryRun) {
-            $this->newLine();
-            info('=== Dry-run summary ===');
-            info('The following steps would be executed:');
-            info("1. Server: sudo sh /home/nettt/change-domain.sh {$oldDomain} {$newDomain}");
-            info("   - Directory: {$oldPath} → {$newPath}");
-            info('   - Nginx, PHP-FPM, SSL, cron will be updated');
-            if ($envoyerProject !== null && $envoyerServer !== null) {
-                info("2. Envoyer: Update deployment path to {$newPath}");
-                info("3. Envoyer: Update monitor URL to https://{$newDomain}");
-            }
-            info('4. Local: Update REMOTE_SITE_FOLDER in .env and .env.example');
-            $this->newLine();
-            info('Dry-run completed. No changes were made.');
+            $this->printDryRunSummary($oldDomain, $newDomain, $oldPath, $newPath, $envoyerProject, $envoyerServer);
 
             return self::SUCCESS;
         }
@@ -146,61 +82,24 @@ final class NetttVm06ChangeDomainCommand extends Command
 
         $this->newLine();
         info('=== Server Changes ===');
-        info("Changing domain on vm06: {$oldDomain} → {$newDomain}...");
 
-        $result = $remote->executeRemoteCommand("sudo sh /home/nettt/change-domain.sh {$oldDomain} {$newDomain}");
-
-        $this->line($result->output());
-
-        if (! $result->successful()) {
-            error("Failed to change domain (exit code {$result->exitCode()}):");
-            if ($result->errorOutput()) {
-                $this->line($result->errorOutput());
-            }
+        if (! $this->changeDomainOnServer($remote, $oldDomain, $newDomain)) {
             $this->showCompletedSteps();
 
             return self::FAILURE;
         }
 
-        $this->line('✓ Domain changed on server');
-        $this->completedSteps[] = "Domain changed on server: {$oldDomain} → {$newDomain}";
-
         if ($envoyerProject !== null && $envoyerServer !== null) {
             $this->newLine();
             info('=== Envoyer Update ===');
-
-            try {
-                info('Updating deployment path...');
-                $envoyer->updateServer($envoyerProject['id'], $envoyerServer['id'], [
-                    'name' => $envoyerServer['name'],
-                    'connectAs' => $envoyerServer['connect_as'],
-                    'host' => $envoyerServer['ip_address'],
-                    'port' => $envoyerServer['port'],
-                    'phpVersion' => $envoyerServer['php_version'],
-                    'receivesCodeDeployments' => $envoyerServer['receives_code_deployments'],
-                    'deploymentPath' => $newPath,
-                ]);
-                $this->line("  ✓ Deployment path: {$newPath}");
-                $this->completedSteps[] = "Envoyer deployment path updated to {$newPath}";
-
-                info('Updating monitor URL...');
-                $envoyer->updateProject($envoyerProject['id'], [
-                    'name' => $envoyerProject['name'],
-                    'monitor' => "https://{$newDomain}",
-                ]);
-                $this->line("  ✓ Monitor URL: https://{$newDomain}");
-                $this->completedSteps[] = "Envoyer monitor URL updated to https://{$newDomain}";
-            } catch (EnvoyerApiException $e) {
-                warning('Envoyer update failed: '.$e->getMessage());
-                warning('Update the deployment path and monitor URL manually in Envoyer.');
-            }
+            $this->updateEnvoyer($envoyer, $envoyerProject, $envoyerServer, $newDomain, $newPath);
         }
 
         $this->newLine();
         info('=== Local .env ===');
 
         if (confirm('Update REMOTE_SITE_FOLDER in your local .env and .env.example?', default: true)) {
-            $this->updateLocalEnvFile('REMOTE_SITE_FOLDER', $oldDomain, $newDomain);
+            $this->updateLocalEnvFile('REMOTE_SITE_FOLDER', $newDomain);
         }
 
         $this->newLine();
@@ -213,7 +112,152 @@ final class NetttVm06ChangeDomainCommand extends Command
         return self::SUCCESS;
     }
 
-    private function updateLocalEnvFile(string $key, string $oldValue, string $newValue): void
+    private function checkServerState(RemoteConnection $remote, string $oldDomain, string $newDomain, string $oldPath, string $newPath): bool
+    {
+        info('Testing SSH connection to vm06...');
+        if (! $remote->testConnection()) {
+            error('Cannot establish SSH connection to vm06.');
+
+            return false;
+        }
+        $this->line('  ✓ SSH connection works');
+
+        info("Checking if {$oldDomain} exists on vm06...");
+        if (! $this->remoteDirectoryExists($remote, $oldPath)) {
+            error("{$oldDomain} does not exist on vm06. Check the domain name.");
+
+            return false;
+        }
+        $this->line("  ✓ {$oldDomain} exists on server");
+
+        info("Checking if {$newDomain} already exists on vm06...");
+        if ($this->remoteDirectoryExists($remote, $newPath)) {
+            error("{$newDomain} already exists on vm06. Choose a different domain.");
+
+            return false;
+        }
+        $this->line("  ✓ {$newDomain} does not exist on server yet");
+
+        return true;
+    }
+
+    private function remoteDirectoryExists(RemoteConnection $remote, string $path): bool
+    {
+        $result = $remote->executeRemoteCommand("test -d {$path} && echo 'EXISTS' || echo 'NOT_FOUND'");
+
+        return str_contains($result->output(), 'EXISTS');
+    }
+
+    /**
+     * @return array{0: array|null, 1: array|null}
+     */
+    private function findEnvoyerProject(EnvoyerService $envoyer, string $oldDomain, string $oldPath): array
+    {
+        $token = config('nettt-tools.envoyer.token');
+
+        if (empty($token)) {
+            warning('  ENVOYER_API_TOKEN not set — skipping Envoyer.');
+
+            return [null, null];
+        }
+
+        info("Searching for Envoyer project for {$oldDomain}...");
+
+        try {
+            $project = $envoyer->findProjectByDeploymentPath($oldPath);
+        } catch (EnvoyerApiException $e) {
+            warning('  Cannot reach Envoyer: '.$e->getMessage());
+
+            return [null, null];
+        }
+
+        if ($project === null) {
+            warning("  No Envoyer project found for {$oldPath}. Envoyer will not be updated.");
+
+            return [null, null];
+        }
+
+        $this->line("  ✓ Envoyer project found: \"{$project['name']}\" (ID: {$project['id']})");
+
+        foreach ($project['servers'] as $server) {
+            if (rtrim($server['deployment_path'], '/') === rtrim($oldPath, '/')) {
+                return [$project, $server];
+            }
+        }
+
+        return [$project, null];
+    }
+
+    private function printDryRunSummary(string $oldDomain, string $newDomain, string $oldPath, string $newPath, ?array $envoyerProject, ?array $envoyerServer): void
+    {
+        $this->newLine();
+        info('=== Dry-run summary ===');
+        info('The following steps would be executed:');
+        info("1. Server: sudo sh /home/nettt/change-domain.sh {$oldDomain} {$newDomain}");
+        info("   - Directory: {$oldPath} → {$newPath}");
+        info('   - Nginx, PHP-FPM, SSL, cron will be updated');
+        if ($envoyerProject !== null && $envoyerServer !== null) {
+            info("2. Envoyer: Update deployment path to {$newPath}");
+            info("3. Envoyer: Update monitor URL to https://{$newDomain}");
+        }
+        info('4. Local: Update REMOTE_SITE_FOLDER in .env and .env.example');
+        $this->newLine();
+        info('Dry-run completed. No changes were made.');
+    }
+
+    private function changeDomainOnServer(RemoteConnection $remote, string $oldDomain, string $newDomain): bool
+    {
+        info("Changing domain on vm06: {$oldDomain} → {$newDomain}...");
+
+        $result = $remote->executeRemoteCommand("sudo sh /home/nettt/change-domain.sh {$oldDomain} {$newDomain}");
+
+        $this->line($result->output());
+
+        if (! $result->successful()) {
+            error("Failed to change domain (exit code {$result->exitCode()}):");
+            if ($result->errorOutput()) {
+                $this->line($result->errorOutput());
+            }
+
+            return false;
+        }
+
+        $this->line('✓ Domain changed on server');
+        $this->completedSteps[] = "Domain changed on server: {$oldDomain} → {$newDomain}";
+
+        return true;
+    }
+
+    private function updateEnvoyer(EnvoyerService $envoyer, array $project, array $server, string $newDomain, string $newPath): void
+    {
+        try {
+            info('Updating deployment path...');
+            $envoyer->updateServer($project['id'], $server['id'], [
+                'name' => $server['name'],
+                'connectAs' => $server['connect_as'],
+                'host' => $server['ip_address'],
+                'port' => $server['port'],
+                'phpVersion' => $server['php_version'],
+                'receivesCodeDeployments' => $server['receives_code_deployments'],
+                'deploymentPath' => $newPath,
+            ]);
+            $this->line("  ✓ Deployment path: {$newPath}");
+            $this->completedSteps[] = "Envoyer deployment path updated to {$newPath}";
+
+            info('Updating monitor URL...');
+            $envoyer->updateProject($project['id'], [
+                'name' => $project['name'],
+                'monitor' => "https://{$newDomain}",
+            ]);
+            $this->line("  ✓ Monitor URL: https://{$newDomain}");
+            $this->completedSteps[] = "Envoyer monitor URL updated to https://{$newDomain}";
+        } catch (EnvoyerApiException $e) {
+            warning('Envoyer update failed: '.$e->getMessage());
+            warning('Update the deployment path and monitor URL manually in Envoyer.');
+        }
+    }
+
+    private function updateLocalEnvFile(string $key, string $newValue): void
     {
         foreach (['.env', '.env.example'] as $file) {
             $path = base_path($file);
