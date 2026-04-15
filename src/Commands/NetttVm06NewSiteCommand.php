@@ -19,9 +19,11 @@ use function Laravel\Prompts\select;
 use function Laravel\Prompts\text;
 use function Laravel\Prompts\warning;
 
-final class NetttLaunchCommand extends Command
+final class NetttVm06NewSiteCommand extends Command
 {
     protected $signature = 'nettt:vm06-new-site
+        {domain : Full domain to deploy to (e.g. www.nettt.nl or nettt.n3ttt.nl)}
+        {slug : Project slug, lowercase letters/numbers/hyphens only (e.g. nettt)}
         {--dry-run : Show all steps without executing them}';
 
     protected $description = 'Create a new site on vm06 with Envoyer deployment';
@@ -39,19 +41,14 @@ final class NetttLaunchCommand extends Command
             $this->newLine();
         }
 
-        // 1. Gather info
-        $slug = text(
-            label: 'Project name (slug)',
-            placeholder: 'myproject',
-            required: true,
-            validate: function (string $value) {
-                if (! preg_match('/^[a-z0-9-]+$/', $value)) {
-                    return 'Only lowercase letters, numbers and hyphens allowed.';
-                }
+        $domain = (string) $this->argument('domain');
+        $slug = (string) $this->argument('slug');
 
-                return null;
-            },
-        );
+        if (! preg_match('/^[a-z0-9-]+$/', $slug)) {
+            error('Invalid slug: only lowercase letters, numbers and hyphens are allowed.');
+
+            return self::FAILURE;
+        }
 
         $repository = text(
             label: 'Bitbucket repository',
@@ -86,10 +83,8 @@ final class NetttLaunchCommand extends Command
         }
 
         $dbName = $createDatabase ? "{$slug}_cms" : null;
-        $domain = "{$slug}.n3ttt.nl";
         $deploymentPath = "/srv/www/sites/{$domain}";
 
-        // Check Envoyer token
         $token = config('nettt-tools.envoyer.token');
         if (empty($token)) {
             error('ENVOYER_API_TOKEN is not set in your .env file.');
@@ -113,7 +108,6 @@ final class NetttLaunchCommand extends Command
             ],
         );
 
-        // 2. Pre-flight checks
         $this->newLine();
         info('=== Pre-flight checks ===');
 
@@ -143,7 +137,6 @@ final class NetttLaunchCommand extends Command
             return self::SUCCESS;
         }
 
-        // 3. Server setup
         $this->newLine();
         info('=== Server Setup ===');
 
@@ -155,7 +148,6 @@ final class NetttLaunchCommand extends Command
             return self::FAILURE;
         }
 
-        // 5. Envoyer setup
         $this->newLine();
         info('=== Envoyer Setup ===');
 
@@ -168,7 +160,6 @@ final class NetttLaunchCommand extends Command
             return self::FAILURE;
         }
 
-        // 6. Environment setup
         $this->newLine();
         info('=== Environment ===');
 
@@ -178,21 +169,17 @@ final class NetttLaunchCommand extends Command
             return self::FAILURE;
         }
 
-        // 6b. Update local .env
         $this->newLine();
         info('=== Local .env ===');
         $this->updateLocalEnvFile('REMOTE_SITE_FOLDER', $domain);
 
-        // 7. First deployment
         $this->newLine();
         info('=== First Deployment ===');
         $this->runFirstDeployment($envoyer, $projectData);
 
-        // 8. Auto-deploy
         $this->newLine();
         $this->enableAutoDeploy($envoyer, $projectData);
 
-        // 9. Push content
         $this->newLine();
         info('=== Content Push ===');
         warning('Waiting for first deployment to finish...');
@@ -201,7 +188,6 @@ final class NetttLaunchCommand extends Command
             $this->pushContent($projectType);
         }
 
-        // 10. Summary
         $this->newLine();
         info('=== Summary ===');
         $this->showSummary($domain, $projectData, $dbCredentials);

@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-04-15
+
+- Commando's voor een nieuwe vm06-site en voor het wisselen van domein vereenvoudigd: je geeft nu direct het domein en de slug mee (bijvoorbeeld `nettt:vm06-new-site www.nettt.nl nettt`), zodat er geen verwarring meer ontstaat over welke waarden worden gebruikt
+- Bijbehorende skills afgeslankt: ze roepen nu het artisan-commando aan in plaats van de hele flow in prose te herhalen, waardoor server- en Envoyer-acties altijd via dezelfde gecontroleerde code lopen
+- Pull- en push-workflow vereenvoudigd: geen automatische backups meer, duidelijke vragen voor database en bestanden, en vooraf controleren of alles aanwezig is zodat fouten direct zichtbaar worden in plaats van halverwege het proces
+- Voor push moet je nu expliciet "CONFIRM" in hoofdletters typen ter bevestiging, zodat productiegegevens niet per ongeluk overschreven kunnen worden
+- Voor Statamic-sites wordt de databasevraag overgeslagen en wordt in plaats daarvan gevraagd of de flat-file content gesynchroniseerd moet worden
+- Synchronisatie stopt nu direct met een duidelijke foutmelding als er iets misgaat, in plaats van stilletjes door te gaan
+
 ## 2026-04-13
 
 - Skill `nettt-gitdeploy-vm05` hernoemd naar `nettt-vm05-gitdeploy` voor consistente naamgeving

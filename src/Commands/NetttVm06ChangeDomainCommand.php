@@ -13,12 +13,13 @@ use Nettt\NetttTools\Support\RemoteConnection;
 use function Laravel\Prompts\confirm;
 use function Laravel\Prompts\error;
 use function Laravel\Prompts\info;
-use function Laravel\Prompts\text;
 use function Laravel\Prompts\warning;
 
-final class NetttDomainCommand extends Command
+final class NetttVm06ChangeDomainCommand extends Command
 {
     protected $signature = 'nettt:vm06-change-domain
+        {old_domain : Current domain on vm06 (e.g. desaer.n3ttt.nl)}
+        {new_domain : New domain to switch to (e.g. www.desaer.be)}
         {--dry-run : Show all steps without executing them}';
 
     protected $description = 'Change the domain of an existing project on vm06 and in Envoyer';
@@ -36,23 +37,12 @@ final class NetttDomainCommand extends Command
             $this->newLine();
         }
 
-        // 1. Gather info
-        $oldDomain = text(
-            label: 'Current domain',
-            placeholder: 'desaer.n3ttt.nl',
-            required: true,
-        );
-
-        $newDomain = text(
-            label: 'New domain',
-            placeholder: 'www.desaer.be',
-            required: true,
-        );
+        $oldDomain = (string) $this->argument('old_domain');
+        $newDomain = (string) $this->argument('new_domain');
 
         $oldPath = "/srv/www/sites/{$oldDomain}";
         $newPath = "/srv/www/sites/{$newDomain}";
 
-        // 2. Pre-flight checks
         $this->newLine();
         info('=== Pre-flight checks ===');
 
@@ -84,7 +74,6 @@ final class NetttDomainCommand extends Command
         }
         $this->line("  ✓ {$newDomain} does not exist on server yet");
 
-        // Find Envoyer project
         $envoyerProject = null;
         $envoyerServer = null;
 
@@ -118,7 +107,6 @@ final class NetttDomainCommand extends Command
         $this->newLine();
         $this->line('✓ All pre-flight checks passed');
 
-        // Dry-run summary
         if ($this->dryRun) {
             $this->newLine();
             info('=== Dry-run summary ===');
@@ -137,7 +125,6 @@ final class NetttDomainCommand extends Command
             return self::SUCCESS;
         }
 
-        // 3. Overview & confirmation
         $this->newLine();
         info('=== Changes ===');
         $this->table(
@@ -157,7 +144,6 @@ final class NetttDomainCommand extends Command
             return self::FAILURE;
         }
 
-        // 5. Server changes
         $this->newLine();
         info('=== Server Changes ===');
         info("Changing domain on vm06: {$oldDomain} → {$newDomain}...");
@@ -179,7 +165,6 @@ final class NetttDomainCommand extends Command
         $this->line('✓ Domain changed on server');
         $this->completedSteps[] = "Domain changed on server: {$oldDomain} → {$newDomain}";
 
-        // 6. Envoyer update
         if ($envoyerProject !== null && $envoyerServer !== null) {
             $this->newLine();
             info('=== Envoyer Update ===');
@@ -211,7 +196,6 @@ final class NetttDomainCommand extends Command
             }
         }
 
-        // 7. Update local .env
         $this->newLine();
         info('=== Local .env ===');
 
@@ -222,7 +206,6 @@ final class NetttDomainCommand extends Command
         $this->newLine();
         warning("Don't forget: Update REMOTE_SITE_FOLDER and APP_URL in the Envoyer environment too.");
 
-        // 8. Summary
         $this->newLine();
         info('=== Summary ===');
         $this->showCompletedSteps();

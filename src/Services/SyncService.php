@@ -7,12 +7,12 @@ namespace Nettt\NetttTools\Services;
 use Illuminate\Support\Facades\Process;
 use Nettt\NetttTools\Enums\ProjectType;
 use Nettt\NetttTools\Strategies\Sync\SyncStrategy;
-use Nettt\NetttTools\Support\SharedPaths;
 
 use function Laravel\Prompts\confirm;
 use function Laravel\Prompts\error;
 use function Laravel\Prompts\info;
 use function Laravel\Prompts\spin;
+use function Laravel\Prompts\text;
 use function Laravel\Prompts\warning;
 
 final class SyncService
@@ -32,40 +32,55 @@ final class SyncService
         }
 
         if (! confirm(
-            label: 'This will download content from the production server and overwrite local files. Continue?',
+            label: 'Are you sure you want to pull from production?',
             default: false,
-            hint: 'A local backup will be offered before syncing.'
+            hint: 'This will overwrite local content with production data.'
         )) {
-            warning('Sync cancelled.');
+            warning('Pull cancelled.');
 
             return 0;
         }
 
-        if (confirm(
-            label: 'Create a backup of local content before syncing?',
-            default: false
-        )) {
-            $this->createBackup($type);
+        $choices = $this->askSyncChoices($type);
+
+        if (! $choices['database'] && ! $choices['content'] && ! $choices['files']) {
+            warning('Nothing selected. Pull cancelled.');
+
+            return 0;
         }
 
-        if (! $type->isStatamic()) {
-            if (confirm(
-                label: 'Would you like to pull the database as well?',
-                default: false,
-                hint: 'This will dump the remote database and import it locally.'
-            )) {
-                $dbResult = $this->strategy->pullDatabase();
+        if (! $this->preflightPull($type, $choices)) {
+            return 1;
+        }
 
-                if ($dbResult !== 0) {
-                    error('Failed to pull database.');
-                }
+        if ($choices['database']) {
+            $dbResult = $this->strategy->pullDatabase();
+
+            if ($dbResult !== 0) {
+                error('Failed to pull database.');
+
+                return $dbResult;
             }
         }
 
-        $result = $this->strategy->pullAssets($type);
+        if ($choices['content']) {
+            $result = $this->strategy->pullStatamicContent();
 
-        if ($result !== 0) {
-            return $result;
+            if ($result !== 0) {
+                error('Pull stopped: flat-file content sync failed.');
+
+                return $result;
+            }
+        }
+
+        if ($choices['files']) {
+            $result = $this->strategy->pullAssets($type);
+
+            if ($result !== 0) {
+                error('Pull stopped: file sync failed.');
+
+                return $result;
+            }
         }
 
         $this->invalidateCache();
@@ -85,83 +100,180 @@ final class SyncService
 
         warning('WARNING: This will overwrite production content with your local files!');
 
-        if (! confirm(
-            label: 'Are you sure you want to push local content to production?',
-            default: false,
-            hint: 'This is a destructive operation. A remote backup will be offered before pushing.'
-        )) {
+        $confirmation = text(
+            label: 'Type CONFIRM (uppercase) to push to production',
+            required: false,
+        );
+
+        if ($confirmation !== 'CONFIRM') {
             warning('Push cancelled.');
 
             return 0;
         }
 
-        if (! confirm(
-            label: 'Please confirm again - this will overwrite PRODUCTION content.',
-            default: false
-        )) {
-            warning('Push cancelled.');
+        $choices = $this->askSyncChoices($type);
+
+        if (! $choices['database'] && ! $choices['content'] && ! $choices['files']) {
+            warning('Nothing selected. Push cancelled.');
 
             return 0;
         }
 
-        if (confirm(
-            label: 'Create a remote backup before pushing?',
-            default: false
-        )) {
-            $this->strategy->createRemoteBackup($type);
+        if (! $this->preflightPush($type, $choices)) {
+            return 1;
         }
 
-        if (! $type->isStatamic()) {
-
+        if ($choices['database']) {
             $dbResult = $this->strategy->pushDatabase();
 
             if ($dbResult !== 0) {
                 error('Failed to push database.');
-            }
 
+                return $dbResult;
+            }
         }
 
-        $result = $this->strategy->pushAssets($type);
+        if ($choices['content']) {
+            $result = $this->strategy->pushStatamicContent();
 
-        if ($result !== 0) {
-            return $result;
+            if ($result !== 0) {
+                error('Push stopped: flat-file content sync failed.');
+
+                return $result;
+            }
+        }
+
+        if ($choices['files']) {
+            $result = $this->strategy->pushAssets($type);
+
+            if ($result !== 0) {
+                error('Push stopped: file sync failed.');
+
+                return $result;
+            }
         }
 
         return 0;
     }
 
-    private function createBackup(ProjectType $type): void
+    /**
+     * @return array{database: bool, content: bool, files: bool}
+     */
+    private function askSyncChoices(ProjectType $type): array
     {
-        $backupDir = config('nettt-tools.backup.directory', 'backups');
-        $prefix = config('nettt-tools.backup.prefix', 'devsync');
-        $timestamp = date('Ymd-His');
-        $backupFile = sprintf('%s/%s-%s.tar.gz', $backupDir, $prefix, $timestamp);
+        if ($type->isStatamic()) {
+            $syncContent = confirm(
+                label: 'Do you want to synchronise the flat-file content?',
+                default: true,
+                hint: 'Content, users, and form/blueprint resources.',
+            );
 
-        $this->ensureDirectoryExists($backupDir);
+            $syncFiles = confirm(
+                label: 'Do you want to synchronise the files?',
+                default: false,
+                hint: 'Media under public/assets.',
+            );
 
-        $paths = $type->isStatamic()
-            ? array_merge(SharedPaths::statamic(), SharedPaths::statamicStorage())
-            : SharedPaths::laravel();
-
-        $existingPaths = array_filter($paths, fn ($path) => file_exists(base_path($path)));
-
-        if (empty($existingPaths)) {
-            warning('No local directories to backup.');
-
-            return;
+            return ['database' => false, 'content' => $syncContent, 'files' => $syncFiles];
         }
 
-        info('Creating backup...');
-
-        $result = Process::path(base_path())->timeout(300)->run(
-            sprintf('tar -czf %s %s 2>/dev/null || true', $backupFile, implode(' ', $existingPaths))
+        $syncDatabase = confirm(
+            label: 'Do you want to synchronise the database?',
+            default: true,
         );
 
-        if ($result->successful() && file_exists(base_path($backupFile))) {
-            info(sprintf('Backup created: %s', $backupFile));
-        } else {
-            warning('Backup creation completed with warnings.');
+        $syncFiles = confirm(
+            label: 'Do you want to synchronise the files?',
+            default: false,
+        );
+
+        return ['database' => $syncDatabase, 'content' => false, 'files' => $syncFiles];
+    }
+
+    /**
+     * @param  array{database: bool, content: bool, files: bool}  $choices
+     */
+    private function preflightPull(ProjectType $type, array $choices): bool
+    {
+        $ok = true;
+
+        if ($choices['database']) {
+            if (! spin(fn () => $this->strategy->remoteDatabaseExists(), 'Checking remote database...')) {
+                error('Remote database not found. Check REMOTE_SITE_FOLDER and the remote .env DB_DATABASE value.');
+                $ok = false;
+            }
+
+            if (! spin(fn () => $this->strategy->localDatabaseExists(), 'Checking local database...')) {
+                error(sprintf(
+                    'Local database "%s" does not exist. Create it first or check your local .env.',
+                    (string) config('database.connections.mysql.database')
+                ));
+                $ok = false;
+            }
         }
+
+        if ($choices['content']) {
+            $missing = spin(fn () => $this->strategy->missingRemoteContentPaths(), 'Checking remote flat-file content...');
+
+            if (! empty($missing)) {
+                error('Missing on remote: '.implode(', ', $missing));
+                $ok = false;
+            }
+        }
+
+        if ($choices['files']) {
+            $missing = spin(fn () => $this->strategy->missingRemotePaths($type), 'Checking remote files...');
+
+            if (! empty($missing)) {
+                error('Missing on remote: '.implode(', ', $missing));
+                $ok = false;
+            }
+        }
+
+        return $ok;
+    }
+
+    /**
+     * @param  array{database: bool, content: bool, files: bool}  $choices
+     */
+    private function preflightPush(ProjectType $type, array $choices): bool
+    {
+        $ok = true;
+
+        if ($choices['database']) {
+            if (! spin(fn () => $this->strategy->localDatabaseExists(), 'Checking local database...')) {
+                error(sprintf(
+                    'Local database "%s" does not exist. Nothing to push.',
+                    (string) config('database.connections.mysql.database')
+                ));
+                $ok = false;
+            }
+
+            if (! spin(fn () => $this->strategy->remoteDatabaseExists(), 'Checking remote database...')) {
+                error('Remote database not found. Check REMOTE_SITE_FOLDER and the remote .env DB_DATABASE value.');
+                $ok = false;
+            }
+        }
+
+        if ($choices['content']) {
+            $missing = spin(fn () => $this->strategy->missingLocalContentPaths(), 'Checking local flat-file content...');
+
+            if (! empty($missing)) {
+                error('Missing locally: '.implode(', ', $missing));
+                $ok = false;
+            }
+        }
+
+        if ($choices['files']) {
+            $missing = spin(fn () => $this->strategy->missingLocalPaths($type), 'Checking local files...');
+
+            if (! empty($missing)) {
+                error('Missing locally: '.implode(', ', $missing));
+                $ok = false;
+            }
+        }
+
+        return $ok;
     }
 
     private function invalidateCache(): void
@@ -203,12 +315,5 @@ final class SyncService
         }
 
         return true;
-    }
-
-    private function ensureDirectoryExists(string $path): void
-    {
-        if (! is_dir($path)) {
-            mkdir($path, 0755, true);
-        }
     }
 }

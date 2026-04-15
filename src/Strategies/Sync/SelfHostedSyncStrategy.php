@@ -9,6 +9,7 @@ use Nettt\NetttTools\Enums\ProjectType;
 use Nettt\NetttTools\Support\RemoteConnection;
 use Nettt\NetttTools\Support\SharedPaths;
 
+use function Laravel\Prompts\error;
 use function Laravel\Prompts\info;
 use function Laravel\Prompts\spin;
 use function Laravel\Prompts\warning;
@@ -153,65 +154,164 @@ final class SelfHostedSyncStrategy implements SyncStrategy
         return $this->hasRemoteRsync();
     }
 
-    public function createRemoteBackup(ProjectType $type): void
+    public function localDatabaseExists(): bool
     {
-        $timestamp = date('Y-m-d_H-i-s');
-        $backupName = sprintf('content-backup-%s.tar.gz', $timestamp);
+        $dbName = $this->localDatabaseName();
 
-        $paths = $type->isStatamic()
-            ? SharedPaths::statamic()
-            : SharedPaths::laravel();
+        if ($dbName === '') {
+            return false;
+        }
 
-        $baseDir = $type->isStatamic()
-            ? sprintf('%s/shared', $this->remote->getRemotePath(''))
-            : sprintf('%s/current', $this->remote->getRemotePath(''));
+        $result = Process::run(sprintf(
+            'mysql %s -e %s',
+            $this->localMysqlFlags(),
+            escapeshellarg(sprintf('USE `%s`', $this->escapeIdentifier($dbName)))
+        ));
 
+        return $result->successful();
+    }
+
+    public function remoteDatabaseExists(): bool
+    {
         $command = sprintf(
-            'cd %s && tar -czf /tmp/%s %s 2>/dev/null || true',
-            $baseDir,
-            $backupName,
-            implode(' ', $paths)
+            'DB_DATABASE=$(grep -oP "^DB_DATABASE=\K.*" %s/shared/.env) && [ -n "$DB_DATABASE" ] && sudo mysql -e "USE \`$DB_DATABASE\`"',
+            $this->remote->getRemotePath('')
         );
 
-        info('Creating remote backup...');
+        return $this->remote->executeRemoteCommand($command)->successful();
+    }
 
-        $result = $this->remote->executeRemoteCommand($command, $this->outputCallback());
+    public function missingLocalPaths(ProjectType $type): array
+    {
+        return $this->filterMissingLocal($this->assetPaths($type));
+    }
 
-        if ($result->successful()) {
-            info(sprintf('Remote backup created: /tmp/%s', $backupName));
-        } else {
-            warning('Remote backup creation completed with warnings.');
+    public function missingRemotePaths(ProjectType $type): array
+    {
+        return $this->filterMissingRemote(
+            $this->assetPaths($type),
+            useSharedPath: $type->isStatamic(),
+        );
+    }
+
+    public function missingLocalContentPaths(): array
+    {
+        return $this->filterMissingLocal(SharedPaths::statamicContent());
+    }
+
+    public function missingRemoteContentPaths(): array
+    {
+        return $this->filterMissingRemote(SharedPaths::statamicContent(), useSharedPath: true);
+    }
+
+    /**
+     * @param  array<int, string>  $paths
+     * @return array<int, string>
+     */
+    private function filterMissingLocal(array $paths): array
+    {
+        return array_values(array_filter(
+            $paths,
+            fn (string $path): bool => ! is_dir(base_path($path)),
+        ));
+    }
+
+    /**
+     * @param  array<int, string>  $paths
+     * @return array<int, string>
+     */
+    private function filterMissingRemote(array $paths, bool $useSharedPath): array
+    {
+        $missing = [];
+
+        foreach ($paths as $path) {
+            $remotePath = $useSharedPath
+                ? $this->remote->getSharedPath($path)
+                : $this->remote->getRemotePath($path);
+
+            $result = $this->remote->executeRemoteCommand(sprintf('test -d %s', escapeshellarg($remotePath)));
+
+            if (! $result->successful()) {
+                $missing[] = $path;
+            }
         }
+
+        return $missing;
+    }
+
+    /**
+     * Paths covered by the "files" question — Laravel storage, or Statamic assets only.
+     *
+     * @return array<int, string>
+     */
+    private function assetPaths(ProjectType $type): array
+    {
+        return $type->isStatamic()
+            ? SharedPaths::statamicAssets()
+            : SharedPaths::laravel();
+    }
+
+    private function escapeIdentifier(string $identifier): string
+    {
+        return str_replace('`', '``', $identifier);
     }
 
     private function pullStatamic(): int
     {
-        $sharedPaths = SharedPaths::statamic();
-        $storagePaths = SharedPaths::statamicStorage();
+        info('Syncing Statamic assets from production...');
 
-        info('Syncing Statamic content from production...');
-
-        foreach ($sharedPaths as $path) {
-            $this->syncSharedPath($path);
+        foreach (SharedPaths::statamicAssets() as $path) {
+            if (! $this->syncSharedPath($path)) {
+                return 1;
+            }
         }
 
-        foreach ($storagePaths as $path) {
-            $this->syncStoragePath($path);
+        info('Statamic assets synced successfully.');
+
+        return 0;
+    }
+
+    public function pullStatamicContent(): int
+    {
+        info('Syncing Statamic flat-file content from production...');
+
+        foreach (SharedPaths::statamicContent() as $path) {
+            if (! $this->syncSharedPath($path)) {
+                return 1;
+            }
         }
 
-        info('Statamic content synced successfully.');
+        info('Statamic flat-file content synced successfully.');
+
+        return 0;
+    }
+
+    public function pushStatamicContent(): int
+    {
+        info('Pushing Statamic flat-file content to production...');
+
+        foreach (SharedPaths::statamicContent() as $path) {
+            if (! $this->pushSharedPath($path)) {
+                return 1;
+            }
+        }
+
+        $this->clearRemoteStache();
+        $this->clearRemoteStaticCache();
+
+        info('Statamic flat-file content pushed successfully.');
 
         return 0;
     }
 
     private function pullLaravel(): int
     {
-        $paths = SharedPaths::laravel();
-
         info('Syncing Laravel storage from production...');
 
-        foreach ($paths as $path) {
-            $this->syncStoragePath($path);
+        foreach (SharedPaths::laravel() as $path) {
+            if (! $this->syncStoragePath($path)) {
+                return 1;
+            }
         }
 
         info('Laravel content synced successfully.');
@@ -221,12 +321,12 @@ final class SelfHostedSyncStrategy implements SyncStrategy
 
     private function pushLaravel(): int
     {
-        $paths = SharedPaths::laravel();
-
         info('Pushing Laravel assets to production...');
 
-        foreach ($paths as $path) {
-            $this->pushStoragePath($path);
+        foreach (SharedPaths::laravel() as $path) {
+            if (! $this->pushStoragePath($path)) {
+                return 1;
+            }
         }
 
         info('Laravel assets pushed successfully.');
@@ -236,37 +336,37 @@ final class SelfHostedSyncStrategy implements SyncStrategy
 
     private function pushStatamic(): int
     {
-        $sharedPaths = SharedPaths::statamic();
+        info('Pushing Statamic assets to production...');
 
-        info('Pushing Statamic content to production...');
-
-        foreach ($sharedPaths as $path) {
-            $this->pushSharedPath($path);
+        foreach (SharedPaths::statamicAssets() as $path) {
+            if (! $this->pushSharedPath($path)) {
+                return 1;
+            }
         }
 
         $this->clearRemoteStache();
         $this->clearRemoteStaticCache();
 
-        info('Statamic content pushed successfully.');
+        info('Statamic assets pushed successfully.');
 
         return 0;
     }
 
-    private function syncSharedPath(string $relativePath): void
+    private function syncSharedPath(string $relativePath): bool
     {
         $remotePath = $this->remote->getSharedPath($relativePath);
 
-        $this->syncPath($relativePath, $remotePath, ensureParent: true);
+        return $this->syncPath($relativePath, $remotePath, ensureParent: true);
     }
 
-    private function syncStoragePath(string $relativePath): void
+    private function syncStoragePath(string $relativePath): bool
     {
         $remotePath = $this->remote->getRemotePath($relativePath);
 
-        $this->syncPath($relativePath, $remotePath, ensureParent: false);
+        return $this->syncPath($relativePath, $remotePath, ensureParent: false);
     }
 
-    private function syncPath(string $relativePath, string $remotePath, bool $ensureParent): void
+    private function syncPath(string $relativePath, string $remotePath, bool $ensureParent): bool
     {
         $localPath = base_path($relativePath);
 
@@ -278,20 +378,24 @@ final class SelfHostedSyncStrategy implements SyncStrategy
 
         if ($result->successful()) {
             info(sprintf('Synced: %s', $relativePath));
-        } else {
-            warning(sprintf('Failed to sync %s: %s', $relativePath, $result->errorOutput()));
+
+            return true;
         }
+
+        error(sprintf('Failed to sync %s: %s', $relativePath, trim($result->errorOutput()) ?: 'rsync returned non-zero exit code.'));
+
+        return false;
     }
 
-    private function pushSharedPath(string $relativePath): void
+    private function pushSharedPath(string $relativePath): bool
     {
         $localPath = base_path($relativePath);
         $remotePath = $this->remote->getSharedPath($relativePath);
 
         if (! is_dir($localPath)) {
-            warning(sprintf('Local path does not exist: %s', $relativePath));
+            error(sprintf('Local path does not exist: %s', $relativePath));
 
-            return;
+            return false;
         }
 
         info(sprintf('Pushing %s...', $relativePath));
@@ -300,20 +404,24 @@ final class SelfHostedSyncStrategy implements SyncStrategy
 
         if ($result->successful()) {
             info(sprintf('Pushed: %s', $relativePath));
-        } else {
-            warning(sprintf('Failed to push %s: %s', $relativePath, $result->errorOutput()));
+
+            return true;
         }
+
+        error(sprintf('Failed to push %s: %s', $relativePath, trim($result->errorOutput()) ?: 'rsync returned non-zero exit code.'));
+
+        return false;
     }
 
-    private function pushStoragePath(string $relativePath): void
+    private function pushStoragePath(string $relativePath): bool
     {
         $localPath = base_path($relativePath);
         $remotePath = $this->remote->getRemotePath($relativePath);
 
         if (! is_dir($localPath)) {
-            warning(sprintf('Local path does not exist: %s', $relativePath));
+            error(sprintf('Local path does not exist: %s', $relativePath));
 
-            return;
+            return false;
         }
 
         info(sprintf('Pushing %s...', $relativePath));
@@ -322,9 +430,13 @@ final class SelfHostedSyncStrategy implements SyncStrategy
 
         if ($result->successful()) {
             info(sprintf('Pushed: %s', $relativePath));
-        } else {
-            warning(sprintf('Failed to push %s: %s', $relativePath, $result->errorOutput()));
+
+            return true;
         }
+
+        error(sprintf('Failed to push %s: %s', $relativePath, trim($result->errorOutput()) ?: 'rsync returned non-zero exit code.'));
+
+        return false;
     }
 
     private function clearRemoteStache(): void
