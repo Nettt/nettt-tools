@@ -6,18 +6,18 @@ namespace Nettt\NetttTools\Support;
 
 final class SharedPaths
 {
-    private const DEFAULT_STATAMIC_PATHS = [
+    private const DEFAULT_STATAMIC_CONTENT_PATHS = [
         'content',
-        'public/assets',
+        'users',
         'resources/blueprints/forms',
         'resources/forms',
         'resources/users',
-        'users',
-    ];
-
-    private const DEFAULT_STATAMIC_STORAGE_PATHS = [
         'storage/form_data',
         'storage/forms',
+    ];
+
+    private const DEFAULT_STATAMIC_ASSET_PATHS = [
+        'public/assets',
     ];
 
     private const DEFAULT_LARAVEL_PATHS = [
@@ -25,19 +25,37 @@ final class SharedPaths
     ];
 
     /**
+     * Combined Statamic shared paths (content + assets). Used by deployment
+     * to create shared/ symlinks.
+     *
      * @return array<string>
      */
     public static function statamic(): array
     {
-        return self::resolve('statamic_paths', self::DEFAULT_STATAMIC_PATHS);
+        return array_values(array_unique(array_merge(
+            self::statamicContent(),
+            self::statamicAssets(),
+        )));
     }
 
     /**
+     * Flat-file "content" paths (the Statamic equivalent of a database).
+     *
      * @return array<string>
      */
-    public static function statamicStorage(): array
+    public static function statamicContent(): array
     {
-        return self::resolve('statamic_storage_paths', self::DEFAULT_STATAMIC_STORAGE_PATHS);
+        return self::resolve('statamic_content_paths', self::DEFAULT_STATAMIC_CONTENT_PATHS);
+    }
+
+    /**
+     * Asset paths (media under public/assets).
+     *
+     * @return array<string>
+     */
+    public static function statamicAssets(): array
+    {
+        return self::resolve('statamic_asset_paths', self::DEFAULT_STATAMIC_ASSET_PATHS);
     }
 
     /**
