@@ -80,11 +80,10 @@ final class NetttVm06NewSiteCommand extends Command
             default: 'php85',
         );
 
-        $createDatabase = $projectType === 'laravel'
-            ? true
-            : confirm(label: 'Create database?', default: true);
+        $isLaravel = $projectType === 'laravel';
+        $createDatabase = $isLaravel || confirm(label: 'Create database?', default: true);
 
-        if ($projectType === 'laravel') {
+        if ($isLaravel) {
             info('Laravel project: database is always created.');
         }
 
@@ -134,19 +133,21 @@ final class NetttVm06NewSiteCommand extends Command
         $this->newLine();
         info('=== Envoyer Setup ===');
 
-        $projectData = null;
-        $serverData = null;
+        $envoyerData = $this->setupEnvoyer($envoyer, $remote, $slug, $repository, $branch, $phpVersion, $deploymentPath);
 
-        if (! $this->setupEnvoyer($envoyer, $remote, $slug, $repository, $branch, $phpVersion, $deploymentPath, $projectData, $serverData)) {
+        if ($envoyerData === null) {
             $this->showCompletedSteps();
 
             return self::FAILURE;
         }
 
+        $projectData = $envoyerData['project'];
+        $serverData = $envoyerData['server'];
+
         $this->newLine();
         info('=== Environment ===');
 
-        if (! $this->setupEnvironment($envoyer, $projectData, $serverData, $slug, $domain, $dbCredentials)) {
+        if (! $this->setupEnvironment($envoyer, $projectData, $serverData, $domain, $dbCredentials)) {
             $this->showCompletedSteps();
 
             return self::FAILURE;
@@ -288,6 +289,9 @@ final class NetttVm06NewSiteCommand extends Command
         return true;
     }
 
+    /**
+     * @return array{project: array, server: array}|null
+     */
     private function setupEnvoyer(
         EnvoyerService $envoyer,
         RemoteConnection $remote,
@@ -296,9 +300,7 @@ final class NetttVm06NewSiteCommand extends Command
         string $branch,
         string $phpVersion,
         string $deploymentPath,
-        ?array &$projectData,
-        ?array &$serverData,
-    ): bool {
+    ): ?array {
         try {
             info("Creating project in Envoyer: {$slug}...");
             $projectData = $envoyer->createProject($slug, $repository, $branch);
@@ -327,7 +329,7 @@ final class NetttVm06NewSiteCommand extends Command
                 error('Failed to add SSH key:');
                 $this->line($result->errorOutput());
 
-                return false;
+                return null;
             }
             $this->line('✓ SSH key added to vm06');
             $this->completedSteps[] = 'Envoyer SSH key added to vm06';
@@ -352,11 +354,11 @@ final class NetttVm06NewSiteCommand extends Command
             $this->line('✓ 2 deployment hooks created (deploy + optimize)');
             $this->completedSteps[] = 'Deployment hooks created';
 
-            return true;
+            return ['project' => $projectData, 'server' => $serverData];
         } catch (EnvoyerApiException $e) {
             error('Envoyer API error: '.$e->getMessage());
 
-            return false;
+            return null;
         }
     }
 
@@ -364,7 +366,6 @@ final class NetttVm06NewSiteCommand extends Command
         EnvoyerService $envoyer,
         array $projectData,
         array $serverData,
-        string $slug,
         string $domain,
         ?array $dbCredentials,
     ): bool {
