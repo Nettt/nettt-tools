@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Nettt\NetttTools;
 
+use Illuminate\Contracts\Debug\ExceptionHandler;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\ServiceProvider;
 use Nettt\NetttTools\Commands\NetttInstallCommand;
@@ -14,9 +15,11 @@ use Nettt\NetttTools\Commands\NetttVm06ChangeDomainCommand;
 use Nettt\NetttTools\Commands\NetttVm06NewSiteCommand;
 use Nettt\NetttTools\Services\DeploymentService;
 use Nettt\NetttTools\Services\EnvoyerService;
+use Nettt\NetttTools\Services\ErrorReporter;
 use Nettt\NetttTools\Services\ProjectDetector;
 use Nettt\NetttTools\Services\SkillsPublisher;
 use Nettt\NetttTools\Services\SyncService;
+use Throwable;
 use Nettt\NetttTools\Strategies\Sync\SelfHostedSyncStrategy;
 use Nettt\NetttTools\Strategies\Sync\SyncStrategy;
 use Nettt\NetttTools\Support\ComposerScripts;
@@ -37,12 +40,15 @@ final class NetttToolsServiceProvider extends ServiceProvider
         $this->app->singleton(DeploymentService::class);
         $this->app->singleton(SyncService::class);
         $this->app->singleton(SkillsPublisher::class);
+        $this->app->singleton(ErrorReporter::class);
     }
 
     private static bool $installing = false;
 
     public function boot(): void
     {
+        $this->registerErrorReporter();
+
         if ($this->app->runningInConsole()) {
             $this->publishes([
                 __DIR__.'/../config/nettt-tools.php' => config_path('nettt-tools.php'),
@@ -62,6 +68,27 @@ final class NetttToolsServiceProvider extends ServiceProvider
 
             $this->app->booted(fn () => $this->autoInstallIfNeeded());
         }
+    }
+
+    private function registerErrorReporter(): void
+    {
+        if (! config('nettt-tools.error_reporter.enabled')) {
+            return;
+        }
+
+        try {
+            $handler = $this->app->make(ExceptionHandler::class);
+        } catch (Throwable) {
+            return;
+        }
+
+        if (! method_exists($handler, 'reportable')) {
+            return;
+        }
+
+        $handler->reportable(function (Throwable $e): void {
+            $this->app->make(ErrorReporter::class)->report($e);
+        });
     }
 
     private function autoInstallIfNeeded(): void
