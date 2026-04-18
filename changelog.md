@@ -8,6 +8,7 @@
 - Foutrapportage staat nu standaard aan voor productie en staging; lokale omgevingen versturen niets meer
 - Bij foutrapportage worden alle database-queries van het request meegestuurd, zodat de volledige context van de fout direct zichtbaar is in het foutenoverzicht
 - Foutrapportage kan nu ook op lokale omgevingen aangezet worden via `NETTT_ERROR_REPORTER_LOCAL_ENABLED=true`, handig om de koppeling met de errors-service te testen
+- Database-queries in foutrapportages bevatten nu ook de volledige SQL met ingevulde waarden, zodat queries direct uit te voeren zijn zonder handmatig vraagtekens te vervangen
 
 ## 2026-04-15
 

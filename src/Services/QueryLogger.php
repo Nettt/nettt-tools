@@ -12,7 +12,7 @@ final class QueryLogger
 
     public const MAX_BINDING_LENGTH = 200;
 
-    /** @var array<int, array{sql: string, bindings: array<int, mixed>, time: float, connection: string}> */
+    /** @var array<int, array{sql: string, bindings: array<int, mixed>, raw_sql: string, time: float, connection: string}> */
     private array $queries = [];
 
     public function record(QueryExecuted $event): void
@@ -21,18 +21,50 @@ final class QueryLogger
             array_shift($this->queries);
         }
 
+        $bindings = $this->normalizeBindings($event->bindings);
+
         $this->queries[] = [
             'sql' => $event->sql,
-            'bindings' => $this->normalizeBindings($event->bindings),
+            'bindings' => $bindings,
+            'raw_sql' => self::toRawSql($event->sql, $bindings),
             'time' => (float) $event->time,
             'connection' => (string) $event->connectionName,
         ];
     }
 
-    /** @return array<int, array{sql: string, bindings: array<int, mixed>, time: float, connection: string}> */
+    /** @return array<int, array{sql: string, bindings: array<int, mixed>, raw_sql: string, time: float, connection: string}> */
     public function all(): array
     {
         return $this->queries;
+    }
+
+    /**
+     * Substitute bindings into a parameterized SQL string for debugging output.
+     *
+     * @param  array<int, mixed>  $bindings
+     */
+    public static function toRawSql(string $sql, array $bindings): string
+    {
+        if ($bindings === []) {
+            return $sql;
+        }
+
+        $index = 0;
+
+        return (string) preg_replace_callback('/\?/', function () use ($bindings, &$index): string {
+            if (! array_key_exists($index, $bindings)) {
+                return '?';
+            }
+
+            $value = $bindings[$index++];
+
+            return match (true) {
+                $value === null => 'NULL',
+                is_bool($value) => $value ? '1' : '0',
+                is_int($value), is_float($value) => (string) $value,
+                default => "'".str_replace("'", "''", (string) $value)."'",
+            };
+        }, $sql);
     }
 
     public function reset(): void
