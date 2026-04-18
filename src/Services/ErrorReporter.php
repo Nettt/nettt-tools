@@ -16,7 +16,7 @@ use Throwable;
 
 final class ErrorReporter
 {
-    public const ENVIRONMENTS = ['production', 'staging', 'local'];
+    public const ENVIRONMENTS = ['production', 'staging'];
 
     public const IGNORED_EXCEPTIONS = [
         AuthenticationException::class,

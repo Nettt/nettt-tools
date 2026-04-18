@@ -20,9 +20,7 @@ final class ReportErrorJob implements ShouldQueue
     use Queueable;
     use SerializesModels;
 
-    public const ENDPOINT_PRODUCTION = 'https://errors.nettt.nl/api/errors';
-
-    public const ENDPOINT_LOCAL = 'http://www.errors.test/api/errors';
+    public const ENDPOINT = 'https://errors.nettt.nl/api/errors';
 
     public const TIMEOUT = 3;
 
@@ -36,24 +34,17 @@ final class ReportErrorJob implements ShouldQueue
 
     public function handle(): void
     {
-        $endpoint = $this->endpoint();
-
         try {
             Http::timeout(self::TIMEOUT)
                 ->connectTimeout(self::TIMEOUT)
                 ->acceptJson()
                 ->asJson()
-                ->post($endpoint, $this->payload);
+                ->post(self::ENDPOINT, $this->payload);
         } catch (Throwable $e) {
             Log::warning('Nettt error reporter failed to send', [
-                'endpoint' => $endpoint,
+                'endpoint' => self::ENDPOINT,
                 'error' => $e->getMessage(),
             ]);
         }
-    }
-
-    public static function endpoint(): string
-    {
-        return app()->environment('local') ? self::ENDPOINT_LOCAL : self::ENDPOINT_PRODUCTION;
     }
 }

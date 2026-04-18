@@ -48,12 +48,12 @@ it('dispatches in staging', function (): void {
     Bus::assertDispatchedAfterResponse(ReportErrorJob::class);
 });
 
-it('dispatches in local', function (): void {
+it('does not dispatch in local', function (): void {
     app()['env'] = 'local';
 
     app(ErrorReporter::class)->report(new RuntimeException('boom'));
 
-    Bus::assertDispatchedAfterResponse(ReportErrorJob::class);
+    Bus::assertNotDispatched(ReportErrorJob::class);
 });
 
 it('does not dispatch hardcoded ignored exceptions', function (): void {

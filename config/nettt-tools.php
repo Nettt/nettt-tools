@@ -93,12 +93,13 @@ return [
     | Error Reporter
     |--------------------------------------------------------------------------
     |
-    | Forwards uncaught exceptions to the Nettt errors service. Only the on/off switch
-    | is configurable — endpoint, timeout, ignored exceptions and redaction
-    | rules are hardcoded to keep installations consistent.
+    | Forwards uncaught exceptions to the Nettt errors service. Enabled by
+    | default; only sends in production and staging environments. Endpoint,
+    | timeout, ignored exceptions and redaction rules are hardcoded to keep
+    | installations consistent.
     |
     */
     'error_reporter' => [
-        'enabled' => env('NETTT_ERROR_REPORTER_ENABLED', false),
+        'enabled' => env('NETTT_ERROR_REPORTER_ENABLED', true),
     ],
 ];
