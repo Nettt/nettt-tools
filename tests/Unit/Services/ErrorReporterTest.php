@@ -2,17 +2,31 @@
 
 declare(strict_types=1);
 
+use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Support\Facades\Bus;
 use Illuminate\Validation\ValidationException;
 use Nettt\NetttTools\Jobs\ReportErrorJob;
 use Nettt\NetttTools\Services\ErrorReporter;
+use Nettt\NetttTools\Services\QueryLogger;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 beforeEach(function (): void {
     config()->set('nettt-tools.error_reporter.enabled', true);
     app()['env'] = 'production';
     Bus::fake();
+    app(QueryLogger::class)->reset();
 });
+
+function fakeConnection(): object
+{
+    return new class
+    {
+        public function getName(): string
+        {
+            return 'mysql';
+        }
+    };
+}
 
 it('dispatches a job for a reportable exception', function (): void {
     app(ErrorReporter::class)->report(new RuntimeException('boom'));
@@ -119,6 +133,59 @@ it('includes hostname and memory info', function (): void {
         return is_string($job->payload['context']['hostname'] ?? null)
             && is_numeric($job->payload['context']['memory_peak_mb'] ?? null);
     });
+});
+
+it('includes collected queries in context', function (): void {
+    $logger = app(QueryLogger::class);
+    $logger->reset();
+    $logger->record(new QueryExecuted(
+        'select * from users where id = ?',
+        [1],
+        1.23,
+        fakeConnection(),
+    ));
+    $logger->record(new QueryExecuted(
+        'select * from roles',
+        [],
+        0.45,
+        fakeConnection(),
+    ));
+
+    app(ErrorReporter::class)->report(new RuntimeException('boom'));
+
+    Bus::assertDispatchedAfterResponse(ReportErrorJob::class, function (ReportErrorJob $job): bool {
+        $queries = $job->payload['context']['queries'] ?? null;
+
+        return is_array($queries)
+            && count($queries) === 2
+            && $queries[0]['sql'] === 'select * from users where id = ?'
+            && $queries[0]['bindings'] === [1]
+            && $queries[1]['sql'] === 'select * from roles';
+    });
+});
+
+it('redacts bcrypt-looking bindings in the QueryLogger', function (): void {
+    $logger = app(QueryLogger::class);
+    $logger->reset();
+    $logger->record(new QueryExecuted(
+        'insert into users (password) values (?)',
+        ['$2y$10$abcdefghijklmnopqrstuvwxyz'],
+        0.1,
+        fakeConnection(),
+    ));
+
+    expect($logger->all()[0]['bindings'][0])->toBe('[REDACTED]');
+});
+
+it('caps the query buffer at MAX_QUERIES', function (): void {
+    $logger = app(QueryLogger::class);
+    $logger->reset();
+    for ($i = 0; $i < QueryLogger::MAX_QUERIES + 10; $i++) {
+        $logger->record(new QueryExecuted('select '.$i, [], 0.0, fakeConnection()));
+    }
+
+    expect($logger->all())->toHaveCount(QueryLogger::MAX_QUERIES);
+    expect($logger->all()[0]['sql'])->toBe('select 10');
 });
 
 it('redacts bcrypt-looking bindings in QueryException', function (): void {

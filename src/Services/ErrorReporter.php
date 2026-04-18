@@ -266,6 +266,7 @@ final class ErrorReporter
             'route' => $request['route'],
             'session_id' => $request['session_id'],
             'query' => $this->queryContext($e),
+            'queries' => $this->queriesContext(),
             'log_context' => $this->logContext(),
             'previous' => $previous,
             'hostname' => $this->safeHostname(),
@@ -300,6 +301,22 @@ final class ErrorReporter
         } catch (Throwable) {
             return null;
         }
+    }
+
+    private function queriesContext(): ?array
+    {
+        try {
+            $logger = app(QueryLogger::class);
+        } catch (Throwable) {
+            return null;
+        }
+
+        $queries = $logger->all();
+        if ($queries === []) {
+            return null;
+        }
+
+        return $queries;
     }
 
     private function logContext(): array
