@@ -305,9 +305,12 @@ final class ErrorReporter
                 }
             }
 
+            $sql = method_exists($e, 'getSql') ? $e->getSql() : null;
+
             return [
-                'sql' => method_exists($e, 'getSql') ? $e->getSql() : null,
+                'sql' => $sql,
                 'bindings' => $bindings,
+                'raw_sql' => is_string($sql) ? QueryLogger::toRawSql($sql, $bindings) : null,
             ];
         } catch (Throwable) {
             return null;
