@@ -87,4 +87,18 @@ return [
     'envoyer' => [
         'token' => env('ENVOYER_API_TOKEN'),
     ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Error Reporter
+    |--------------------------------------------------------------------------
+    |
+    | Forwards uncaught exceptions to the Nettt Portal. Only the on/off switch
+    | is configurable — endpoint, timeout, ignored exceptions and redaction
+    | rules are hardcoded to keep installations consistent.
+    |
+    */
+    'error_reporter' => [
+        'enabled' => env('NETTT_ERROR_REPORTER_ENABLED', false),
+    ],
 ];

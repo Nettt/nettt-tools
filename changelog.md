@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-04-18
+
+- Optionele foutrapportage toegevoegd: bij inschakelen worden uncaught exceptions automatisch doorgestuurd naar het Nettt Portal voor centrale monitoring, met automatische redactie van wachtwoorden en tokens
+
 ## 2026-04-15
 
 - Commando's voor een nieuwe vm06-site en voor het wisselen van domein vereenvoudigd: je geeft nu direct het domein en de slug mee (bijvoorbeeld `nettt:vm06-new-site www.nettt.nl nettt`), zodat er geen verwarring meer ontstaat over welke waarden worden gebruikt
