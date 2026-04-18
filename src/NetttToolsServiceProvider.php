@@ -80,6 +80,10 @@ final class NetttToolsServiceProvider extends ServiceProvider
             return;
         }
 
+        if (! ErrorReporter::isReportableEnvironment()) {
+            return;
+        }
+
         $this->registerQueryListener();
 
         try {
