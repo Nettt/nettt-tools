@@ -6,6 +6,7 @@
 - Probleem opgelost waarbij het opstarten van de eerste deployment via Envoyer faalde met een interne foutmelding
 - Probleem opgelost waarbij "Deploy When Code Is Pushed" niet automatisch werd ingeschakeld bij het aanmaken van een nieuw project
 - Foutrapportage staat nu standaard aan voor productie en staging; lokale omgevingen versturen niets meer
+- Bij foutrapportage worden alle database-queries van het request meegestuurd, zodat de volledige context van de fout direct zichtbaar is in het foutenoverzicht
 
 ## 2026-04-15
 

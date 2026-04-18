@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace Nettt\NetttTools;
 
 use Illuminate\Contracts\Debug\ExceptionHandler;
+use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\ServiceProvider;
 use Nettt\NetttTools\Commands\NetttInstallCommand;
 use Nettt\NetttTools\Commands\NetttStartCommand;
@@ -17,6 +19,7 @@ use Nettt\NetttTools\Services\DeploymentService;
 use Nettt\NetttTools\Services\EnvoyerService;
 use Nettt\NetttTools\Services\ErrorReporter;
 use Nettt\NetttTools\Services\ProjectDetector;
+use Nettt\NetttTools\Services\QueryLogger;
 use Nettt\NetttTools\Services\SkillsPublisher;
 use Nettt\NetttTools\Services\SyncService;
 use Throwable;
@@ -41,6 +44,7 @@ final class NetttToolsServiceProvider extends ServiceProvider
         $this->app->singleton(SyncService::class);
         $this->app->singleton(SkillsPublisher::class);
         $this->app->singleton(ErrorReporter::class);
+        $this->app->singleton(QueryLogger::class);
     }
 
     private static bool $installing = false;
@@ -76,6 +80,8 @@ final class NetttToolsServiceProvider extends ServiceProvider
             return;
         }
 
+        $this->registerQueryListener();
+
         try {
             $handler = $this->app->make(ExceptionHandler::class);
         } catch (Throwable) {
@@ -89,6 +95,17 @@ final class NetttToolsServiceProvider extends ServiceProvider
         $handler->reportable(function (Throwable $e): void {
             $this->app->make(ErrorReporter::class)->report($e);
         });
+    }
+
+    private function registerQueryListener(): void
+    {
+        try {
+            DB::listen(function (QueryExecuted $event): void {
+                $this->app->make(QueryLogger::class)->record($event);
+            });
+        } catch (Throwable) {
+            // database may be unavailable during early boot; skip silently
+        }
     }
 
     private function autoInstallIfNeeded(): void
