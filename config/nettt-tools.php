@@ -101,5 +101,6 @@ return [
     */
     'error_reporter' => [
         'enabled' => env('NETTT_ERROR_REPORTER_ENABLED', true),
+        'local_enabled' => env('NETTT_ERROR_REPORTER_LOCAL_ENABLED', false),
     ],
 ];

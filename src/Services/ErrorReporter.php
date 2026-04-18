@@ -80,7 +80,7 @@ final class ErrorReporter
             return false;
         }
 
-        if (! in_array(app()->environment(), self::ENVIRONMENTS, true)) {
+        if (! self::isReportableEnvironment()) {
             return false;
         }
 
@@ -91,6 +91,17 @@ final class ErrorReporter
         }
 
         return true;
+    }
+
+    public static function isReportableEnvironment(): bool
+    {
+        $env = app()->environment();
+
+        if (in_array($env, self::ENVIRONMENTS, true)) {
+            return true;
+        }
+
+        return $env === 'local' && (bool) config('nettt-tools.error_reporter.local_enabled');
     }
 
     private function buildPayload(Throwable $e): array

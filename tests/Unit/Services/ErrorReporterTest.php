@@ -70,6 +70,15 @@ it('does not dispatch in local', function (): void {
     Bus::assertNotDispatched(ReportErrorJob::class);
 });
 
+it('dispatches in local when local opt-in is enabled', function (): void {
+    app()['env'] = 'local';
+    config()->set('nettt-tools.error_reporter.local_enabled', true);
+
+    app(ErrorReporter::class)->report(new RuntimeException('boom'));
+
+    Bus::assertDispatchedAfterResponse(ReportErrorJob::class);
+});
+
 it('does not dispatch hardcoded ignored exceptions', function (): void {
     app(ErrorReporter::class)->report(new NotFoundHttpException('missing'));
 
