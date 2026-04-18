@@ -20,9 +20,9 @@ final class ReportErrorJob implements ShouldQueue
     use Queueable;
     use SerializesModels;
 
-    public const ENDPOINT_PRODUCTION = 'https://portal.nettt.nl/api/errors';
+    public const ENDPOINT_PRODUCTION = 'https://errors.nettt.nl/api/errors';
 
-    public const ENDPOINT_LOCAL = 'http://www.portal.test/api/errors';
+    public const ENDPOINT_LOCAL = 'http://www.errors.test/api/errors';
 
     public const TIMEOUT = 3;
 

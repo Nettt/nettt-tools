@@ -2,7 +2,9 @@
 
 ## 2026-04-18
 
-- Optionele foutrapportage toegevoegd: bij inschakelen worden uncaught exceptions automatisch doorgestuurd naar het Nettt Portal voor centrale monitoring, met automatische redactie van wachtwoorden en tokens
+- Optionele foutrapportage toegevoegd: bij inschakelen worden uncaught exceptions automatisch doorgestuurd naar de Nettt errors-service voor centrale monitoring, met automatische redactie van wachtwoorden en tokens
+- Probleem opgelost waarbij het opstarten van de eerste deployment via Envoyer faalde met een interne foutmelding
+- Probleem opgelost waarbij "Deploy When Code Is Pushed" niet automatisch werd ingeschakeld bij het aanmaken van een nieuw project
 
 ## 2026-04-15
 

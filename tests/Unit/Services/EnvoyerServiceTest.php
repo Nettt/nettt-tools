@@ -152,13 +152,13 @@ it('finds project by repository', function () {
 
 it('enables push to deploy', function () {
     Http::fake([
-        'envoyer.io/api/projects/42/source' => Http::response([]),
+        'envoyer.io/api/projects/42/deployment-hook' => Http::response([]),
     ]);
 
     $this->service->enablePushToDeploy(42);
 
     Http::assertSent(function ($request) {
-        return $request->method() === 'PUT'
-            && $request['push_to_deploy'] === true;
+        return $request->method() === 'POST'
+            && str_ends_with($request->url(), '/projects/42/deployment-hook');
     });
 });
