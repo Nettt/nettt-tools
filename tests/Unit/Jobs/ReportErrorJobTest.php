@@ -9,7 +9,7 @@ use Nettt\NetttTools\Jobs\ReportErrorJob;
 it('posts to the production endpoint outside local', function (): void {
     app()['env'] = 'production';
     Http::fake([
-        'portal.nettt.nl/api/errors' => Http::response(['id' => 1], 201),
+        'errors.nettt.nl/api/errors' => Http::response(['id' => 1], 201),
     ]);
 
     (new ReportErrorJob(['message' => 'boom']))->handle();
@@ -20,10 +20,10 @@ it('posts to the production endpoint outside local', function (): void {
     });
 });
 
-it('posts to the local portal endpoint in the local environment', function (): void {
+it('posts to the local errors endpoint in the local environment', function (): void {
     app()['env'] = 'local';
     Http::fake([
-        'www.portal.test/api/errors' => Http::response(['id' => 1], 201),
+        'www.errors.test/api/errors' => Http::response(['id' => 1], 201),
     ]);
 
     (new ReportErrorJob(['message' => 'boom']))->handle();
@@ -34,7 +34,7 @@ it('posts to the local portal endpoint in the local environment', function (): v
 });
 
 it('swallows connection exceptions silently', function (): void {
-    Http::fake(fn () => throw new ConnectionException('portal down'));
+    Http::fake(fn () => throw new ConnectionException('errors endpoint down'));
 
     (new ReportErrorJob(['message' => 'boom']))->handle();
 

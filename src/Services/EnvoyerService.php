@@ -144,14 +144,16 @@ final class EnvoyerService
             "projects/{$projectId}/deployments",
             ['from' => 'branch', 'branch' => 'main'],
             'start deployment',
-        )['deployment'];
+        );
     }
 
     public function enablePushToDeploy(int $projectId): void
     {
-        $this->updateProjectSource($projectId, [
-            'push_to_deploy' => true,
-        ]);
+        $this->post(
+            "projects/{$projectId}/deployment-hook",
+            [],
+            'enable push-to-deploy',
+        );
     }
 
     public function findProjectByDeploymentPath(string $path): ?array
