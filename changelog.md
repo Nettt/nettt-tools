@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-04-20
+
+- Probleem opgelost waarbij commando's met bepaalde speciale tekens (zoals aanhalingstekens of dollartekens) niet correct werden uitgevoerd op de server tijdens synchronisatie of deployment
+
 ## 2026-04-18
 
 - Optionele foutrapportage toegevoegd: bij inschakelen worden uncaught exceptions automatisch doorgestuurd naar de Nettt errors-service voor centrale monitoring, met automatische redactie van wachtwoorden en tokens
