@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-04-20
+
+- Kritieke regressie opgelost waardoor bij een Laravel-deployment op vm06 alle bestanden in de Envoyer-gelinkte `storage/`-map konden worden verwijderd: `linkSharedPaths` wordt niet meer aangeroepen voor Laravel (conform de bewuste keuze van 6 maart), zodat Envoyer zelf de persistente storage beheert
+- Veiligheidsslot toegevoegd aan shared path linking: als een pad via een symlink buiten de release resolvet (zoals een Envoyer linked folder), stopt het koppelen met een duidelijke foutmelding zonder iets te verwijderen
+
 ## 2026-04-18
 
 - Optionele foutrapportage toegevoegd: bij inschakelen worden uncaught exceptions automatisch doorgestuurd naar de Nettt errors-service voor centrale monitoring, met automatische redactie van wachtwoorden en tokens

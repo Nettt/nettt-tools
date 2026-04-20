@@ -105,8 +105,6 @@ final class DeploymentService
 
     private function deployLaravel(): int
     {
-        $this->linkSharedPaths(SharedPaths::laravel());
-
         $this->ensurePublicSymlink();
         $this->ensureStorageSymlink();
 
@@ -143,6 +141,16 @@ final class DeploymentService
         $sharedTarget = $this->sharedDir.'/'.$relativePath;
         $releaseSrc = $this->releasePath.'/'.$relativePath;
 
+        if (! $this->isInsideRelease($releaseSrc)) {
+            error(sprintf(
+                'Refusing to touch %s: path resolves outside the release (likely an Envoyer-linked folder). '.
+                'Remove this path from shared paths or the deployment would delete persistent files.',
+                $relativePath
+            ));
+
+            return;
+        }
+
         if (is_dir($sharedTarget)) {
             if ($this->isEmptyDirectory($sharedTarget) && is_dir($releaseSrc) && ! is_link($releaseSrc)) {
                 $this->rsyncAll($releaseSrc, $sharedTarget);
@@ -172,6 +180,29 @@ final class DeploymentService
         $this->chown($releaseSrc);
 
         info(sprintf('Initialized shared and linked %s', $relativePath));
+    }
+
+    private function isInsideRelease(string $path): bool
+    {
+        $releaseReal = realpath($this->releasePath);
+
+        if ($releaseReal === false) {
+            return false;
+        }
+
+        $resolved = realpath($path);
+
+        if ($resolved === false) {
+            $parent = realpath(dirname($path));
+
+            if ($parent === false) {
+                return false;
+            }
+
+            $resolved = $parent.DIRECTORY_SEPARATOR.basename($path);
+        }
+
+        return str_starts_with($resolved, $releaseReal.DIRECTORY_SEPARATOR);
     }
 
     private function ensurePublicSymlink(): void
