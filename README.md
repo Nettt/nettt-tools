@@ -163,7 +163,16 @@ NETTT_PROJECT_TYPE=statamic  # or 'laravel'
 # Optional: Git branches (defaults shown)
 NETTT_MAIN_BRANCH=main
 NETTT_DEVELOP_BRANCH=develop
+
+# Required for vm06 site management (nettt:vm06-new-site, nettt:vm06-change-domain)
+ENVOYER_API_TOKEN=your-envoyer-api-token
+
+# Optional: error reporter (defaults shown)
+NETTT_ERROR_REPORTER_ENABLED=true
+NETTT_ERROR_REPORTER_LOCAL_ENABLED=false
 ```
+
+The Envoyer API token is required for the vm06 site management commands (new site, change domain). Generate one in Envoyer under *Account → API*.
 
 ## Automatic Post-Update Hook
 
