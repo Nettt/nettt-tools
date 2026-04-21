@@ -5,6 +5,7 @@
 - Changelog-items in de `nettt-commit` skill kunnen nu gebundeld worden per onderwerp via geneste bullets, zodat wijzigingen op dezelfde pagina of module overzichtelijk bij elkaar staan in plaats van verspreid tussen andere onderwerpen
 - `nettt-upgrade-to-statamic-6` skill dwingt nu expliciet af dat Laravel eerst naar versie 13 wordt opgewaardeerd via `nettt-upgrade-to-laravel-13` voordat de Statamic-upgrade kan starten
 - Regel vastgelegd dat commit messages, branch names en PR-titels altijd in het Engels zijn; Nederlands blijft gereserveerd voor changelog-entries
+- README aangevuld met de vereiste `ENVOYER_API_TOKEN` voor de vm06-commando's en met de optionele error-reporter environment variables, zodat nieuwe projecten meteen weten welke gegevens ingesteld moeten worden
 
 ## 2026-04-20
 
