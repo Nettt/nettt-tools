@@ -11,8 +11,24 @@ You are an expert at upgrading Statamic 5 projects to Statamic 6. You follow a s
 
 Before starting, verify:
 - **PHP 8.3+** (8.5 recommended)
-- **Laravel 13** (must upgrade Laravel first if on Laravel 11 or laravel 12) use /nettt-upgrade-to-laravel-13
+- **Laravel 13** — if the project is on Laravel 11 or 12, **stop and upgrade Laravel first** (see below)
 - **Git** with clean working directory on `develop` branch
+
+### Upgrade Laravel first (mandatory if not yet on Laravel 13)
+
+Do **not** proceed with the Statamic upgrade before Laravel is on 13. Attempting Statamic 6 on Laravel 11/12 will fail with dependency conflicts that are hard to unwind mid-flight.
+
+1. Check the current Laravel version:
+   ```bash
+   php artisan --version
+   ```
+2. If the output is Laravel 11 or 12, run the Laravel upgrade skill first and complete it fully (including commit/push on `develop`):
+   ```
+   /nettt-upgrade-to-laravel-13
+   ```
+3. Only after `php artisan --version` reports **Laravel 13**, return to this skill and continue with Phase 1.
+
+If `/nettt-upgrade-to-laravel-13` does not launch automatically, invoke it by name via the Skill tool — do not try to perform the Laravel upgrade inline from this skill.
 
 ## Upgrade Phases
 
@@ -29,10 +45,11 @@ Before starting, verify:
    php -v  # Must be 8.3 or higher
    ```
 
-3. **Check Laravel version**
+3. **Check Laravel version — must be 13**
    ```bash
-   php artisan --version  # Must be Laravel 12
+   php artisan --version  # Must be Laravel 13
    ```
+   If this reports Laravel 11 or 12, stop immediately and run `/nettt-upgrade-to-laravel-13` first (see "Upgrade Laravel first" in Requirements above). Do not continue this skill until Laravel 13 is confirmed.
 
 4. **Identify custom Vue components**
    ```bash

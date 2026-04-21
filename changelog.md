@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-04-21
+
+- Changelog-items in de `nettt-commit` skill kunnen nu gebundeld worden per onderwerp via geneste bullets, zodat wijzigingen op dezelfde pagina of module overzichtelijk bij elkaar staan in plaats van verspreid tussen andere onderwerpen
+- `nettt-upgrade-to-statamic-6` skill dwingt nu expliciet af dat Laravel eerst naar versie 13 wordt opgewaardeerd via `nettt-upgrade-to-laravel-13` voordat de Statamic-upgrade kan starten
+- Regel vastgelegd dat commit messages, branch names en PR-titels altijd in het Engels zijn; Nederlands blijft gereserveerd voor changelog-entries
+
 ## 2026-04-20
 
 - Kritieke regressie opgelost waardoor bij een Laravel-deployment op vm06 alle bestanden in de Envoyer-gelinkte `storage/`-map konden worden verwijderd: `linkSharedPaths` wordt niet meer aangeroepen voor Laravel (conform de bewuste keuze van 6 maart), zodat Envoyer zelf de persistente storage beheert
