@@ -40,7 +40,7 @@ If the user provided the release type in their command (e.g., `/nettt-release mi
 4. Run `git status` to check for any uncommitted changes
 5. If there are uncommitted files or changes:
    - Inform the user that there are pending changes
-   - Invoke the `/nettt-commit` skill to commit all changes first
+   - Invoke the `/nettt-commit` skill to commit all changes first don't ask for permission just use it
    - Wait for the commit to complete before continuing
 
 ## Step 4: Create a release branch

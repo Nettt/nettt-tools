@@ -9,7 +9,7 @@ Laravel package providing deployment scripts and AI skills for Laravel and Stata
 ```
 src/
   Commands/          # Artisan commands (NetttInstallCommand, NetttStartCommand, NetttUpdateCommand)
-  Enums/             # Environment, ProjectType
+  Enums/             # Environment, ProjectTyperoll
   Services/          # ProjectDetector, DeploymentService, SyncService, SkillsPublisher
   Strategies/
     Install/         # InstallStrategy interface + Statamic/Laravel implementations
@@ -42,7 +42,7 @@ tests/
 - **Branches:** `main` (production) and `develop` (development)
 - **Releases:** Git-flow style with `release/*` branches, `--no-ff` merges, and annotated tags
 - **Tags:** No `v` prefix (e.g., `1.16.0`, not `v1.16.0`)
-- **Commits:** English commit messages, Dutch changelog entries
+- **Commits:** **Always English, never Dutch.** This applies to commit messages, branch names, PR titles and PR descriptions. Dutch is reserved for changelog entries in `changelog.md` (including example entries in skill documentation that illustrate the changelog format).
 
 ## Testing
 
