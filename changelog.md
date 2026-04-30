@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-04-30
+
+- Database-synchronisatie en push/pull werken nu ook op servers zonder de Envoyer `shared/`-mapstructuur: het pad naar `.env` en gedeelde mappen wordt automatisch gedetecteerd, zodat sync ook werkt op eenvoudigere serverconfiguraties
+
 ## 2026-04-21
 
 - Changelog-items in de `nettt-commit` skill kunnen nu gebundeld worden per onderwerp via geneste bullets, zodat wijzigingen op dezelfde pagina of module overzichtelijk bij elkaar staan in plaats van verspreid tussen andere onderwerpen
