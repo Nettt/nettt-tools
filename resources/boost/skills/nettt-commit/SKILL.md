@@ -27,17 +27,50 @@ Execute the following steps when this skill is invoked:
 
 1. Open `changelog.md` in the project root directory
 2. Look for the current date in format `YYYY-MM-DD`
-3. If the date already exists, add the new entry as a bullet point **at the bottom** of existing entries for that date
-4. If the date doesn't exist yet, create a new section with the date as header
-5. Write the summary as a bullet point, understandable for clients (no technical jargon)
+3. If the date doesn't exist yet, create a new section with the date as header
+4. Determine where the new entry fits using the decision tree under "Grouping related entries" below
+5. Write the summary understandable for clients (no technical jargon)
 
 ### Changelog format
 
+The only headings in the file are `# Changelog` (once) and `## YYYY-MM-DD` (per date). All structure below a date is bullet-based. Related entries are grouped as nested bullets under a parent bullet whose text is the subject (page, module, feature), never a description.
+
 ```markdown
+# Changelog
+
 ## YYYY-MM-DD
 
-- [Short, client-friendly description of the change]
+- Homepage
+    - Blok toegevoegd onderaan de pagina
+    - Titels gelijk getrokken
+    - Probleem opgelost met afbeelding die niet laadde
+- Beheer producten
+    - Filter op categorie toegevoegd
+    - Sorteervolgorde standaard op naam gezet
+- Losse wijziging die nergens bij hoort
 ```
+
+Use 4 spaces for the sub-bullet indent.
+
+### Grouping related entries
+
+Grouping applies **only to the section of today's date**. Do not restructure older dates unless the user explicitly asks (e.g. "combine the work from the past 3 days").
+
+When adding a new entry to today's section, use this decision tree:
+
+1. **Date doesn't exist yet** → create `## {today}` and write the entry as a flat bullet (no nesting).
+2. **Entry fits an existing group bullet** (a parent bullet whose subject matches) → append it as a nested sub-bullet at the bottom of that group.
+3. **Entry fits an existing *flat* bullet** (same subject as a standalone bullet that isn't a group yet) → promote that flat bullet to a group: replace it with a parent bullet (the subject) containing both the original entry and the new one as nested sub-bullets.
+4. **No match** → add as a flat bullet at the bottom of today's section.
+
+Rules:
+
+- Group only when there are **2+ related entries**. A single entry stays a flat bullet — never create a one-item group.
+- A parent bullet is **just the subject**, 1-3 words, no trailing colon, no description (e.g. "Homepage", "Beheer producten", "Checkout", "Deployment"). Never "Fixes", "Verbeteringen" or other action words.
+- Group bullets come first, flat bullets at the bottom of the date section.
+- Chronological order within a group: newest at the bottom.
+- When in doubt whether two entries really share a subject → keep them as flat bullets. False grouping is worse than no grouping.
+- Restructuring earlier entries from **today** (promoting a flat bullet to a group) is allowed, since they were all added today. Entries under previous dates are never touched.
 
 ### Guidelines for changelog entries
 
@@ -56,7 +89,7 @@ Execute the following steps when this skill is invoked:
 ## Step 4: Commit the changes
 
 1. Stage all modified files: `git add -A`
-2. Create a concise commit message in **English**
+2. Create a concise commit message in **English** — **never in Dutch**. This is a hard rule: commit messages, branch names, and PR titles are always English. Only changelog entries in `changelog.md` use Dutch.
 3. The commit message should be descriptive and capture the essence of the changes
 4. Do not add a co-author
 5. **Skip the changelog update** (step 3) when the changes are not relevant for the client — for example: package updates (`composer.lock`, `package-lock.json`), changelog-only changes, CI/config tweaks, or other internal maintenance. In these cases, commit directly without a changelog entry.
