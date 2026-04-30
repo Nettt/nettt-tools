@@ -16,9 +16,38 @@ use function Laravel\Prompts\warning;
 
 final class SelfHostedSyncStrategy implements SyncStrategy
 {
+    private ?bool $usesSharedLayout = null;
+
     public function __construct(
         private readonly RemoteConnection $remote,
     ) {}
+
+    private function usesSharedLayout(): bool
+    {
+        if ($this->usesSharedLayout !== null) {
+            return $this->usesSharedLayout;
+        }
+
+        $sharedRoot = rtrim($this->remote->getSharedPath(''), '/');
+
+        $result = $this->remote->executeRemoteCommand(
+            sprintf('test -d %s', escapeshellarg($sharedRoot))
+        );
+
+        return $this->usesSharedLayout = $result->successful();
+    }
+
+    private function resolvePersistentRemotePath(string $relativePath): string
+    {
+        return $this->usesSharedLayout()
+            ? $this->remote->getSharedPath($relativePath)
+            : $this->remote->getRemotePath($relativePath);
+    }
+
+    private function remoteEnvPath(): string
+    {
+        return $this->resolvePersistentRemotePath('.env');
+    }
 
     public function pullAssets(ProjectType $type): int
     {
@@ -44,8 +73,8 @@ final class SelfHostedSyncStrategy implements SyncStrategy
 
         $remoteDumpResult = $this->remote->executeLongRunningRemoteCommand(
             sprintf(
-                'DB_DATABASE=$(grep -oP "^DB_DATABASE=\K.*" %s/shared/.env) && sudo mysqldump $DB_DATABASE --single-transaction --quick > %s',
-                $this->remote->getRemotePath(''),
+                'DB_DATABASE=$(grep -oP "^DB_DATABASE=\K.*" %s) && sudo mysqldump $DB_DATABASE --single-transaction --quick > %s',
+                escapeshellarg($this->remoteEnvPath()),
                 $dumpFile
             ),
             $outputCallback
@@ -125,8 +154,8 @@ final class SelfHostedSyncStrategy implements SyncStrategy
 
         $importResult = $this->remote->executeLongRunningRemoteCommand(
             sprintf(
-                'DB_DATABASE=$(grep -oP "^DB_DATABASE=\K.*" %s/shared/.env) && sudo mysql $DB_DATABASE < %s',
-                $this->remote->getRemotePath(''),
+                'DB_DATABASE=$(grep -oP "^DB_DATABASE=\K.*" %s) && sudo mysql $DB_DATABASE < %s',
+                escapeshellarg($this->remoteEnvPath()),
                 $dumpFile
             ),
             $outputCallback
@@ -174,8 +203,8 @@ final class SelfHostedSyncStrategy implements SyncStrategy
     public function remoteDatabaseExists(): bool
     {
         $command = sprintf(
-            'DB_DATABASE=$(grep -oP "^DB_DATABASE=\K.*" %s/shared/.env) && [ -n "$DB_DATABASE" ] && sudo mysql -e "USE \`$DB_DATABASE\`"',
-            $this->remote->getRemotePath('')
+            'DB_DATABASE=$(grep -oP "^DB_DATABASE=\K.*" %s) && [ -n "$DB_DATABASE" ] && sudo mysql -e "USE \`$DB_DATABASE\`"',
+            escapeshellarg($this->remoteEnvPath())
         );
 
         return $this->remote->executeRemoteCommand($command)->successful();
@@ -190,7 +219,7 @@ final class SelfHostedSyncStrategy implements SyncStrategy
     {
         return $this->filterMissingRemote(
             $this->assetPaths($type),
-            useSharedPath: $type->isStatamic(),
+            useSharedPath: $type->isStatamic() && $this->usesSharedLayout(),
         );
     }
 
@@ -201,7 +230,7 @@ final class SelfHostedSyncStrategy implements SyncStrategy
 
     public function missingRemoteContentPaths(): array
     {
-        return $this->filterMissingRemote(SharedPaths::statamicContent(), useSharedPath: true);
+        return $this->filterMissingRemote(SharedPaths::statamicContent(), useSharedPath: $this->usesSharedLayout());
     }
 
     /**
@@ -354,7 +383,7 @@ final class SelfHostedSyncStrategy implements SyncStrategy
 
     private function syncSharedPath(string $relativePath): bool
     {
-        $remotePath = $this->remote->getSharedPath($relativePath);
+        $remotePath = $this->resolvePersistentRemotePath($relativePath);
 
         return $this->syncPath($relativePath, $remotePath, ensureParent: true);
     }
@@ -390,7 +419,7 @@ final class SelfHostedSyncStrategy implements SyncStrategy
     private function pushSharedPath(string $relativePath): bool
     {
         $localPath = base_path($relativePath);
-        $remotePath = $this->remote->getSharedPath($relativePath);
+        $remotePath = $this->resolvePersistentRemotePath($relativePath);
 
         if (! is_dir($localPath)) {
             error(sprintf('Local path does not exist: %s', $relativePath));
