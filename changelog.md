@@ -11,6 +11,7 @@
 
 - Kritieke regressie opgelost waardoor bij een Laravel-deployment op vm06 alle bestanden in de Envoyer-gelinkte `storage/`-map konden worden verwijderd: `linkSharedPaths` wordt niet meer aangeroepen voor Laravel (conform de bewuste keuze van 6 maart), zodat Envoyer zelf de persistente storage beheert
 - Veiligheidsslot toegevoegd aan shared path linking: als een pad via een symlink buiten de release resolvet (zoals een Envoyer linked folder), stopt het koppelen met een duidelijke foutmelding zonder iets te verwijderen
+- Probleem opgelost waarbij commando's met bepaalde speciale tekens (zoals aanhalingstekens of dollartekens) niet correct werden uitgevoerd op de server tijdens synchronisatie of deployment
 
 ## 2026-04-18
 

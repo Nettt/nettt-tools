@@ -120,18 +120,18 @@ final class RemoteConnection
     public function executeRemoteCommand(string $command, ?Closure $onOutput = null): ProcessResult
     {
         return Process::timeout(120)->run(sprintf(
-            '%s "%s"',
+            '%s %s',
             $this->getSshCommand(),
-            addslashes($command)
+            escapeshellarg($command)
         ), $onOutput);
     }
 
     public function executeLongRunningRemoteCommand(string $command, ?Closure $onOutput = null): ProcessResult
     {
         return Process::timeout(3600)->run(sprintf(
-            '%s "%s"',
+            '%s %s',
             $this->getSshCommand(),
-            addslashes($command)
+            escapeshellarg($command)
         ), $onOutput);
     }
 
