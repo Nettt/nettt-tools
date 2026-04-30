@@ -39,6 +39,12 @@ final class SelfHostedSyncStrategy implements SyncStrategy
 
     private function resolvePersistentRemotePath(string $relativePath): string
     {
+        // In Envoyer-style layouts, storage/ lives at the project root (sibling of shared/),
+        // not inside shared/. Other persistent paths (content, users, resources/*) go in shared/.
+        if (str_starts_with($relativePath, 'storage/')) {
+            return $this->remote->getRemotePath($relativePath);
+        }
+
         return $this->usesSharedLayout()
             ? $this->remote->getSharedPath($relativePath)
             : $this->remote->getRemotePath($relativePath);
@@ -46,7 +52,7 @@ final class SelfHostedSyncStrategy implements SyncStrategy
 
     private function remoteEnvPath(): string
     {
-        return $this->resolvePersistentRemotePath('.env');
+        return $this->remote->getRemotePath('.env');
     }
 
     public function pullAssets(ProjectType $type): int
@@ -217,10 +223,9 @@ final class SelfHostedSyncStrategy implements SyncStrategy
 
     public function missingRemotePaths(ProjectType $type): array
     {
-        return $this->filterMissingRemote(
-            $this->assetPaths($type),
-            useSharedPath: $type->isStatamic() && $this->usesSharedLayout(),
-        );
+        return $type->isStatamic()
+            ? $this->filterMissingRemotePersistent($this->assetPaths($type))
+            : $this->filterMissingRemoteLaravel($this->assetPaths($type));
     }
 
     public function missingLocalContentPaths(): array
@@ -230,7 +235,7 @@ final class SelfHostedSyncStrategy implements SyncStrategy
 
     public function missingRemoteContentPaths(): array
     {
-        return $this->filterMissingRemote(SharedPaths::statamicContent(), useSharedPath: $this->usesSharedLayout());
+        return $this->filterMissingRemotePersistent(SharedPaths::statamicContent());
     }
 
     /**
@@ -249,16 +254,35 @@ final class SelfHostedSyncStrategy implements SyncStrategy
      * @param  array<int, string>  $paths
      * @return array<int, string>
      */
-    private function filterMissingRemote(array $paths, bool $useSharedPath): array
+    private function filterMissingRemotePersistent(array $paths): array
     {
         $missing = [];
 
         foreach ($paths as $path) {
-            $remotePath = $useSharedPath
-                ? $this->remote->getSharedPath($path)
-                : $this->remote->getRemotePath($path);
+            $result = $this->remote->executeRemoteCommand(
+                sprintf('test -d %s', escapeshellarg($this->resolvePersistentRemotePath($path)))
+            );
 
-            $result = $this->remote->executeRemoteCommand(sprintf('test -d %s', escapeshellarg($remotePath)));
+            if (! $result->successful()) {
+                $missing[] = $path;
+            }
+        }
+
+        return $missing;
+    }
+
+    /**
+     * @param  array<int, string>  $paths
+     * @return array<int, string>
+     */
+    private function filterMissingRemoteLaravel(array $paths): array
+    {
+        $missing = [];
+
+        foreach ($paths as $path) {
+            $result = $this->remote->executeRemoteCommand(
+                sprintf('test -d %s', escapeshellarg($this->remote->getRemotePath($path)))
+            );
 
             if (! $result->successful()) {
                 $missing[] = $path;

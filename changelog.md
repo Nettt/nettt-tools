@@ -3,6 +3,7 @@
 ## 2026-04-30
 
 - Database-synchronisatie en push/pull werken nu ook op servers zonder de Envoyer `shared/`-mapstructuur: het pad naar `.env` en gedeelde mappen wordt automatisch gedetecteerd, zodat sync ook werkt op eenvoudigere serverconfiguraties
+- Probleem opgelost waarbij bij Statamic-projecten de map `storage/form_data` en `storage/forms` niet gevonden werden tijdens pull/push, doordat deze in de site-root staan en niet in de `shared`-map; daarnaast wordt `.env` nu altijd correct uit de site-root gelezen
 
 ## 2026-04-21
 
