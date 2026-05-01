@@ -2,7 +2,7 @@
 
 ## 2026-05-01
 
-- Wijzigingen uit versie 1.44.6 teruggedraaid naar de toestand van 1.44.5
+- Probleem opgelost waarbij `push` faalde op net aangemaakte sites omdat ontbrekende remote-mappen zoals `shared/`, `shared/content` of `storage/form_data` rsync lieten crashen met "No such file or directory"; ontbrekende doelmappen worden nu automatisch aangemaakt op de server vóór de rsync start
 
 ## 2026-04-30
 

@@ -126,6 +126,11 @@ final class RemoteConnection
         ), $onOutput);
     }
 
+    public function ensureRemoteDirectoryExists(string $path): ProcessResult
+    {
+        return $this->executeRemoteCommand(sprintf('mkdir -p %s', escapeshellarg($path)));
+    }
+
     public function executeLongRunningRemoteCommand(string $command, ?Closure $onOutput = null): ProcessResult
     {
         return Process::timeout(3600)->run(sprintf(
