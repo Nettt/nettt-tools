@@ -34,9 +34,9 @@ final class EnvoyerService
         return $this->get("projects/{$projectId}", 'get project')['project'];
     }
 
-    public function createProject(string $name, string $repository, string $branch = 'main'): array
+    public function createProject(string $name, string $repository, string $branch = 'main', ?string $monitorUrl = null): array
     {
-        $project = $this->post('projects', [
+        $payload = [
             'name' => $name,
             'provider' => 'bitbucket',
             'repository' => $repository,
@@ -46,7 +46,13 @@ final class EnvoyerService
             'composer' => true,
             'composer_dev' => true,
             'composer_quiet' => false,
-        ], 'create project')['project'] ?? [];
+        ];
+
+        if ($monitorUrl !== null) {
+            $payload['monitor'] = $monitorUrl;
+        }
+
+        $project = $this->post('projects', $payload, 'create project')['project'] ?? [];
 
         $this->assertId($project, 'create project');
 

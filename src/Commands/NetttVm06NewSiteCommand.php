@@ -154,7 +154,7 @@ final class NetttVm06NewSiteCommand extends Command
         $this->newLine();
         info('=== Envoyer Setup ===');
 
-        $envoyerData = $this->setupEnvoyer($envoyer, $remote, $slug, $repository, $branch, $deploymentPath);
+        $envoyerData = $this->setupEnvoyer($envoyer, $remote, $slug, $repository, $branch, $deploymentPath, $domain);
 
         if ($envoyerData === null) {
             return $this->failureExit('Envoyer setup');
@@ -240,7 +240,7 @@ final class NetttVm06NewSiteCommand extends Command
         if ($createDatabase) {
             info("2. Server: sudo sh /home/nettt/create-db.sh {$dbName}");
         }
-        info('3. Envoyer: Create project with repo '.$repository);
+        info("3. Envoyer: Create project with repo {$repository} (monitor: https://{$domain})");
         info("4. Envoyer: Add server VM06 with path {$deploymentPath}");
         info('5. Server: Add Envoyer SSH key to authorized_keys');
         info('6. Envoyer: Wait for server connection to be verified');
@@ -417,9 +417,10 @@ final class NetttVm06NewSiteCommand extends Command
         string $repository,
         string $branch,
         string $deploymentPath,
+        string $domain,
     ): ?array {
         try {
-            $projectData = $this->ensureEnvoyerProject($envoyer, $slug, $repository, $branch);
+            $projectData = $this->ensureEnvoyerProject($envoyer, $slug, $repository, $branch, $domain);
             $serverData = $this->ensureEnvoyerServer($envoyer, $projectData, $deploymentPath);
 
             $this->ensureSshKeyAuthorized($envoyer, $remote, $projectData, $serverData);
@@ -438,7 +439,7 @@ final class NetttVm06NewSiteCommand extends Command
         }
     }
 
-    private function ensureEnvoyerProject(EnvoyerService $envoyer, string $slug, string $repository, string $branch): array
+    private function ensureEnvoyerProject(EnvoyerService $envoyer, string $slug, string $repository, string $branch, string $domain): array
     {
         $existingId = $this->state->getEnvoyerProjectId();
 
@@ -448,11 +449,14 @@ final class NetttVm06NewSiteCommand extends Command
             return $envoyer->getProject($existingId);
         }
 
+        $monitorUrl = "https://{$domain}";
+
         info("Creating project in Envoyer: {$slug}...");
-        $projectData = $envoyer->createProject($slug, $repository, $branch);
+        $projectData = $envoyer->createProject($slug, $repository, $branch, $monitorUrl);
         $this->state->set('envoyer_project_id', (int) $projectData['id']);
         $this->state->markCompleted(Vm06SiteState::STEP_ENVOYER_PROJECT_CREATED);
-        $this->line("✓ Project created in Envoyer (ID: {$projectData['id']})");
+        $this->state->markCompleted(Vm06SiteState::STEP_ENVOYER_MONITOR_UPDATED);
+        $this->line("✓ Project created in Envoyer (ID: {$projectData['id']}, monitor: {$monitorUrl})");
 
         return $projectData;
     }
