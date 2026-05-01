@@ -13,6 +13,9 @@
   - PHP-versie is hardcoded op `php85` (geen prompt meer), en `push_to_deploy` wordt nu expliciet als source-flag op de Envoyer-side gezet bovenop de webhook-registratie
   - Beide vm06-commando's accepteren nu een `--force-reset`-flag voor het verwijderen van eventuele oude resume-state
 - Probleem opgelost waarbij `push` faalde op net aangemaakte sites omdat ontbrekende remote-mappen zoals `shared/`, `shared/content` of `storage/form_data` rsync lieten crashen met "No such file or directory"; ontbrekende doelmappen worden nu automatisch aangemaakt op de server vóór de rsync start
+- vm06 nieuwe-site flow ondersteunt nu meerdere sites op dezelfde git-repository, handig voor starter-templates
+  - Bij een bestaande Envoyer-koppeling op dezelfde repo verschijnt nu een keuzemenu (nieuw project / hergebruiken / annuleren) in plaats van enkel hergebruiken-of-aborten
+  - De `Bitbucket repository`-prompt wordt automatisch ingevuld met de origin-remote uit de lokale git-config, zodat je deze niet meer met de hand hoeft over te typen
 
 ## 2026-04-30
 
