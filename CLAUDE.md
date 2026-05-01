@@ -31,6 +31,10 @@ tests/
 - No docblock annotations on methods with clear type hints
 - Tests use Pest PHP
 
+## External APIs
+
+- **Envoyer API docs:** <https://envoyer.io/api-documentation> — consult this when adding/changing endpoints in `src/Services/EnvoyerService.php`. Key endpoints already used: project CRUD, server CRUD, environment GET/PUT (note: `GET /projects/{id}/environment` takes a JSON body `{"key":"..."}`), deployment hooks, deployments. Always verify the endpoint and payload shape against this URL before assuming.
+
 ## Commands
 
 - `nettt:install` - First-time setup. Always runs `boost:install` as the final step.

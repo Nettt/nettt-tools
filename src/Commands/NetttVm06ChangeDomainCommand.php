@@ -15,6 +15,7 @@ use RuntimeException;
 use function Laravel\Prompts\confirm;
 use function Laravel\Prompts\error;
 use function Laravel\Prompts\info;
+use function Laravel\Prompts\text;
 use function Laravel\Prompts\warning;
 
 final class NetttVm06ChangeDomainCommand extends Command
@@ -125,6 +126,10 @@ final class NetttVm06ChangeDomainCommand extends Command
             $this->newLine();
             info('=== Envoyer Update ===');
             $this->updateEnvoyer($envoyer, $envoyerProject, $envoyerServer, $newDomain, $newPath);
+
+            $this->newLine();
+            info('=== Envoyer Environment ===');
+            $this->updateEnvoyerEnvironment($envoyer, $envoyerProject, $envoyerServer, $newDomain);
         }
 
         $this->newLine();
@@ -136,8 +141,11 @@ final class NetttVm06ChangeDomainCommand extends Command
             $this->state->markCompleted(Vm06SiteState::STEP_LOCAL_ENV_UPDATED);
         }
 
-        $this->newLine();
-        warning("Don't forget: Update REMOTE_SITE_FOLDER and APP_URL in the Envoyer environment too.");
+        if ($envoyerProject !== null) {
+            $this->newLine();
+            info('=== Trigger Deploy ===');
+            $this->triggerDeploy($envoyer, $envoyerProject);
+        }
 
         $this->newLine();
         info('=== Summary ===');
@@ -207,6 +215,60 @@ final class NetttVm06ChangeDomainCommand extends Command
             $this->line("  ✓ {$newDomain} does not exist on server yet");
         }
 
+        if (! $alreadyChanged && ! $this->checkDnsPointsToServer($remote, $newDomain)) {
+            return false;
+        }
+
+        return true;
+    }
+
+    private function checkDnsPointsToServer(RemoteConnection $remote, string $newDomain): bool
+    {
+        info("Checking DNS for {$newDomain}...");
+
+        $result = $remote->executeRemoteCommand(sprintf(
+            'echo "SERVER=$(curl -4 -s https://ifconfig.me)"; echo "DOMAIN=$(dig +short %s A | paste -sd , -)"',
+            escapeshellarg($newDomain),
+        ));
+
+        if (! $result->successful()) {
+            error('Could not run DNS check on vm06.');
+
+            return false;
+        }
+
+        $serverIp = '';
+        $domainIps = '';
+        foreach (explode("\n", trim($result->output())) as $line) {
+            if (str_starts_with($line, 'SERVER=')) {
+                $serverIp = substr($line, 7);
+            } elseif (str_starts_with($line, 'DOMAIN=')) {
+                $domainIps = substr($line, 7);
+            }
+        }
+
+        if ($serverIp === '') {
+            error('Could not determine the public IPv4 address of vm06.');
+
+            return false;
+        }
+
+        $matches = in_array($serverIp, array_filter(array_map('trim', explode(',', $domainIps))), true);
+
+        if (! $matches) {
+            error(sprintf(
+                "%s points to '%s', not to vm06 (%s).",
+                $newDomain,
+                $domainIps !== '' ? $domainIps : '<no A record>',
+                $serverIp,
+            ));
+            $this->line('  Update the DNS A-record to point to vm06 first, then re-run this command.');
+
+            return false;
+        }
+
+        $this->line("  ✓ {$newDomain} resolves to vm06 ({$serverIp})");
+
         return true;
     }
 
@@ -268,8 +330,12 @@ final class NetttVm06ChangeDomainCommand extends Command
         if ($envoyerProject !== null && $envoyerServer !== null) {
             info("2. Envoyer: Update deployment path to {$newPath}");
             info("3. Envoyer: Update monitor URL to https://{$newDomain}");
+            info("4. Envoyer: Update environment APP_URL=https://{$newDomain} and REMOTE_SITE_FOLDER={$newDomain}");
         }
-        info('4. Local: Update REMOTE_SITE_FOLDER in .env and .env.example');
+        info('5. Local: Update REMOTE_SITE_FOLDER in .env and .env.example');
+        if ($envoyerProject !== null) {
+            info('6. Envoyer: Trigger a fresh deploy (runs deploy + optimize hooks)');
+        }
         $this->newLine();
         info('Dry-run completed. No changes were made.');
     }
@@ -346,6 +412,97 @@ final class NetttVm06ChangeDomainCommand extends Command
         } catch (EnvoyerApiException $e) {
             warning('Envoyer monitor update failed: '.$e->getMessage());
             warning('Update the monitor URL manually in Envoyer.');
+        }
+    }
+
+    private function updateEnvoyerEnvironment(EnvoyerService $envoyer, array $project, array $server, string $newDomain): void
+    {
+        if ($this->state->isCompleted(Vm06SiteState::STEP_ENVOYER_ENV_UPDATED)) {
+            $this->line('  ✓ Envoyer environment already updated (resume)');
+
+            return;
+        }
+
+        $encryptionKey = text(
+            label: 'Envoyer environment encryption key',
+            default: 'test',
+            required: true,
+        );
+
+        try {
+            $current = $envoyer->getEnvironment((int) $project['id'], $encryptionKey);
+        } catch (EnvoyerApiException $e) {
+            warning('Failed to fetch Envoyer environment: '.$e->getMessage());
+            warning("Update APP_URL and REMOTE_SITE_FOLDER manually in Envoyer for {$newDomain}.");
+
+            return;
+        }
+
+        if ($current === '') {
+            warning('Envoyer environment is empty — nothing to update.');
+
+            return;
+        }
+
+        $updated = $this->replaceEnvKey($current, 'APP_URL', "https://{$newDomain}");
+        $updated = $this->replaceEnvKey($updated, 'REMOTE_SITE_FOLDER', $newDomain);
+
+        if ($updated === $current) {
+            $this->line('  ✓ APP_URL and REMOTE_SITE_FOLDER already match the new domain');
+            $this->state->markCompleted(Vm06SiteState::STEP_ENVOYER_ENV_UPDATED);
+
+            return;
+        }
+
+        try {
+            $envoyer->updateEnvironment(
+                (int) $project['id'],
+                $encryptionKey,
+                $updated,
+                [(int) $server['id']],
+            );
+            $this->state->markCompleted(Vm06SiteState::STEP_ENVOYER_ENV_UPDATED);
+            $this->line("  ✓ APP_URL set to https://{$newDomain}");
+            $this->line("  ✓ REMOTE_SITE_FOLDER set to {$newDomain}");
+        } catch (EnvoyerApiException $e) {
+            warning('Failed to update Envoyer environment: '.$e->getMessage());
+            warning("Update APP_URL and REMOTE_SITE_FOLDER manually in Envoyer for {$newDomain}.");
+        }
+    }
+
+    private function replaceEnvKey(string $contents, string $key, string $value): string
+    {
+        $pattern = '/^'.preg_quote($key, '/').'=.*/m';
+        $replacement = $key.'='.$value;
+
+        if (preg_match($pattern, $contents)) {
+            return (string) preg_replace($pattern, $replacement, $contents, 1);
+        }
+
+        return rtrim($contents, "\n")."\n".$replacement."\n";
+    }
+
+    private function triggerDeploy(EnvoyerService $envoyer, array $project): void
+    {
+        if ($this->state->isCompleted(Vm06SiteState::STEP_REMOTE_DEPLOY_TRIGGERED)) {
+            $this->line('  ✓ Deploy already triggered (resume)');
+
+            return;
+        }
+
+        try {
+            info('Triggering deploy in Envoyer...');
+            $deployment = $envoyer->deploy((int) $project['id']);
+            $this->state->markCompleted(Vm06SiteState::STEP_REMOTE_DEPLOY_TRIGGERED);
+            if (isset($deployment['id'])) {
+                $this->line("  ✓ Deployment started (ID: {$deployment['id']})");
+            } else {
+                $this->line('  ✓ Deployment started');
+            }
+            info("Watch progress at: https://envoyer.io/projects/{$project['id']}");
+        } catch (EnvoyerApiException $e) {
+            warning('Failed to trigger deploy: '.$e->getMessage());
+            warning('Trigger a deploy manually in Envoyer to apply the new domain settings.');
         }
     }
 
