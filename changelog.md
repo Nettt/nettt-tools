@@ -19,6 +19,7 @@
 - Probleem opgelost waarbij het aanmaken van een vm06 site crashte met "Undefined array key 'id'" zodra de eerste deployment werd gestart
   - De `Create database?`-vraag wordt nu altijd gesteld; voor Laravel-projecten staat de standaard op ja, voor Statamic op nee, in plaats van bij Laravel zonder vragen door te zetten
 - Probleem opgelost waarbij de eerste deploy van een Statamic-site faalde met "Permission denied" bij het opwarmen van de stache; ontbrekende `storage/framework`-mappen worden nu vooraf aangemaakt en de hele `storage/`-tak krijgt schrijfrechten voor eigenaar en groep voordat `please stache:warm` draait
+- Bij het aanmaken van een nieuwe vm06 site wordt de Envoyer monitor-URL automatisch op `https://<domein>` gezet; dit gebeurt in dezelfde stap als het aanmaken van het Envoyer-project, zodat er geen extra handeling nodig is
 
 ## 2026-04-30
 
