@@ -9,6 +9,7 @@ use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Process;
 use Nettt\NetttTools\Services\ProjectDetector;
 use Nettt\NetttTools\Services\SkillsPublisher;
+use Nettt\NetttTools\Services\VersionChecker;
 use Nettt\NetttTools\Strategies\Install\InstallStrategy;
 use Nettt\NetttTools\Strategies\Install\LaravelInstallStrategy;
 use Nettt\NetttTools\Strategies\Install\StatamicInstallStrategy;
@@ -26,12 +27,17 @@ final class NetttInstallCommand extends Command
 {
     protected $signature = 'nettt:install
         {--force : Skip confirmation prompts}
-        {--keep-backups : Keep backup copies of removed files}';
+        {--keep-backups : Keep backup copies of removed files}
+        {--skip-version-check : Skip the latest-version check}';
 
     protected $description = 'Set up nettt-tools for your project';
 
-    public function handle(ProjectDetector $detector): int
+    public function handle(ProjectDetector $detector, VersionChecker $versionChecker): int
     {
+        if (! $this->option('skip-version-check') && ! $versionChecker->guard($this)) {
+            return self::FAILURE;
+        }
+
         if (! $detector->isLaravelProject()) {
             return $this->handleNonLaravelProject();
         }
@@ -186,19 +192,41 @@ final class NetttInstallCommand extends Command
 
     private function installStatamicMcp(): void
     {
-        if ($this->isStatamicMcpInstalled()) {
+        $isStatamic6 = $this->isStatamic6();
+        $isInstalled = $this->isStatamicMcpInstalled();
+        $currentVersion = $this->getStatamicMcpVersion();
+        $needsUpgrade = $isStatamic6
+            && $isInstalled
+            && $currentVersion !== null
+            && $this->statamicMcpNeedsUpgrade($currentVersion);
+
+        if ($isInstalled && ! $needsUpgrade) {
             return;
         }
 
+        $constraint = $isStatamic6 ? ':^2' : '';
+        $command = sprintf('composer require cboxdk/statamic-mcp%s --dev', $constraint);
+
+        if ($needsUpgrade) {
+            warning(sprintf('Statamic MCP v%s is installed but a stable version >= 2 is required for Statamic 6.', $currentVersion));
+            $this->line('  Upgrading to the latest stable version...');
+            $this->newLine();
+        } elseif ($isStatamic6) {
+            note('Statamic MCP is not installed.');
+            $this->line('  Statamic MCP provides AI-assisted development tools for Statamic 6.');
+            $this->line('  Installing the latest stable version (>= 2)...');
+            $this->newLine();
+        }
+
         $result = spin(
-            callback: fn () => Process::path(base_path())->run('composer require cboxdk/statamic-mcp --dev'),
-            message: 'Installing Statamic MCP...'
+            callback: fn () => Process::path(base_path())->run($command),
+            message: $needsUpgrade ? 'Upgrading Statamic MCP...' : 'Installing Statamic MCP...'
         );
 
         if ($result->successful()) {
-            info('Statamic MCP installed successfully.');
+            info($needsUpgrade ? 'Statamic MCP upgraded successfully.' : 'Statamic MCP installed successfully.');
         } else {
-            warning('Failed to install Statamic MCP.');
+            warning($needsUpgrade ? 'Failed to upgrade Statamic MCP.' : 'Failed to install Statamic MCP.');
             $this->line($result->errorOutput());
         }
     }
@@ -206,6 +234,31 @@ final class NetttInstallCommand extends Command
     private function isStatamicMcpInstalled(): bool
     {
         return $this->isPackageInstalled('cboxdk/statamic-mcp');
+    }
+
+    private function getStatamicMcpVersion(): ?string
+    {
+        return PackageHelper::getVersion('cboxdk/statamic-mcp');
+    }
+
+    private function isStatamic6(): bool
+    {
+        $version = PackageHelper::getVersion('statamic/cms');
+
+        if ($version === null) {
+            return false;
+        }
+
+        return version_compare($version, '6.0.0', '>=');
+    }
+
+    private function statamicMcpNeedsUpgrade(string $version): bool
+    {
+        if (preg_match('/-(alpha|beta|rc)/i', $version) === 1) {
+            return true;
+        }
+
+        return version_compare($version, '2.0.0', '<');
     }
 
     private function suggestSkillsInstall(): void

@@ -2,6 +2,9 @@
 
 ## 2026-05-01
 
+- `nettt:install`, `nettt:start` en `nettt:update` controleren voor het uitvoeren of de geïnstalleerde versie van `nettt/nettt-tools` overeenkomt met de laatste versie op Packagist; bij een verouderde versie stopt het commando met een duidelijke melding en de instructie om eerst `composer update nettt/nettt-tools` te draaien
+  - Het resultaat van Packagist wordt maximaal een uur gecached zodat de check geen merkbare vertraging oplevert; bij geen netwerk of een dev-versie van het pakket wordt de check overgeslagen in plaats van te blokkeren
+  - Alle drie de commando's accepteren een `--skip-version-check`-flag voor noodgevallen
 - vm06 site-beheer (nieuwe site aanmaken en domein wijzigen) is nu rechtstreeks beschikbaar in het lokale `nettt:start`-menu, zodat je deze acties op een vertrouwde plek kunt starten zonder eerst een AI-skill aan te roepen
   - De Claude-skills `nettt-vm06-new-site` en `nettt-vm06-change-domain` zijn verwijderd; de Artisan-commando's (`nettt:vm06-new-site` en `nettt:vm06-change-domain`) blijven bestaan en worden voortaan via het menu of direct op de command line aangeroepen
 - vm06 launches zijn nu hervatbaar als er onderweg iets misgaat, zodat je niet meer met een halve setup blijft zitten
