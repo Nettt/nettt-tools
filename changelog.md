@@ -16,6 +16,8 @@
 - vm06 nieuwe-site flow ondersteunt nu meerdere sites op dezelfde git-repository, handig voor starter-templates
   - Bij een bestaande Envoyer-koppeling op dezelfde repo verschijnt nu een keuzemenu (nieuw project / hergebruiken / annuleren) in plaats van enkel hergebruiken-of-aborten
   - De `Bitbucket repository`-prompt wordt automatisch ingevuld met de origin-remote uit de lokale git-config, zodat je deze niet meer met de hand hoeft over te typen
+- Probleem opgelost waarbij het aanmaken van een vm06 site crashte met "Undefined array key 'id'" zodra de eerste deployment werd gestart
+  - De `Create database?`-vraag wordt nu altijd gesteld; voor Laravel-projecten staat de standaard op ja, voor Statamic op nee, in plaats van bij Laravel zonder vragen door te zetten
 
 ## 2026-04-30
 

@@ -110,11 +110,7 @@ final class NetttVm06NewSiteCommand extends Command
         );
 
         $isLaravel = $projectType === 'laravel';
-        $createDatabase = $isLaravel || confirm(label: 'Create database?', default: true);
-
-        if ($isLaravel) {
-            info('Laravel project: database is always created.');
-        }
+        $createDatabase = confirm(label: 'Create database?', default: $isLaravel);
 
         $dbName = $createDatabase ? "{$slug}_cms" : null;
         $deploymentPath = "/srv/www/sites/{$domain}";
@@ -744,7 +740,9 @@ final class NetttVm06NewSiteCommand extends Command
             info('Starting deployment...');
             $deployment = $envoyer->deploy((int) $projectData['id']);
             $this->state->markCompleted(Vm06SiteState::STEP_FIRST_DEPLOYMENT_STARTED);
-            $this->line("  Deployment ID: {$deployment['id']}");
+            if (isset($deployment['id'])) {
+                $this->line("  Deployment ID: {$deployment['id']}");
+            }
             info("Deployment started. Check status at: https://envoyer.io/projects/{$projectData['id']}");
         } catch (EnvoyerApiException $e) {
             warning('Failed to start deployment: '.$e->getMessage());
