@@ -152,10 +152,24 @@ it('finds project by repository', function () {
 
 it('enables push to deploy', function () {
     Http::fake([
+        'envoyer.io/api/projects/42' => Http::response(['project' => [
+            'id' => 42,
+            'provider' => 'bitbucket',
+            'plain_repository' => 'nettt/example.git',
+            'branch' => 'main',
+        ]]),
+        'envoyer.io/api/projects/42/source' => Http::response([]),
         'envoyer.io/api/projects/42/deployment-hook' => Http::response([]),
     ]);
 
     $this->service->enablePushToDeploy(42);
+
+    Http::assertSent(function ($request) {
+        return $request->method() === 'PUT'
+            && str_ends_with($request->url(), '/projects/42/source')
+            && $request['push_to_deploy'] === true
+            && $request['repository'] === 'nettt/example.git';
+    });
 
     Http::assertSent(function ($request) {
         return $request->method() === 'POST'

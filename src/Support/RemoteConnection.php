@@ -19,9 +19,32 @@ final class RemoteConnection
         private readonly ?string $siteFolder,
     ) {}
 
+    private const SSH_OPTIONS = [
+        'BatchMode=yes',
+        'ConnectTimeout=10',
+        'ServerAliveInterval=15',
+        'ServerAliveCountMax=4',
+        'PreferredAuthentications=publickey',
+        'StrictHostKeyChecking=accept-new',
+    ];
+
     public function getSshCommand(): string
     {
-        return sprintf('ssh -p %d %s@%s', $this->port, $this->user, $this->host);
+        return sprintf(
+            'ssh -p %d %s %s@%s',
+            $this->port,
+            $this->sshOptionsString(),
+            $this->user,
+            $this->host,
+        );
+    }
+
+    private function sshOptionsString(): string
+    {
+        return implode(' ', array_map(
+            fn (string $option): string => '-o '.$option,
+            self::SSH_OPTIONS,
+        ));
     }
 
     public function getSiteFolder(): string
@@ -79,9 +102,10 @@ final class RemoteConnection
         $deleteFlag = $delete ? '--delete ' : '';
 
         $command = sprintf(
-            'rsync -az %s--itemize-changes --human-readable --progress --exclude ".gitignore" --exclude ".gitkeep" -e "ssh -p %d" %s %s',
+            'rsync -az %s--itemize-changes --human-readable --progress --exclude ".gitignore" --exclude ".gitkeep" -e "ssh -p %d %s" %s %s',
             $deleteFlag,
             $this->port,
+            $this->sshOptionsString(),
             $source,
             $destination
         );
@@ -92,8 +116,9 @@ final class RemoteConnection
     public function scpToRemote(string $localPath, string $remotePath, ?Closure $onOutput = null): ProcessResult
     {
         $command = sprintf(
-            'scp -P %d %s %s@%s:%s',
+            'scp -P %d %s %s %s@%s:%s',
             $this->port,
+            $this->sshOptionsString(),
             escapeshellarg($localPath),
             $this->user,
             $this->host,
@@ -106,8 +131,9 @@ final class RemoteConnection
     public function scpFromRemote(string $remotePath, string $localPath, ?Closure $onOutput = null): ProcessResult
     {
         $command = sprintf(
-            'scp -P %d %s@%s:%s %s',
+            'scp -P %d %s %s@%s:%s %s',
             $this->port,
+            $this->sshOptionsString(),
             $this->user,
             $this->host,
             escapeshellarg($remotePath),
@@ -142,11 +168,14 @@ final class RemoteConnection
 
     public function testConnection(): bool
     {
-        $result = Process::timeout(10)->run(sprintf(
+        return $this->probeConnection()->successful();
+    }
+
+    public function probeConnection(): ProcessResult
+    {
+        return Process::timeout(15)->run(sprintf(
             '%s "echo ok"',
             $this->getSshCommand()
         ));
-
-        return $result->successful() && str_contains($result->output(), 'ok');
     }
 }

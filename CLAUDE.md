@@ -34,8 +34,10 @@ tests/
 ## Commands
 
 - `nettt:install` - First-time setup. Always runs `boost:install` as the final step.
-- `nettt:start` - Interactive menu for local dev and production tasks.
+- `nettt:start` - Interactive menu for local dev and production tasks. The local menu also exposes vm06 site management (new site / change domain).
 - `nettt:update` - Post-update hook (triggered by `composer update`). Runs `boost:update` unless already in `post-update-cmd`.
+- `nettt:vm06-new-site {domain} {slug}` - Create a new site on vm06 with Envoyer. Also reachable via the `nettt:start` menu. Resumable: progress is persisted to `.nettt-vm06-state.json` in the project root and the file is deleted on full success. Re-run the same command to resume after a crash. `--force-reset` discards stored state.
+- `nettt:vm06-change-domain {old_domain} {new_domain}` - Change the domain of an existing vm06 project. Also reachable via the `nettt:start` menu. Resumable via `.nettt-vm06-domain-change-state.json` (same `--force-reset` flag).
 
 ## Git Workflow
 

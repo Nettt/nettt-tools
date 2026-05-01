@@ -13,7 +13,14 @@ it('builds correct ssh command', function () {
         siteFolder: 'my-site',
     );
 
-    expect($connection->getSshCommand())->toBe('ssh -p 22222 deploy@example.com');
+    $command = $connection->getSshCommand();
+
+    expect($command)->toStartWith('ssh -p 22222 ')
+        ->and($command)->toEndWith(' deploy@example.com')
+        ->and($command)->toContain('-o BatchMode=yes')
+        ->and($command)->toContain('-o ConnectTimeout=10')
+        ->and($command)->toContain('-o PreferredAuthentications=publickey')
+        ->and($command)->toContain('-o StrictHostKeyChecking=accept-new');
 });
 
 it('returns site folder', function () {

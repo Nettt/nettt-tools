@@ -11,6 +11,8 @@ use Nettt\NetttTools\Exceptions\EnvoyerApiException;
 use Nettt\NetttTools\Services\EnvoyerService;
 use Nettt\NetttTools\Strategies\Sync\SyncStrategy;
 use Nettt\NetttTools\Support\RemoteConnection;
+use Nettt\NetttTools\Support\Vm06SiteState;
+use RuntimeException;
 
 use function Laravel\Prompts\confirm;
 use function Laravel\Prompts\error;
@@ -24,13 +26,16 @@ final class NetttVm06NewSiteCommand extends Command
     protected $signature = 'nettt:vm06-new-site
         {domain : Full domain to deploy to (e.g. www.nettt.nl or nettt.n3ttt.nl)}
         {slug : Project slug, lowercase letters/numbers/hyphens only (e.g. nettt)}
-        {--dry-run : Show all steps without executing them}';
+        {--dry-run : Show all steps without executing them}
+        {--force-reset : Discard any local resume state before starting}';
 
     protected $description = 'Create a new site on vm06 with Envoyer deployment';
 
+    private const PHP_VERSION = 'php85';
+
     private bool $dryRun = false;
 
-    private array $completedSteps = [];
+    private Vm06SiteState $state;
 
     public function handle(EnvoyerService $envoyer, RemoteConnection $remote): int
     {
@@ -56,6 +61,35 @@ final class NetttVm06NewSiteCommand extends Command
             return self::FAILURE;
         }
 
+        if ($this->option('force-reset') && ! $this->dryRun) {
+            $existing = base_path('.nettt-vm06-state.json');
+            if (File::exists($existing)) {
+                File::delete($existing);
+                warning('Local resume state cleared (--force-reset).');
+            }
+        }
+
+        try {
+            $this->state = Vm06SiteState::load($domain, $slug);
+        } catch (RuntimeException $e) {
+            error($e->getMessage());
+
+            return self::FAILURE;
+        }
+
+        if (! $this->state->isFresh()) {
+            $this->newLine();
+            warning(sprintf(
+                'Resume detected from %s — %d steps already completed.',
+                $this->state->startedAt(),
+                count($this->state->completedSteps()),
+            ));
+            foreach ($this->state->completedSteps() as $step) {
+                $this->line('  ✓ '.$step);
+            }
+            $this->newLine();
+        }
+
         $repository = text(
             label: 'Bitbucket repository',
             default: "nettt/{$slug}.git",
@@ -72,12 +106,6 @@ final class NetttVm06NewSiteCommand extends Command
             label: 'Project type',
             options: ['laravel' => 'Laravel', 'statamic' => 'Statamic'],
             default: 'statamic',
-        );
-
-        $phpVersion = select(
-            label: 'PHP version',
-            options: ['php85' => 'PHP 8.5', 'php83' => 'PHP 8.3'],
-            default: 'php85',
         );
 
         $isLaravel = $projectType === 'laravel';
@@ -100,7 +128,7 @@ final class NetttVm06NewSiteCommand extends Command
                 ['Domain', $domain],
                 ['Repository', $repository],
                 ['Branch', $branch],
-                ['PHP version', $phpVersion],
+                ['PHP version', self::PHP_VERSION],
                 ['Database', $createDatabase ? "Yes ({$dbName})" : 'No'],
                 ['Deployment path', $deploymentPath],
             ],
@@ -122,23 +150,17 @@ final class NetttVm06NewSiteCommand extends Command
         $this->newLine();
         info('=== Server Setup ===');
 
-        $dbCredentials = null;
-
-        if (! $this->setupServer($remote, $domain, $slug, $createDatabase, $dbName, $dbCredentials)) {
-            $this->showCompletedSteps();
-
-            return self::FAILURE;
+        if (! $this->setupServer($remote, $domain, $slug, $createDatabase, $dbName)) {
+            return $this->failureExit('server setup');
         }
 
         $this->newLine();
         info('=== Envoyer Setup ===');
 
-        $envoyerData = $this->setupEnvoyer($envoyer, $remote, $slug, $repository, $branch, $phpVersion, $deploymentPath);
+        $envoyerData = $this->setupEnvoyer($envoyer, $remote, $slug, $repository, $branch, $deploymentPath);
 
         if ($envoyerData === null) {
-            $this->showCompletedSteps();
-
-            return self::FAILURE;
+            return $this->failureExit('Envoyer setup');
         }
 
         $projectData = $envoyerData['project'];
@@ -147,10 +169,8 @@ final class NetttVm06NewSiteCommand extends Command
         $this->newLine();
         info('=== Environment ===');
 
-        if (! $this->setupEnvironment($envoyer, $projectData, $serverData, $domain, $dbCredentials)) {
-            $this->showCompletedSteps();
-
-            return self::FAILURE;
+        if (! $this->setupEnvironment($envoyer, $projectData, $serverData, $domain)) {
+            return $this->failureExit('environment configuration');
         }
 
         $this->newLine();
@@ -158,11 +178,12 @@ final class NetttVm06NewSiteCommand extends Command
         $this->updateLocalEnvFile('REMOTE_SITE_FOLDER', $domain);
 
         $this->newLine();
-        info('=== First Deployment ===');
-        $this->runFirstDeployment($envoyer, $projectData);
+        info('=== Push-to-deploy ===');
+        $this->enableAutoDeploy($envoyer, $projectData);
 
         $this->newLine();
-        $this->enableAutoDeploy($envoyer, $projectData);
+        info('=== First Deployment ===');
+        $this->runFirstDeployment($envoyer, $projectData);
 
         $this->newLine();
         info('=== Content Push ===');
@@ -174,9 +195,22 @@ final class NetttVm06NewSiteCommand extends Command
 
         $this->newLine();
         info('=== Summary ===');
-        $this->showSummary($domain, $projectData, $dbCredentials);
+        $this->showSummary($domain, $projectData);
+
+        $this->state->delete();
+        info('Resume state cleared. Setup complete.');
 
         return self::SUCCESS;
+    }
+
+    private function failureExit(string $stepName): int
+    {
+        $this->newLine();
+        error("Failed during {$stepName}.");
+        $this->line('State preserved at: '.$this->state->path());
+        $this->line('Re-run the same command to resume from where it stopped.');
+
+        return self::FAILURE;
     }
 
     private function printDryRunSummary(string $domain, string $slug, ?string $dbName, string $repository, string $deploymentPath, bool $createDatabase): void
@@ -191,11 +225,12 @@ final class NetttVm06NewSiteCommand extends Command
         info('3. Envoyer: Create project with repo '.$repository);
         info("4. Envoyer: Add server VM06 with path {$deploymentPath}");
         info('5. Server: Add Envoyer SSH key to authorized_keys');
-        info('6. Envoyer: Create deployment hooks (deploy + optimize)');
-        info('7. Envoyer: Set environment variables from local .env');
-        info('8. Local: Set REMOTE_SITE_FOLDER in .env and .env.example');
-        info('9. Envoyer: Start first deployment');
-        info('10. Envoyer: Enable push-to-deploy');
+        info('6. Envoyer: Wait for server connection to be verified');
+        info('7. Envoyer: Create deployment hooks (deploy + optimize)');
+        info('8. Envoyer: Set environment variables from local .env');
+        info('9. Local: Set REMOTE_SITE_FOLDER in .env and .env.example');
+        info('10. Envoyer: Enable push-to-deploy (source flag + webhook)');
+        info('11. Envoyer: Start first deployment');
         $this->newLine();
         info('Dry-run completed. No changes were made.');
     }
@@ -203,35 +238,65 @@ final class NetttVm06NewSiteCommand extends Command
     private function preFlightChecks(RemoteConnection $remote, EnvoyerService $envoyer, string $domain, string $repository): bool
     {
         info('Testing SSH connection to vm06...');
-        if (! $remote->testConnection()) {
-            error('Cannot establish SSH connection to vm06. Check your SSH configuration.');
+        $probe = $remote->probeConnection();
+        if (! $probe->successful()) {
+            error('Cannot establish SSH connection to vm06.');
+            $stderr = trim($probe->errorOutput());
+            if ($stderr !== '') {
+                $this->line('  '.$stderr);
+            }
+            $this->line('  Hint: load your SSH key with `ssh-add ~/.ssh/id_ed25519` (or equivalent).');
 
             return false;
         }
         $this->line('  ✓ SSH connection works');
 
-        info("Checking if {$domain} already exists on vm06...");
-        if ($this->remoteDirectoryExists($remote, "/srv/www/sites/{$domain}")) {
-            error("Domain {$domain} already exists on vm06. Choose a different name.");
+        $directoryExists = $this->remoteDirectoryExists($remote, "/srv/www/sites/{$domain}");
 
-            return false;
+        if ($directoryExists) {
+            if ($this->state->isCompleted(Vm06SiteState::STEP_SITE_CREATED)) {
+                $this->line("  ✓ {$domain} already created (resume)");
+            } else {
+                warning("Directory /srv/www/sites/{$domain} exists but no local resume state.");
+                if (! confirm('Treat as already completed and continue?', default: false)) {
+                    error('Aborted. Choose a different domain or remove the directory on vm06.');
+
+                    return false;
+                }
+                $this->state->markCompleted(Vm06SiteState::STEP_SITE_CREATED);
+                $this->line("  ✓ {$domain} accepted as completed");
+            }
+        } else {
+            $this->line("  ✓ {$domain} does not exist on server yet");
         }
-        $this->line("  ✓ {$domain} does not exist on server yet");
 
         info('Checking if project already exists in Envoyer...');
 
         try {
             $existing = $envoyer->findProjectByRepository($repository);
-            if ($existing !== null) {
-                error("Repository {$repository} already exists in Envoyer as project \"{$existing['name']}\" (ID: {$existing['id']}).");
-
-                return false;
-            }
-            $this->line('  ✓ Project does not exist in Envoyer yet');
         } catch (EnvoyerApiException $e) {
             error('Cannot reach Envoyer: '.$e->getMessage());
 
             return false;
+        }
+
+        if ($existing !== null) {
+            $stateProjectId = $this->state->getEnvoyerProjectId();
+            if ($stateProjectId === $existing['id']) {
+                $this->line("  ✓ Envoyer project \"{$existing['name']}\" reused (resume)");
+            } else {
+                warning("Repository {$repository} already exists in Envoyer as project \"{$existing['name']}\" (ID: {$existing['id']}).");
+                if (! confirm('Reuse this Envoyer project and continue?', default: false)) {
+                    error('Aborted. Remove the Envoyer project first or pick a different repository.');
+
+                    return false;
+                }
+                $this->state->set('envoyer_project_id', (int) $existing['id']);
+                $this->state->markCompleted(Vm06SiteState::STEP_ENVOYER_PROJECT_CREATED);
+                $this->line('  ✓ Envoyer project accepted as completed');
+            }
+        } else {
+            $this->line('  ✓ Project does not exist in Envoyer yet');
         }
 
         $this->newLine();
@@ -247,44 +312,64 @@ final class NetttVm06NewSiteCommand extends Command
         return str_contains($result->output(), 'EXISTS');
     }
 
-    private function setupServer(RemoteConnection $remote, string $domain, string $slug, bool $createDatabase, ?string $dbName, ?array &$dbCredentials): bool
+    private function setupServer(RemoteConnection $remote, string $domain, string $slug, bool $createDatabase, ?string $dbName): bool
     {
-        info("Creating site on vm06: {$domain}...");
-        $result = $remote->executeRemoteCommand("sudo sh /home/nettt/addsite.sh {$domain} {$slug}");
+        if ($this->state->isCompleted(Vm06SiteState::STEP_SITE_CREATED)) {
+            $this->line('✓ Site already created (resume)');
+        } else {
+            info("Creating site on vm06: {$domain}...");
+            $result = $remote->executeRemoteCommand("sudo sh /home/nettt/addsite.sh {$domain} {$slug}");
+            $this->line($result->output());
 
-        $this->line($result->output());
+            if (! $result->successful()) {
+                error("Failed to create site (exit code {$result->exitCode()}):");
+                if ($result->errorOutput()) {
+                    $this->line($result->errorOutput());
+                }
+
+                return false;
+            }
+
+            $this->state->markCompleted(Vm06SiteState::STEP_SITE_CREATED);
+            $this->line("✓ Site {$domain} created");
+        }
+
+        if (! $createDatabase || $dbName === null) {
+            return true;
+        }
+
+        if ($this->state->isCompleted(Vm06SiteState::STEP_DATABASE_CREATED)) {
+            $this->line('✓ Database already created (resume)');
+
+            return true;
+        }
+
+        $this->newLine();
+        info("Creating database: {$dbName}...");
+        $result = $remote->executeRemoteCommand("sudo sh /home/nettt/create-db.sh {$dbName}");
 
         if (! $result->successful()) {
-            error("Failed to create site (exit code {$result->exitCode()}):");
+            warning('Failed to create database. This can be done manually later.');
             if ($result->errorOutput()) {
                 $this->line($result->errorOutput());
             }
 
-            return false;
+            return true;
         }
 
-        $this->line("✓ Site {$domain} created");
-        $this->completedSteps[] = "Site {$domain} created on vm06";
+        $credentials = $this->parseDatabaseCredentials($result->output());
 
-        if ($createDatabase && $dbName !== null) {
-            $this->newLine();
-            info("Creating database: {$dbName}...");
-            $result = $remote->executeRemoteCommand("sudo sh /home/nettt/create-db.sh {$dbName}");
+        if ($credentials === null) {
+            warning('Database script ran but credentials could not be parsed from output.');
 
-            $output = $result->output();
-            $this->line($output);
-
-            if (! $result->successful()) {
-                warning('Failed to create database. This can be done manually later.');
-                if ($result->errorOutput()) {
-                    $this->line($result->errorOutput());
-                }
-            } else {
-                $dbCredentials = $this->parseDatabaseCredentials($output);
-                $this->line("✓ Database {$dbName} created");
-                $this->completedSteps[] = "Database {$dbName} created";
-            }
+            return true;
         }
+
+        $this->state->markCompleted(
+            Vm06SiteState::STEP_DATABASE_CREATED,
+            ['db_credentials' => $credentials],
+        );
+        $this->line("✓ Database {$dbName} created (credentials stored locally in resume state)");
 
         return true;
     }
@@ -298,61 +383,19 @@ final class NetttVm06NewSiteCommand extends Command
         string $slug,
         string $repository,
         string $branch,
-        string $phpVersion,
         string $deploymentPath,
     ): ?array {
         try {
-            info("Creating project in Envoyer: {$slug}...");
-            $projectData = $envoyer->createProject($slug, $repository, $branch);
-            $this->line("  Project ID: {$projectData['id']}");
-            $this->line('✓ Project created in Envoyer');
-            $this->completedSteps[] = "Envoyer project \"{$slug}\" created (ID: {$projectData['id']})";
+            $projectData = $this->ensureEnvoyerProject($envoyer, $slug, $repository, $branch);
+            $serverData = $this->ensureEnvoyerServer($envoyer, $projectData, $deploymentPath);
 
-            $this->newLine();
-            info('Adding server VM06 to project...');
-            $serverData = $envoyer->addServer($projectData['id'], $deploymentPath, $phpVersion);
-            $this->line("  Server ID: {$serverData['id']}");
-            $this->line('✓ Server VM06 added');
-            $this->completedSteps[] = "Server VM06 added (ID: {$serverData['id']})";
+            $this->ensureSshKeyAuthorized($envoyer, $remote, $projectData, $serverData);
 
-            $this->newLine();
-            info('Retrieving SSH key from Envoyer...');
-            $publicKey = $envoyer->getServerPublicKey($projectData['id'], $serverData['id']);
-            $this->line('  Key retrieved ('.substr($publicKey, 0, 40).'...)');
-
-            $this->newLine();
-            info('Adding SSH key to vm06 authorized_keys...');
-            $escapedKey = str_replace('"', '\\"', $publicKey);
-            $result = $remote->executeRemoteCommand("echo \"{$escapedKey}\" >> /home/nettt/.ssh/authorized_keys");
-
-            if (! $result->successful()) {
-                error('Failed to add SSH key:');
-                $this->line($result->errorOutput());
-
+            if (! $this->ensureServerConnectionVerified($envoyer, $projectData, $serverData)) {
                 return null;
             }
-            $this->line('✓ SSH key added to vm06');
-            $this->completedSteps[] = 'Envoyer SSH key added to vm06';
 
-            $this->newLine();
-            info('Verifying server connection in Envoyer...');
-            $envoyer->refreshServerConnection($projectData['id'], $serverData['id']);
-
-            sleep(3);
-            $serverCheck = $envoyer->getServer($projectData['id'], $serverData['id']);
-
-            if ($serverCheck['connection_status'] === 'successful') {
-                $this->line('✓ Server connection verified');
-            } else {
-                warning("Server connection status: {$serverCheck['connection_status']}");
-                warning('Check the connection manually in Envoyer if it does not become "successful".');
-            }
-
-            $this->newLine();
-            info('Creating deployment hooks...');
-            $envoyer->createDeploymentHooks($projectData['id'], $serverData['id']);
-            $this->line('✓ 2 deployment hooks created (deploy + optimize)');
-            $this->completedSteps[] = 'Deployment hooks created';
+            $this->ensureDeploymentHooks($envoyer, $projectData, $serverData);
 
             return ['project' => $projectData, 'server' => $serverData];
         } catch (EnvoyerApiException $e) {
@@ -362,34 +405,163 @@ final class NetttVm06NewSiteCommand extends Command
         }
     }
 
+    private function ensureEnvoyerProject(EnvoyerService $envoyer, string $slug, string $repository, string $branch): array
+    {
+        $existingId = $this->state->getEnvoyerProjectId();
+
+        if ($this->state->isCompleted(Vm06SiteState::STEP_ENVOYER_PROJECT_CREATED) && $existingId !== null) {
+            $this->line("✓ Envoyer project reused from state (ID: {$existingId})");
+
+            return $envoyer->getProject($existingId);
+        }
+
+        info("Creating project in Envoyer: {$slug}...");
+        $projectData = $envoyer->createProject($slug, $repository, $branch);
+        $this->state->set('envoyer_project_id', (int) $projectData['id']);
+        $this->state->markCompleted(Vm06SiteState::STEP_ENVOYER_PROJECT_CREATED);
+        $this->line("✓ Project created in Envoyer (ID: {$projectData['id']})");
+
+        return $projectData;
+    }
+
+    private function ensureEnvoyerServer(EnvoyerService $envoyer, array $projectData, string $deploymentPath): array
+    {
+        $existingServerId = $this->state->getEnvoyerServerId();
+
+        if ($this->state->isCompleted(Vm06SiteState::STEP_ENVOYER_SERVER_ADDED) && $existingServerId !== null) {
+            $this->line("✓ Envoyer server reused from state (ID: {$existingServerId})");
+
+            return $envoyer->getServer((int) $projectData['id'], $existingServerId);
+        }
+
+        $existing = $envoyer->findServerByDeploymentPath((int) $projectData['id'], $deploymentPath);
+        if ($existing !== null) {
+            $this->state->set('envoyer_server_id', (int) $existing['id']);
+            $this->state->markCompleted(Vm06SiteState::STEP_ENVOYER_SERVER_ADDED);
+            $this->line("✓ Existing server reused (ID: {$existing['id']})");
+
+            return $existing;
+        }
+
+        info('Adding server VM06 to project...');
+        $serverData = $envoyer->addServer((int) $projectData['id'], $deploymentPath, self::PHP_VERSION);
+        $this->state->set('envoyer_server_id', (int) $serverData['id']);
+        $this->state->markCompleted(Vm06SiteState::STEP_ENVOYER_SERVER_ADDED);
+        $this->line("✓ Server VM06 added (ID: {$serverData['id']})");
+
+        return $serverData;
+    }
+
+    private function ensureSshKeyAuthorized(EnvoyerService $envoyer, RemoteConnection $remote, array $projectData, array $serverData): void
+    {
+        if ($this->state->isCompleted(Vm06SiteState::STEP_SSH_KEY_AUTHORIZED)) {
+            $this->line('✓ SSH key already authorized on vm06 (resume)');
+
+            return;
+        }
+
+        info('Retrieving SSH key from Envoyer...');
+        $publicKey = $envoyer->getServerPublicKey((int) $projectData['id'], (int) $serverData['id']);
+
+        info('Adding SSH key to vm06 authorized_keys...');
+        $escapedKey = str_replace('"', '\\"', $publicKey);
+        $result = $remote->executeRemoteCommand("echo \"{$escapedKey}\" >> /home/nettt/.ssh/authorized_keys");
+
+        if (! $result->successful()) {
+            throw new RuntimeException('Failed to add SSH key to vm06: '.$result->errorOutput());
+        }
+
+        $this->state->markCompleted(Vm06SiteState::STEP_SSH_KEY_AUTHORIZED);
+        $this->line('✓ SSH key added to vm06');
+    }
+
+    private function ensureServerConnectionVerified(EnvoyerService $envoyer, array $projectData, array $serverData): bool
+    {
+        if ($this->state->isCompleted(Vm06SiteState::STEP_SERVER_CONNECTION_VERIFIED)) {
+            $this->line('✓ Server connection already verified (resume)');
+
+            return true;
+        }
+
+        info('Verifying server connection in Envoyer...');
+        $envoyer->refreshServerConnection((int) $projectData['id'], (int) $serverData['id']);
+
+        $maxAttempts = 10;
+        for ($attempt = 1; $attempt <= $maxAttempts; $attempt++) {
+            sleep(3);
+            $check = $envoyer->getServer((int) $projectData['id'], (int) $serverData['id']);
+            $status = $check['connection_status'] ?? 'unknown';
+
+            if ($status === 'successful') {
+                $this->state->markCompleted(Vm06SiteState::STEP_SERVER_CONNECTION_VERIFIED);
+                $this->line('✓ Server connection verified');
+
+                return true;
+            }
+
+            if ($status === 'failed') {
+                error('Envoyer reports server connection failed.');
+                $this->line('  Verify SSH key is in /home/nettt/.ssh/authorized_keys on vm06 and re-run to resume.');
+
+                return false;
+            }
+
+            $this->line(sprintf('  Status "%s" — retrying (%d/%d)...', $status, $attempt, $maxAttempts));
+        }
+
+        error('Server connection did not become "successful" within timeout.');
+        $this->line('  Re-run the command to resume — Envoyer may need more time to verify.');
+
+        return false;
+    }
+
+    private function ensureDeploymentHooks(EnvoyerService $envoyer, array $projectData, array $serverData): void
+    {
+        if ($this->state->isCompleted(Vm06SiteState::STEP_DEPLOYMENT_HOOKS_CREATED)) {
+            $this->line('✓ Deployment hooks already created (resume)');
+
+            return;
+        }
+
+        info('Creating deployment hooks...');
+        $envoyer->createDeploymentHooks((int) $projectData['id'], (int) $serverData['id']);
+        $this->state->markCompleted(Vm06SiteState::STEP_DEPLOYMENT_HOOKS_CREATED);
+        $this->line('✓ 2 deployment hooks created (deploy + optimize)');
+    }
+
     private function setupEnvironment(
         EnvoyerService $envoyer,
         array $projectData,
         array $serverData,
         string $domain,
-        ?array $dbCredentials,
     ): bool {
+        if ($this->state->isCompleted(Vm06SiteState::STEP_ENVOYER_ENV_SET)) {
+            $this->line('✓ Environment variables already set in Envoyer (resume)');
+
+            return true;
+        }
+
         $encryptionKey = text(
             label: 'Envoyer environment encryption key',
             default: 'test',
             required: true,
         );
 
-        $envContent = $this->buildProductionEnv($domain, $dbCredentials);
+        $envContent = $this->buildProductionEnv($domain, $this->state->getDbCredentials());
 
         $this->newLine();
         info('Environment variables for Envoyer:');
-        $this->line($envContent);
+        $this->line($this->maskSensitiveLines($envContent));
 
         try {
             $envoyer->updateEnvironment(
-                $projectData['id'],
+                (int) $projectData['id'],
                 $encryptionKey,
                 $envContent,
-                [$serverData['id']],
+                [(int) $serverData['id']],
             );
+            $this->state->markCompleted(Vm06SiteState::STEP_ENVOYER_ENV_SET);
             $this->line('✓ Environment variables set in Envoyer');
-            $this->completedSteps[] = 'Environment variables configured in Envoyer';
 
             return true;
         } catch (EnvoyerApiException $e) {
@@ -397,6 +569,20 @@ final class NetttVm06NewSiteCommand extends Command
 
             return false;
         }
+    }
+
+    private function maskSensitiveLines(string $env): string
+    {
+        $masked = [];
+        foreach (explode("\n", $env) as $line) {
+            if (preg_match('/^(DB_PASSWORD|APP_KEY|MAIL_PASSWORD|.*_SECRET|.*_TOKEN)=(.+)$/i', $line, $m)) {
+                $masked[] = $m[1].'=********';
+                continue;
+            }
+            $masked[] = $line;
+        }
+
+        return implode("\n", $masked);
     }
 
     private function buildProductionEnv(string $domain, ?array $dbCredentials): string
@@ -511,12 +697,18 @@ final class NetttVm06NewSiteCommand extends Command
 
     private function runFirstDeployment(EnvoyerService $envoyer, array $projectData): void
     {
+        if ($this->state->isCompleted(Vm06SiteState::STEP_FIRST_DEPLOYMENT_STARTED)) {
+            $this->line('✓ First deployment already started (resume)');
+
+            return;
+        }
+
         try {
             info('Starting deployment...');
-            $deployment = $envoyer->deploy($projectData['id']);
+            $deployment = $envoyer->deploy((int) $projectData['id']);
+            $this->state->markCompleted(Vm06SiteState::STEP_FIRST_DEPLOYMENT_STARTED);
             $this->line("  Deployment ID: {$deployment['id']}");
             info("Deployment started. Check status at: https://envoyer.io/projects/{$projectData['id']}");
-            $this->completedSteps[] = "First deployment started (ID: {$deployment['id']})";
         } catch (EnvoyerApiException $e) {
             warning('Failed to start deployment: '.$e->getMessage());
             warning('Start the deployment manually via Envoyer.');
@@ -534,7 +726,6 @@ final class NetttVm06NewSiteCommand extends Command
 
             if ($dbResult === 0) {
                 $this->line('✓ Database pushed to production');
-                $this->completedSteps[] = 'Database pushed to production';
             } else {
                 warning('Failed to push database.');
             }
@@ -545,7 +736,6 @@ final class NetttVm06NewSiteCommand extends Command
 
         if ($assetResult === 0) {
             $this->line('✓ Files pushed to production');
-            $this->completedSteps[] = 'Files pushed to production';
         } else {
             warning('Failed to push files.');
         }
@@ -553,50 +743,41 @@ final class NetttVm06NewSiteCommand extends Command
 
     private function enableAutoDeploy(EnvoyerService $envoyer, array $projectData): void
     {
+        if ($this->state->isCompleted(Vm06SiteState::STEP_PUSH_TO_DEPLOY_ENABLED)) {
+            $this->line('✓ Push-to-deploy already enabled (resume)');
+
+            return;
+        }
+
         try {
-            $envoyer->enablePushToDeploy($projectData['id']);
+            $envoyer->enablePushToDeploy((int) $projectData['id']);
+            $this->state->markCompleted(Vm06SiteState::STEP_PUSH_TO_DEPLOY_ENABLED);
             $this->line('✓ Push-to-deploy enabled');
-            $this->completedSteps[] = 'Push-to-deploy enabled';
         } catch (EnvoyerApiException $e) {
             warning('Failed to enable push-to-deploy: '.$e->getMessage());
             warning('Enable this manually in Envoyer under Project Settings > Source Control.');
         }
     }
 
-    private function showSummary(string $domain, ?array $projectData, ?array $dbCredentials): void
+    private function showSummary(string $domain, array $projectData): void
     {
         $rows = [
             ['Site URL', "https://{$domain}"],
+            ['Envoyer project', "https://envoyer.io/projects/{$projectData['id']}"],
         ];
 
-        if ($projectData !== null) {
-            $rows[] = ['Envoyer project', "https://envoyer.io/projects/{$projectData['id']}"];
-        }
-
-        if ($dbCredentials !== null) {
-            $rows[] = ['Database', $dbCredentials['database']];
-            $rows[] = ['DB user', $dbCredentials['username']];
-            $rows[] = ['DB password', $dbCredentials['password']];
+        $credentials = $this->state->getDbCredentials();
+        if ($credentials !== null) {
+            $rows[] = ['Database', $credentials['database']];
+            $rows[] = ['DB user', $credentials['username']];
+            $rows[] = ['DB password', $credentials['password']];
         }
 
         $this->table(['', ''], $rows);
 
         $this->newLine();
         info('Completed steps:');
-        foreach ($this->completedSteps as $i => $step) {
-            $this->line(sprintf('  %d. %s', $i + 1, $step));
-        }
-    }
-
-    private function showCompletedSteps(): void
-    {
-        if (empty($this->completedSteps)) {
-            return;
-        }
-
-        $this->newLine();
-        warning('The following steps have already been executed:');
-        foreach ($this->completedSteps as $i => $step) {
+        foreach ($this->state->completedSteps() as $i => $step) {
             $this->line(sprintf('  %d. %s', $i + 1, $step));
         }
     }
@@ -621,8 +802,6 @@ final class NetttVm06NewSiteCommand extends Command
             File::put($path, $content);
             $this->line("✓ {$key}={$value} set in {$file}");
         }
-
-        $this->completedSteps[] = "{$key}={$value} set in local .env";
     }
 
     private function parseDatabaseCredentials(string $output): ?array
