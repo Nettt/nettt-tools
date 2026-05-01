@@ -18,6 +18,7 @@
   - De `Bitbucket repository`-prompt wordt automatisch ingevuld met de origin-remote uit de lokale git-config, zodat je deze niet meer met de hand hoeft over te typen
 - Probleem opgelost waarbij het aanmaken van een vm06 site crashte met "Undefined array key 'id'" zodra de eerste deployment werd gestart
   - De `Create database?`-vraag wordt nu altijd gesteld; voor Laravel-projecten staat de standaard op ja, voor Statamic op nee, in plaats van bij Laravel zonder vragen door te zetten
+- Probleem opgelost waarbij de eerste deploy van een Statamic-site faalde met "Permission denied" bij het opwarmen van de stache; ontbrekende `storage/framework`-mappen worden nu vooraf aangemaakt en de hele `storage/`-tak krijgt schrijfrechten voor eigenaar en groep voordat `please stache:warm` draait
 
 ## 2026-04-30
 
