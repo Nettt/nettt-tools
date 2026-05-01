@@ -2,6 +2,13 @@
 
 ## 2026-05-01
 
+- Bij `nettt:install` op een Statamic 6 project wordt de Statamic MCP nu automatisch geïnstalleerd of bijgewerkt naar versie 2 (stabiele release, geen beta), zodat AI-tools zoals Claude meteen volledige Statamic 6 ondersteuning hebben
+  - Detecteert of `statamic/cms` versie 6 of hoger is en zorgt dat `cboxdk/statamic-mcp` versie 2 als gewone (niet-dev) dependency aanwezig is
+  - Na installatie worden de interactieve setup-prompts van `php artisan mcp:statamic:install` automatisch doorlopen, vergelijkbaar met `boost:install`
+  - Bestaande pre-release versies (alpha/beta/rc) of versies onder 2 worden automatisch geüpgraded
+- `nettt:install`, `nettt:start` en `nettt:update` controleren voor het uitvoeren of de geïnstalleerde versie van `nettt/nettt-tools` overeenkomt met de laatste versie op Packagist; bij een verouderde versie stopt het commando met een duidelijke melding en de instructie om eerst `composer update nettt/nettt-tools` te draaien
+  - Het resultaat van Packagist wordt maximaal een uur gecached zodat de check geen merkbare vertraging oplevert; bij geen netwerk of een dev-versie van het pakket wordt de check overgeslagen in plaats van te blokkeren
+  - Alle drie de commando's accepteren een `--skip-version-check`-flag voor noodgevallen
 - vm06 site-beheer (nieuwe site aanmaken en domein wijzigen) is nu rechtstreeks beschikbaar in het lokale `nettt:start`-menu, zodat je deze acties op een vertrouwde plek kunt starten zonder eerst een AI-skill aan te roepen
   - De Claude-skills `nettt-vm06-new-site` en `nettt-vm06-change-domain` zijn verwijderd; de Artisan-commando's (`nettt:vm06-new-site` en `nettt:vm06-change-domain`) blijven bestaan en worden voortaan via het menu of direct op de command line aangeroepen
 - vm06 launches zijn nu hervatbaar als er onderweg iets misgaat, zodat je niet meer met een halve setup blijft zitten
@@ -20,6 +27,10 @@
   - De `Create database?`-vraag wordt nu altijd gesteld; voor Laravel-projecten staat de standaard op ja, voor Statamic op nee, in plaats van bij Laravel zonder vragen door te zetten
 - Probleem opgelost waarbij de eerste deploy van een Statamic-site faalde met "Permission denied" bij het opwarmen van de stache; ontbrekende `storage/framework`-mappen worden nu vooraf aangemaakt en de hele `storage/`-tak krijgt schrijfrechten voor eigenaar en groep voordat `please stache:warm` draait
 - Bij het aanmaken van een nieuwe vm06 site wordt de Envoyer monitor-URL automatisch op `https://<domein>` gezet; dit gebeurt in dezelfde stap als het aanmaken van het Envoyer-project, zodat er geen extra handeling nodig is
+- vm06 domein wijzigen werkt nu volledig in één run en sluit niet langer af met een onafgemaakte staat
+  - Voorafgaand aan de wijziging wordt op vm06 zelf gecontroleerd of het nieuwe domein via een A-record naar de server wijst (puur IPv4); klopt dat niet, dan stopt het script direct vóór er ook maar iets is aangepast met een duidelijke melding om eerst de DNS te wijzigen
+  - De Envoyer-omgevingsvariabelen `APP_URL` en `REMOTE_SITE_FOLDER` worden tijdens de domein-wijziging automatisch bijgewerkt naar het nieuwe domein (vraagt om de Envoyer encryption key, default `test`); voorheen moest dit handmatig in Envoyer
+  - Na een succesvolle wijziging wordt automatisch een nieuwe deploy gestart in Envoyer, zodat alle deploy- en optimize-hooks (inclusief Statamic stache warm) draaien op een vers release met de nieuwe `.env` erin
 
 ## 2026-04-30
 

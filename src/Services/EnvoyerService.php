@@ -165,6 +165,18 @@ final class EnvoyerService
         ], 'update environment');
     }
 
+    public function getEnvironment(int $projectId, string $key): string
+    {
+        $response = Http::withToken($this->token)
+            ->accept('application/json')
+            ->withBody(json_encode(['key' => $key], JSON_THROW_ON_ERROR), 'application/json')
+            ->get(self::BASE_URL."/projects/{$projectId}/environment");
+
+        $data = $this->handleResponse($response, 'fetch environment');
+
+        return (string) ($data['environment'] ?? '');
+    }
+
     public function deploy(int $projectId): array
     {
         return $this->post(

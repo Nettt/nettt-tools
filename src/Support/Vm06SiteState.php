@@ -38,6 +38,10 @@ final class Vm06SiteState
 
     public const STEP_LOCAL_ENV_UPDATED = 'local_env_updated';
 
+    public const STEP_ENVOYER_ENV_UPDATED = 'envoyer_env_updated';
+
+    public const STEP_REMOTE_DEPLOY_TRIGGERED = 'remote_deploy_triggered';
+
     private function __construct(
         private readonly string $path,
         private string $domain,

@@ -7,6 +7,7 @@ namespace Nettt\NetttTools\Commands;
 use Illuminate\Console\Command;
 use Nettt\NetttTools\Services\ProjectDetector;
 use Nettt\NetttTools\Services\SkillsPublisher;
+use Nettt\NetttTools\Services\VersionChecker;
 use Nettt\NetttTools\Support\ComposerScripts;
 use Nettt\NetttTools\Support\PackageHelper;
 use Symfony\Component\Process\Process;
@@ -15,12 +16,18 @@ use function Laravel\Prompts\info;
 
 final class NetttUpdateCommand extends Command
 {
-    protected $signature = 'nettt:update';
+    protected $signature = 'nettt:update {--skip-version-check : Skip the latest-version check}';
 
     protected $description = 'Run post-update tasks (triggered after composer update)';
 
-    public function handle(ProjectDetector $detector): int
+    public function handle(ProjectDetector $detector, VersionChecker $versionChecker): int
     {
+        $versionChecker->clearCache();
+
+        if (! $this->option('skip-version-check') && ! $versionChecker->guard($this)) {
+            return self::FAILURE;
+        }
+
         $this->updateBoost();
         $this->updateStatamicMcp($detector);
         $this->publishSkills();

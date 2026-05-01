@@ -12,6 +12,7 @@ use Nettt\NetttTools\Services\DeploymentService;
 use Nettt\NetttTools\Services\ProjectDetector;
 use Nettt\NetttTools\Services\SkillsPublisher;
 use Nettt\NetttTools\Services\SyncService;
+use Nettt\NetttTools\Services\VersionChecker;
 use Nettt\NetttTools\Support\ComposerScripts;
 
 use function Laravel\Prompts\confirm;
@@ -25,7 +26,8 @@ final class NetttStartCommand extends Command
         {--dev : Run development tasks directly (update dependencies & build)}
         {--deploy : Run deployment tasks (production only)}
         {--optimize : Run optimization tasks (production only)}
-        {--install-skills : Publish AI skills to .ai/skills}';
+        {--install-skills : Publish AI skills to .ai/skills}
+        {--skip-version-check : Skip the latest-version check}';
 
     protected $description = 'Nettt Tools - Deployment scripts and utilities for Laravel and Statamic projects';
 
@@ -33,10 +35,15 @@ final class NetttStartCommand extends Command
         ProjectDetector $detector,
         DeploymentService $deployment,
         SyncService $sync,
-        SkillsPublisher $skills
+        SkillsPublisher $skills,
+        VersionChecker $versionChecker,
     ): int {
         if ($this->option('install-skills')) {
             return $skills->publish();
+        }
+
+        if (! $this->option('skip-version-check') && ! $versionChecker->guard($this)) {
+            return self::FAILURE;
         }
 
         if (! $detector->isLaravelProject()) {
