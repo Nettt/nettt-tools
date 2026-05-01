@@ -25,6 +25,12 @@ use function Laravel\Prompts\warning;
 
 final class NetttInstallCommand extends Command
 {
+    private const LARAVEL_BOOST_PACKAGE = 'laravel/boost';
+
+    private const STATAMIC_MCP_PACKAGE = 'cboxdk/statamic-mcp';
+
+    private const STATAMIC_CMS_PACKAGE = 'statamic/cms';
+
     protected $signature = 'nettt:install
         {--force : Skip confirmation prompts}
         {--keep-backups : Keep backup copies of removed files}
@@ -42,13 +48,13 @@ final class NetttInstallCommand extends Command
             return $this->handleNonLaravelProject();
         }
 
-        $type = $detector->detectProjectType();
-        $strategy = $this->resolveStrategy($type->isStatamic());
+        $isStatamic = $detector->detectProjectType()->isStatamic();
+        $strategy = $this->resolveStrategy($isStatamic);
 
-        info(sprintf('Nettt Tools Installation (%s)', $type->isStatamic() ? 'Statamic' : 'Laravel'));
+        info(sprintf('Nettt Tools Installation (%s)', $isStatamic ? 'Statamic' : 'Laravel'));
         $this->newLine();
 
-        $this->suggestLaravelBoost($type->isStatamic());
+        $this->suggestLaravelBoost($isStatamic);
 
         $existingFiles = $this->getExistingFiles($strategy->getFilesToRemove());
         $existingDirectories = $this->getExistingDirectories($strategy->getDirectoriesToRemove());
@@ -68,21 +74,14 @@ final class NetttInstallCommand extends Command
 
         $createBackups = $this->option('keep-backups') || (
             ! $this->option('force') &&
-            confirm(
-                label: 'Do you want to create backups before removing?',
-                default: true
-            )
+            confirm(label: 'Do you want to create backups before removing?')
         );
 
         $publishConfig = $this->option('force') || confirm(
-            label: 'Do you want to publish the config file?',
-            default: true
+            label: 'Do you want to publish the config file?'
         );
 
-        if (! $this->option('force') && ! confirm(
-            label: 'Proceed with installation?',
-            default: true
-        )) {
+        if (! $this->option('force') && ! confirm(label: 'Proceed with installation?')) {
             warning('Installation cancelled.');
 
             return self::SUCCESS;
@@ -122,9 +121,11 @@ final class NetttInstallCommand extends Command
 
     private function resolveStrategy(bool $isStatamic): InstallStrategy
     {
-        return $isStatamic
-            ? new StatamicInstallStrategy
-            : new LaravelInstallStrategy;
+        if ($isStatamic) {
+            return new StatamicInstallStrategy;
+        }
+
+        return new LaravelInstallStrategy;
     }
 
     private function suggestLaravelBoost(bool $isStatamic): void
@@ -133,9 +134,11 @@ final class NetttInstallCommand extends Command
             return;
         }
 
-        $isInstalled = $this->isLaravelBoostInstalled();
-        $currentVersion = $this->getLaravelBoostVersion();
-        $needsUpgrade = $isInstalled && $currentVersion !== null && version_compare($currentVersion, '2.0.0', '<');
+        $isInstalled = PackageHelper::isInstalled(self::LARAVEL_BOOST_PACKAGE);
+        $currentVersion = PackageHelper::getVersion(self::LARAVEL_BOOST_PACKAGE);
+        $needsUpgrade = $isInstalled
+            && $currentVersion !== null
+            && version_compare($currentVersion, '2.0.0', '<');
 
         if ($isInstalled && ! $needsUpgrade) {
             if ($isStatamic) {
@@ -160,7 +163,6 @@ final class NetttInstallCommand extends Command
 
         $shouldInstall = $needsUpgrade || $this->option('force') || confirm(
             label: 'Would you like to install Laravel Boost?',
-            default: true,
             hint: 'composer require laravel/boost:^2 --dev'
         );
 
@@ -193,8 +195,8 @@ final class NetttInstallCommand extends Command
     private function installStatamicMcp(): void
     {
         $isStatamic6 = $this->isStatamic6();
-        $isInstalled = $this->isStatamicMcpInstalled();
-        $currentVersion = $this->getStatamicMcpVersion();
+        $isInstalled = PackageHelper::isInstalled(self::STATAMIC_MCP_PACKAGE);
+        $currentVersion = PackageHelper::getVersion(self::STATAMIC_MCP_PACKAGE);
         $needsUpgrade = $isStatamic6
             && $isInstalled
             && $currentVersion !== null
@@ -203,9 +205,6 @@ final class NetttInstallCommand extends Command
         if ($isInstalled && ! $needsUpgrade) {
             return;
         }
-
-        $constraint = $isStatamic6 ? ':^2' : '';
-        $command = sprintf('composer require cboxdk/statamic-mcp%s --dev', $constraint);
 
         if ($needsUpgrade) {
             warning(sprintf('Statamic MCP v%s is installed but a stable version >= 2 is required for Statamic 6.', $currentVersion));
@@ -218,32 +217,41 @@ final class NetttInstallCommand extends Command
             $this->newLine();
         }
 
+        $command = $isStatamic6
+            ? sprintf('composer require %s:^2', self::STATAMIC_MCP_PACKAGE)
+            : sprintf('composer require %s', self::STATAMIC_MCP_PACKAGE);
+
         $result = spin(
             callback: fn () => Process::path(base_path())->run($command),
             message: $needsUpgrade ? 'Upgrading Statamic MCP...' : 'Installing Statamic MCP...'
         );
 
-        if ($result->successful()) {
-            info($needsUpgrade ? 'Statamic MCP upgraded successfully.' : 'Statamic MCP installed successfully.');
-        } else {
+        if (! $result->successful()) {
             warning($needsUpgrade ? 'Failed to upgrade Statamic MCP.' : 'Failed to install Statamic MCP.');
             $this->line($result->errorOutput());
+
+            return;
         }
+
+        info($needsUpgrade ? 'Statamic MCP upgraded successfully.' : 'Statamic MCP installed successfully.');
+
+        $this->runStatamicMcpInstall();
     }
 
-    private function isStatamicMcpInstalled(): bool
+    private function runStatamicMcpInstall(): void
     {
-        return $this->isPackageInstalled('cboxdk/statamic-mcp');
-    }
+        if (! $this->commandExists('mcp:statamic:install')) {
+            return;
+        }
 
-    private function getStatamicMcpVersion(): ?string
-    {
-        return PackageHelper::getVersion('cboxdk/statamic-mcp');
+        $this->newLine();
+        info('Running mcp:statamic:install...');
+        $this->call('mcp:statamic:install');
     }
 
     private function isStatamic6(): bool
     {
-        $version = PackageHelper::getVersion('statamic/cms');
+        $version = PackageHelper::getVersion(self::STATAMIC_CMS_PACKAGE);
 
         if ($version === null) {
             return false;
@@ -268,32 +276,14 @@ final class NetttInstallCommand extends Command
         $this->line('  Skills provide context for AI agents like Claude Code.');
         $this->newLine();
 
-        if ($this->option('force') || confirm(
-            label: 'Would you like to publish AI skills to .ai/skills?',
-            default: true
-        )) {
+        if ($this->option('force') || confirm(label: 'Would you like to publish AI skills to .ai/skills?')) {
             app(SkillsPublisher::class)->publishAll();
         }
     }
 
-    private function isLaravelBoostInstalled(): bool
-    {
-        return PackageHelper::isInstalled('laravel/boost');
-    }
-
-    private function isPackageInstalled(string $package): bool
-    {
-        return PackageHelper::isInstalled($package);
-    }
-
-    private function getLaravelBoostVersion(): ?string
-    {
-        return PackageHelper::getVersion('laravel/boost');
-    }
-
     private function runBoostInstall(): void
     {
-        if (! $this->isLaravelBoostInstalled()) {
+        if (! PackageHelper::isInstalled(self::LARAVEL_BOOST_PACKAGE)) {
             return;
         }
 

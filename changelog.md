@@ -2,6 +2,10 @@
 
 ## 2026-05-01
 
+- Bij `nettt:install` op een Statamic 6 project wordt de Statamic MCP nu automatisch geïnstalleerd of bijgewerkt naar versie 2 (stabiele release, geen beta), zodat AI-tools zoals Claude meteen volledige Statamic 6 ondersteuning hebben
+  - Detecteert of `statamic/cms` versie 6 of hoger is en zorgt dat `cboxdk/statamic-mcp` versie 2 als gewone (niet-dev) dependency aanwezig is
+  - Na installatie worden de interactieve setup-prompts van `php artisan mcp:statamic:install` automatisch doorlopen, vergelijkbaar met `boost:install`
+  - Bestaande pre-release versies (alpha/beta/rc) of versies onder 2 worden automatisch geüpgraded
 - `nettt:install`, `nettt:start` en `nettt:update` controleren voor het uitvoeren of de geïnstalleerde versie van `nettt/nettt-tools` overeenkomt met de laatste versie op Packagist; bij een verouderde versie stopt het commando met een duidelijke melding en de instructie om eerst `composer update nettt/nettt-tools` te draaien
   - Het resultaat van Packagist wordt maximaal een uur gecached zodat de check geen merkbare vertraging oplevert; bij geen netwerk of een dev-versie van het pakket wordt de check overgeslagen in plaats van te blokkeren
   - Alle drie de commando's accepteren een `--skip-version-check`-flag voor noodgevallen
