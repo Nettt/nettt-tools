@@ -2,6 +2,16 @@
 
 ## 2026-05-01
 
+- vm06 site-beheer (nieuwe site aanmaken en domein wijzigen) is nu rechtstreeks beschikbaar in het lokale `nettt:start`-menu, zodat je deze acties op een vertrouwde plek kunt starten zonder eerst een AI-skill aan te roepen
+  - De Claude-skills `nettt-vm06-new-site` en `nettt-vm06-change-domain` zijn verwijderd; de Artisan-commando's (`nettt:vm06-new-site` en `nettt:vm06-change-domain`) blijven bestaan en worden voortaan via het menu of direct op de command line aangeroepen
+- vm06 launches zijn nu hervatbaar als er onderweg iets misgaat, zodat je niet meer met een halve setup blijft zitten
+  - Voortgang wordt lokaal opgeslagen in `.nettt-vm06-state.json` (en `.nettt-vm06-domain-change-state.json`); na een crash hervat een tweede run vanaf de laatst geslaagde stap in plaats van te falen op "directory bestaat al"
+  - Database-credentials uit `create-db.sh` worden tijdelijk in datzelfde state-bestand bewaard zodat de Envoyer-configuratie ze ook na een crash nog beschikbaar heeft; bij volledig succes wordt het state-bestand automatisch verwijderd
+  - SSH-verbindingen draaien nu met `BatchMode=yes` plus expliciete connect- en keep-alive-timeouts, zodat een ontbrekende SSH-key direct als fout zichtbaar wordt in plaats van met een wachtwoord-prompt die na tien seconden timeout
+  - Envoyer-projecten en -servers krijgen hun id direct na aanmaken in de state, zodat een resume bestaande resources hergebruikt en geen dubbele aanmaakt
+  - Server-connectie in Envoyer wordt nu in een poll-loop tot ~30 seconden geverifieerd (was eenmalige check na 3 seconden) zodat deployment-hooks niet naar een nog-niet-bereikbare server gepushed worden
+  - PHP-versie is hardcoded op `php85` (geen prompt meer), en `push_to_deploy` wordt nu expliciet als source-flag op de Envoyer-side gezet bovenop de webhook-registratie
+  - Beide vm06-commando's accepteren nu een `--force-reset`-flag voor het verwijderen van eventuele oude resume-state
 - Probleem opgelost waarbij `push` faalde op net aangemaakte sites omdat ontbrekende remote-mappen zoals `shared/`, `shared/content` of `storage/form_data` rsync lieten crashen met "No such file or directory"; ontbrekende doelmappen worden nu automatisch aangemaakt op de server vóór de rsync start
 
 ## 2026-04-30

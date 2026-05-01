@@ -14,8 +14,10 @@ use Nettt\NetttTools\Services\SkillsPublisher;
 use Nettt\NetttTools\Services\SyncService;
 use Nettt\NetttTools\Support\ComposerScripts;
 
+use function Laravel\Prompts\confirm;
 use function Laravel\Prompts\info;
 use function Laravel\Prompts\select;
+use function Laravel\Prompts\text;
 
 final class NetttStartCommand extends Command
 {
@@ -95,6 +97,8 @@ final class NetttStartCommand extends Command
                 'dev' => 'Start development (update dependencies & run build)',
                 'pull' => 'Pull content/database from production',
                 'push' => 'Push content/database to production',
+                'vm06-new-site' => 'Create new site on vm06 (Envoyer)',
+                'vm06-change-domain' => 'Change domain on vm06 (Envoyer)',
                 'skills' => 'Publish AI skills',
             ]
         );
@@ -103,9 +107,53 @@ final class NetttStartCommand extends Command
             'dev' => $this->runDev(),
             'pull' => $sync->pull($type),
             'push' => $sync->push($type),
+            'vm06-new-site' => $this->runVm06NewSite(),
+            'vm06-change-domain' => $this->runVm06ChangeDomain(),
             'skills' => $skills->publish(),
             default => 0,
         };
+    }
+
+    private function runVm06NewSite(): int
+    {
+        $domain = text(
+            label: 'Full domain (e.g. www.nettt.nl or nettt.n3ttt.nl)',
+            required: true,
+        );
+
+        $slug = text(
+            label: 'Project slug (lowercase letters, numbers, hyphens)',
+            required: true,
+        );
+
+        $dryRun = confirm(label: 'Dry-run (preview without changes)?', default: false);
+
+        return $this->call('nettt:vm06-new-site', [
+            'domain' => $domain,
+            'slug' => $slug,
+            '--dry-run' => $dryRun,
+        ]);
+    }
+
+    private function runVm06ChangeDomain(): int
+    {
+        $oldDomain = text(
+            label: 'Current domain on vm06 (e.g. desaer.n3ttt.nl)',
+            required: true,
+        );
+
+        $newDomain = text(
+            label: 'New domain (e.g. www.desaer.be)',
+            required: true,
+        );
+
+        $dryRun = confirm(label: 'Dry-run (preview without changes)?', default: false);
+
+        return $this->call('nettt:vm06-change-domain', [
+            'old_domain' => $oldDomain,
+            'new_domain' => $newDomain,
+            '--dry-run' => $dryRun,
+        ]);
     }
 
     private function runDev(): int

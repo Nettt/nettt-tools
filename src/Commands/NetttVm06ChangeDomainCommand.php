@@ -9,6 +9,8 @@ use Illuminate\Support\Facades\File;
 use Nettt\NetttTools\Exceptions\EnvoyerApiException;
 use Nettt\NetttTools\Services\EnvoyerService;
 use Nettt\NetttTools\Support\RemoteConnection;
+use Nettt\NetttTools\Support\Vm06SiteState;
+use RuntimeException;
 
 use function Laravel\Prompts\confirm;
 use function Laravel\Prompts\error;
@@ -20,13 +22,16 @@ final class NetttVm06ChangeDomainCommand extends Command
     protected $signature = 'nettt:vm06-change-domain
         {old_domain : Current domain on vm06 (e.g. desaer.n3ttt.nl)}
         {new_domain : New domain to switch to (e.g. www.desaer.be)}
-        {--dry-run : Show all steps without executing them}';
+        {--dry-run : Show all steps without executing them}
+        {--force-reset : Discard any local resume state before starting}';
 
     protected $description = 'Change the domain of an existing project on vm06 and in Envoyer';
 
+    private const STATE_FILENAME = '.nettt-vm06-domain-change-state.json';
+
     private bool $dryRun = false;
 
-    private array $completedSteps = [];
+    private Vm06SiteState $state;
 
     public function handle(EnvoyerService $envoyer, RemoteConnection $remote): int
     {
@@ -42,6 +47,35 @@ final class NetttVm06ChangeDomainCommand extends Command
 
         $oldPath = "/srv/www/sites/{$oldDomain}";
         $newPath = "/srv/www/sites/{$newDomain}";
+
+        if ($this->option('force-reset') && ! $this->dryRun) {
+            $existing = base_path(self::STATE_FILENAME);
+            if (File::exists($existing)) {
+                File::delete($existing);
+                warning('Local resume state cleared (--force-reset).');
+            }
+        }
+
+        try {
+            $this->state = Vm06SiteState::load($newDomain, $newDomain, self::STATE_FILENAME);
+        } catch (RuntimeException $e) {
+            error($e->getMessage());
+
+            return self::FAILURE;
+        }
+
+        if (! $this->state->isFresh()) {
+            $this->newLine();
+            warning(sprintf(
+                'Resume detected from %s — %d steps already completed.',
+                $this->state->startedAt(),
+                count($this->state->completedSteps()),
+            ));
+            foreach ($this->state->completedSteps() as $step) {
+                $this->line('  ✓ '.$step);
+            }
+            $this->newLine();
+        }
 
         $this->newLine();
         info('=== Pre-flight checks ===');
@@ -74,7 +108,7 @@ final class NetttVm06ChangeDomainCommand extends Command
             ],
         );
 
-        if (! confirm('Are you sure you want to change the domain?')) {
+        if ($this->state->isFresh() && ! confirm('Are you sure you want to change the domain?')) {
             warning('Domain change cancelled.');
 
             return self::FAILURE;
@@ -84,9 +118,7 @@ final class NetttVm06ChangeDomainCommand extends Command
         info('=== Server Changes ===');
 
         if (! $this->changeDomainOnServer($remote, $oldDomain, $newDomain)) {
-            $this->showCompletedSteps();
-
-            return self::FAILURE;
+            return $this->failureExit('server changes');
         }
 
         if ($envoyerProject !== null && $envoyerServer !== null) {
@@ -98,8 +130,10 @@ final class NetttVm06ChangeDomainCommand extends Command
         $this->newLine();
         info('=== Local .env ===');
 
-        if (confirm('Update REMOTE_SITE_FOLDER in your local .env and .env.example?', default: true)) {
+        if (! $this->state->isCompleted(Vm06SiteState::STEP_LOCAL_ENV_UPDATED)
+            && confirm('Update REMOTE_SITE_FOLDER in your local .env and .env.example?', default: true)) {
             $this->updateLocalEnvFile('REMOTE_SITE_FOLDER', $newDomain);
+            $this->state->markCompleted(Vm06SiteState::STEP_LOCAL_ENV_UPDATED);
         }
 
         $this->newLine();
@@ -109,34 +143,69 @@ final class NetttVm06ChangeDomainCommand extends Command
         info('=== Summary ===');
         $this->showCompletedSteps();
 
+        $this->state->delete();
+        info('Resume state cleared. Domain change complete.');
+
         return self::SUCCESS;
+    }
+
+    private function failureExit(string $stepName): int
+    {
+        $this->newLine();
+        error("Failed during {$stepName}.");
+        $this->line('State preserved at: '.$this->state->path());
+        $this->line('Re-run the same command to resume from where it stopped.');
+
+        return self::FAILURE;
     }
 
     private function checkServerState(RemoteConnection $remote, string $oldDomain, string $newDomain, string $oldPath, string $newPath): bool
     {
         info('Testing SSH connection to vm06...');
-        if (! $remote->testConnection()) {
+        $probe = $remote->probeConnection();
+        if (! $probe->successful()) {
             error('Cannot establish SSH connection to vm06.');
+            $stderr = trim($probe->errorOutput());
+            if ($stderr !== '') {
+                $this->line('  '.$stderr);
+            }
+            $this->line('  Hint: load your SSH key with `ssh-add ~/.ssh/id_ed25519` (or equivalent).');
 
             return false;
         }
         $this->line('  ✓ SSH connection works');
 
+        $alreadyChanged = $this->state->isCompleted(Vm06SiteState::STEP_DOMAIN_CHANGED_ON_SERVER);
+
         info("Checking if {$oldDomain} exists on vm06...");
-        if (! $this->remoteDirectoryExists($remote, $oldPath)) {
+        $oldExists = $this->remoteDirectoryExists($remote, $oldPath);
+
+        if (! $oldExists && ! $alreadyChanged) {
             error("{$oldDomain} does not exist on vm06. Check the domain name.");
 
             return false;
         }
-        $this->line("  ✓ {$oldDomain} exists on server");
+        $this->line($oldExists ? "  ✓ {$oldDomain} exists on server" : "  ✓ {$oldDomain} already moved (resume)");
 
         info("Checking if {$newDomain} already exists on vm06...");
-        if ($this->remoteDirectoryExists($remote, $newPath)) {
-            error("{$newDomain} already exists on vm06. Choose a different domain.");
+        $newExists = $this->remoteDirectoryExists($remote, $newPath);
 
-            return false;
+        if ($newExists) {
+            if ($alreadyChanged) {
+                $this->line("  ✓ {$newDomain} already in place (resume)");
+            } else {
+                warning("Directory {$newPath} exists but no local resume state.");
+                if (! confirm('Treat domain change as already done on server and continue?', default: false)) {
+                    error("Aborted. Choose a different new domain or remove {$newPath} on vm06.");
+
+                    return false;
+                }
+                $this->state->markCompleted(Vm06SiteState::STEP_DOMAIN_CHANGED_ON_SERVER);
+                $this->line("  ✓ {$newDomain} accepted as completed");
+            }
+        } else {
+            $this->line("  ✓ {$newDomain} does not exist on server yet");
         }
-        $this->line("  ✓ {$newDomain} does not exist on server yet");
 
         return true;
     }
@@ -207,6 +276,12 @@ final class NetttVm06ChangeDomainCommand extends Command
 
     private function changeDomainOnServer(RemoteConnection $remote, string $oldDomain, string $newDomain): bool
     {
+        if ($this->state->isCompleted(Vm06SiteState::STEP_DOMAIN_CHANGED_ON_SERVER)) {
+            $this->line('✓ Domain already changed on server (resume)');
+
+            return true;
+        }
+
         info("Changing domain on vm06: {$oldDomain} → {$newDomain}...");
 
         $result = $remote->executeRemoteCommand("sudo sh /home/nettt/change-domain.sh {$oldDomain} {$newDomain}");
@@ -222,38 +297,55 @@ final class NetttVm06ChangeDomainCommand extends Command
             return false;
         }
 
+        $this->state->markCompleted(Vm06SiteState::STEP_DOMAIN_CHANGED_ON_SERVER);
         $this->line('✓ Domain changed on server');
-        $this->completedSteps[] = "Domain changed on server: {$oldDomain} → {$newDomain}";
 
         return true;
     }
 
     private function updateEnvoyer(EnvoyerService $envoyer, array $project, array $server, string $newDomain, string $newPath): void
     {
-        try {
-            info('Updating deployment path...');
-            $envoyer->updateServer($project['id'], $server['id'], [
-                'name' => $server['name'],
-                'connectAs' => $server['connect_as'],
-                'host' => $server['ip_address'],
-                'port' => $server['port'],
-                'phpVersion' => $server['php_version'],
-                'receivesCodeDeployments' => $server['receives_code_deployments'],
-                'deploymentPath' => $newPath,
-            ]);
-            $this->line("  ✓ Deployment path: {$newPath}");
-            $this->completedSteps[] = "Envoyer deployment path updated to {$newPath}";
+        if (! $this->state->isCompleted(Vm06SiteState::STEP_ENVOYER_PATH_UPDATED)) {
+            try {
+                info('Updating deployment path...');
+                $envoyer->updateServer($project['id'], $server['id'], [
+                    'name' => $server['name'],
+                    'connectAs' => $server['connect_as'],
+                    'host' => $server['ip_address'],
+                    'port' => $server['port'],
+                    'phpVersion' => $server['php_version'],
+                    'receivesCodeDeployments' => $server['receives_code_deployments'],
+                    'deploymentPath' => $newPath,
+                ]);
+                $this->state->markCompleted(Vm06SiteState::STEP_ENVOYER_PATH_UPDATED);
+                $this->line("  ✓ Deployment path: {$newPath}");
+            } catch (EnvoyerApiException $e) {
+                warning('Envoyer path update failed: '.$e->getMessage());
+                warning('Update the deployment path manually in Envoyer.');
 
+                return;
+            }
+        } else {
+            $this->line('  ✓ Deployment path already updated (resume)');
+        }
+
+        if ($this->state->isCompleted(Vm06SiteState::STEP_ENVOYER_MONITOR_UPDATED)) {
+            $this->line('  ✓ Monitor URL already updated (resume)');
+
+            return;
+        }
+
+        try {
             info('Updating monitor URL...');
             $envoyer->updateProject($project['id'], [
                 'name' => $project['name'],
                 'monitor' => "https://{$newDomain}",
             ]);
+            $this->state->markCompleted(Vm06SiteState::STEP_ENVOYER_MONITOR_UPDATED);
             $this->line("  ✓ Monitor URL: https://{$newDomain}");
-            $this->completedSteps[] = "Envoyer monitor URL updated to https://{$newDomain}";
         } catch (EnvoyerApiException $e) {
-            warning('Envoyer update failed: '.$e->getMessage());
-            warning('Update the deployment path and monitor URL manually in Envoyer.');
+            warning('Envoyer monitor update failed: '.$e->getMessage());
+            warning('Update the monitor URL manually in Envoyer.');
         }
     }
 
@@ -274,18 +366,17 @@ final class NetttVm06ChangeDomainCommand extends Command
                 $this->line("✓ {$key} updated in {$file}");
             }
         }
-
-        $this->completedSteps[] = 'REMOTE_SITE_FOLDER updated in local .env';
     }
 
     private function showCompletedSteps(): void
     {
-        if (empty($this->completedSteps)) {
+        $steps = $this->state->completedSteps();
+        if ($steps === []) {
             return;
         }
 
         info('Completed steps:');
-        foreach ($this->completedSteps as $i => $step) {
+        foreach ($steps as $i => $step) {
             $this->line(sprintf('  %d. %s', $i + 1, $step));
         }
     }

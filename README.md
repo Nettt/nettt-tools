@@ -164,7 +164,8 @@ NETTT_PROJECT_TYPE=statamic  # or 'laravel'
 NETTT_MAIN_BRANCH=main
 NETTT_DEVELOP_BRANCH=develop
 
-# Required for vm06 site management (nettt:vm06-new-site, nettt:vm06-change-domain)
+# Required for vm06 site management (available as menu items in `nettt:start`,
+# or directly via `nettt:vm06-new-site` / `nettt:vm06-change-domain`)
 ENVOYER_API_TOKEN=your-envoyer-api-token
 
 # Optional: error reporter (defaults shown)
@@ -173,6 +174,8 @@ NETTT_ERROR_REPORTER_LOCAL_ENABLED=false
 ```
 
 The Envoyer API token is required for the vm06 site management commands (new site, change domain). Generate one in Envoyer under *Account → API*.
+
+The vm06 commands are resumable: if a run fails partway, progress is preserved in `.nettt-vm06-state.json` (or `.nettt-vm06-domain-change-state.json` for the domain-change command) in the project root. Re-run the same command to resume from the last completed step. The state file is deleted automatically on full success and is added to `.gitignore` automatically. Pass `--force-reset` to discard stored state and start over.
 
 ## Automatic Post-Update Hook
 

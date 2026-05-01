@@ -36,7 +36,7 @@ final class EnvoyerService
 
     public function createProject(string $name, string $repository, string $branch = 'main'): array
     {
-        return $this->post('projects', [
+        $project = $this->post('projects', [
             'name' => $name,
             'provider' => 'bitbucket',
             'repository' => $repository,
@@ -46,7 +46,11 @@ final class EnvoyerService
             'composer' => true,
             'composer_dev' => true,
             'composer_quiet' => false,
-        ], 'create project')['project'];
+        ], 'create project')['project'] ?? [];
+
+        $this->assertId($project, 'create project');
+
+        return $project;
     }
 
     public function updateProject(int $projectId, array $data): array
@@ -61,7 +65,7 @@ final class EnvoyerService
 
     public function addServer(int $projectId, string $deploymentPath, string $phpVersion = 'php85'): array
     {
-        return $this->post("projects/{$projectId}/servers", [
+        $server = $this->post("projects/{$projectId}/servers", [
             'name' => self::SERVER_NAME,
             'connectAs' => self::SERVER_CONNECT_AS,
             'host' => self::SERVER_HOST,
@@ -69,7 +73,24 @@ final class EnvoyerService
             'phpVersion' => $phpVersion,
             'receivesCodeDeployments' => true,
             'deploymentPath' => $deploymentPath,
-        ], 'add server')['server'];
+        ], 'add server')['server'] ?? [];
+
+        $this->assertId($server, 'add server');
+
+        return $server;
+    }
+
+    public function findServerByDeploymentPath(int $projectId, string $deploymentPath): ?array
+    {
+        $project = $this->getProject($projectId);
+
+        foreach ($project['servers'] ?? [] as $server) {
+            if (rtrim($server['deployment_path'] ?? '', '/') === rtrim($deploymentPath, '/')) {
+                return $server;
+            }
+        }
+
+        return null;
     }
 
     public function getServerPublicKey(int $projectId, int $serverId): string
@@ -149,6 +170,15 @@ final class EnvoyerService
 
     public function enablePushToDeploy(int $projectId): void
     {
+        $project = $this->getProject($projectId);
+
+        $this->updateProjectSource($projectId, [
+            'provider' => $project['provider'] ?? 'bitbucket',
+            'repository' => $project['plain_repository'] ?? $project['repository'] ?? '',
+            'branch' => $project['branch'] ?? 'main',
+            'push_to_deploy' => true,
+        ]);
+
         $this->post(
             "projects/{$projectId}/deployment-hook",
             [],
@@ -209,6 +239,17 @@ final class EnvoyerService
             ->put(self::BASE_URL."/{$endpoint}", $data);
 
         return $this->handleResponse($response, $action);
+    }
+
+    private function assertId(array $resource, string $action): void
+    {
+        if (! isset($resource['id']) || ! is_int($resource['id'])) {
+            throw new EnvoyerApiException(
+                action: $action,
+                statusCode: 0,
+                responseBody: 'Response did not contain an integer id: '.json_encode($resource),
+            );
+        }
     }
 
     private function handleResponse(Response $response, string $action): array
