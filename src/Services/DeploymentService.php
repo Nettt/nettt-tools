@@ -73,6 +73,8 @@ final class DeploymentService
         }
 
         if ($type->isStatamic()) {
+            $this->ensureStatamicStorageWritable();
+
             if (! $this->runArtisanCommand('php please stache:warm')) {
                 return 1;
             }
@@ -302,6 +304,27 @@ final class DeploymentService
     private function fixPermissions(): void
     {
         $this->setPermissions($this->sharedDir, 'Fixing shared directory permissions...');
+    }
+
+    private function ensureStatamicStorageWritable(): void
+    {
+        $storagePaths = [
+            'storage/framework/cache/data',
+            'storage/framework/views',
+            'storage/framework/sessions',
+            'storage/statamic',
+            'storage/logs',
+        ];
+
+        foreach ($storagePaths as $relative) {
+            $path = $this->releasePath.'/'.$relative;
+            Process::run(sprintf('mkdir -p %s', escapeshellarg($path)));
+        }
+
+        Process::run(sprintf(
+            'chmod -R u+rwX,g+rwX %s/storage',
+            escapeshellarg($this->releasePath),
+        ));
     }
 
     private function fixFinalPermissions(): void
