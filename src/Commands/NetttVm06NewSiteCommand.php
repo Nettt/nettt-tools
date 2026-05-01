@@ -6,6 +6,7 @@ namespace Nettt\NetttTools\Commands;
 
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Process;
 use Nettt\NetttTools\Enums\ProjectType;
 use Nettt\NetttTools\Exceptions\EnvoyerApiException;
 use Nettt\NetttTools\Services\EnvoyerService;
@@ -92,7 +93,7 @@ final class NetttVm06NewSiteCommand extends Command
 
         $repository = text(
             label: 'Bitbucket repository',
-            default: "nettt/{$slug}.git",
+            default: $this->detectGitRepository() ?? "nettt/{$slug}.git",
             required: true,
         );
 
@@ -213,6 +214,27 @@ final class NetttVm06NewSiteCommand extends Command
         return self::FAILURE;
     }
 
+    private function detectGitRepository(): ?string
+    {
+        $result = Process::path(base_path())->run(['git', 'config', '--get', 'remote.origin.url']);
+
+        if (! $result->successful()) {
+            return null;
+        }
+
+        $url = trim($result->output());
+
+        if ($url === '') {
+            return null;
+        }
+
+        if (preg_match('#[:/]([^/:]+/[^/]+?)(?:\.git)?$#', $url, $matches)) {
+            return $matches[1].'.git';
+        }
+
+        return null;
+    }
+
     private function printDryRunSummary(string $domain, string $slug, ?string $dbName, string $repository, string $deploymentPath, bool $createDatabase): void
     {
         $this->newLine();
@@ -286,14 +308,29 @@ final class NetttVm06NewSiteCommand extends Command
                 $this->line("  ✓ Envoyer project \"{$existing['name']}\" reused (resume)");
             } else {
                 warning("Repository {$repository} already exists in Envoyer as project \"{$existing['name']}\" (ID: {$existing['id']}).");
-                if (! confirm('Reuse this Envoyer project and continue?', default: false)) {
-                    error('Aborted. Remove the Envoyer project first or pick a different repository.');
+                $choice = select(
+                    label: 'How do you want to proceed?',
+                    options: [
+                        'new' => 'Create a new Envoyer project with the same repository',
+                        'reuse' => "Reuse existing project \"{$existing['name']}\"",
+                        'abort' => 'Abort',
+                    ],
+                    default: 'new',
+                );
+
+                if ($choice === 'abort') {
+                    error('Aborted.');
 
                     return false;
                 }
-                $this->state->set('envoyer_project_id', (int) $existing['id']);
-                $this->state->markCompleted(Vm06SiteState::STEP_ENVOYER_PROJECT_CREATED);
-                $this->line('  ✓ Envoyer project accepted as completed');
+
+                if ($choice === 'reuse') {
+                    $this->state->set('envoyer_project_id', (int) $existing['id']);
+                    $this->state->markCompleted(Vm06SiteState::STEP_ENVOYER_PROJECT_CREATED);
+                    $this->line('  ✓ Envoyer project accepted as completed');
+                } else {
+                    $this->line('  ✓ Will create a new Envoyer project with the same repository');
+                }
             }
         } else {
             $this->line('  ✓ Project does not exist in Envoyer yet');
