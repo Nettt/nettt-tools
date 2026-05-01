@@ -165,7 +165,7 @@ final class EnvoyerService
             "projects/{$projectId}/deployments",
             ['from' => 'branch', 'branch' => 'main'],
             'start deployment',
-        );
+        )['deployment'] ?? [];
     }
 
     public function enablePushToDeploy(int $projectId): void
