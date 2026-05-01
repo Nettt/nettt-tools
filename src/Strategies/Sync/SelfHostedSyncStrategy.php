@@ -442,25 +442,12 @@ final class SelfHostedSyncStrategy implements SyncStrategy
 
     private function pushSharedPath(string $relativePath): bool
     {
-        return $this->pushPath($relativePath, $this->resolvePersistentRemotePath($relativePath));
-    }
-
-    private function pushStoragePath(string $relativePath): bool
-    {
-        return $this->pushPath($relativePath, $this->remote->getRemotePath($relativePath));
-    }
-
-    private function pushPath(string $relativePath, string $remotePath): bool
-    {
         $localPath = base_path($relativePath);
+        $remotePath = $this->resolvePersistentRemotePath($relativePath);
 
         if (! is_dir($localPath)) {
             error(sprintf('Local path does not exist: %s', $relativePath));
 
-            return false;
-        }
-
-        if (! $this->ensureRemoteDirectory($remotePath, $relativePath)) {
             return false;
         }
 
@@ -479,19 +466,28 @@ final class SelfHostedSyncStrategy implements SyncStrategy
         return false;
     }
 
-    private function ensureRemoteDirectory(string $remotePath, string $relativePath): bool
+    private function pushStoragePath(string $relativePath): bool
     {
-        $result = $this->remote->ensureRemoteDirectoryExists($remotePath);
+        $localPath = base_path($relativePath);
+        $remotePath = $this->remote->getRemotePath($relativePath);
+
+        if (! is_dir($localPath)) {
+            error(sprintf('Local path does not exist: %s', $relativePath));
+
+            return false;
+        }
+
+        info(sprintf('Pushing %s...', $relativePath));
+
+        $result = $this->remote->rsyncToRemote($localPath, $remotePath, delete: true, onOutput: $this->outputCallback());
 
         if ($result->successful()) {
+            info(sprintf('Pushed: %s', $relativePath));
+
             return true;
         }
 
-        error(sprintf(
-            'Failed to create remote directory for %s: %s',
-            $relativePath,
-            trim($result->errorOutput()) ?: 'mkdir returned non-zero exit code.'
-        ));
+        error(sprintf('Failed to push %s: %s', $relativePath, trim($result->errorOutput()) ?: 'rsync returned non-zero exit code.'));
 
         return false;
     }

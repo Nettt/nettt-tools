@@ -1,9 +1,5 @@
 # Changelog
 
-## 2026-05-01
-
-- Probleem opgelost waarbij `push` faalde op net aangemaakte sites omdat ontbrekende remote-mappen zoals `shared/`, `shared/content` of `storage/form_data` rsync lieten crashen met "No such file or directory"; ontbrekende doelmappen worden nu automatisch aangemaakt op de server vóór de rsync start
-
 ## 2026-04-30
 
 - Database-synchronisatie en push/pull werken nu ook op servers zonder de Envoyer `shared/`-mapstructuur: het pad naar `.env` en gedeelde mappen wordt automatisch gedetecteerd, zodat sync ook werkt op eenvoudigere serverconfiguraties
