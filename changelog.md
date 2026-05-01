@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-05-01
+
+- Wijzigingen uit versie 1.44.6 teruggedraaid naar de toestand van 1.44.5
+
 ## 2026-04-30
 
 - Database-synchronisatie en push/pull werken nu ook op servers zonder de Envoyer `shared/`-mapstructuur: het pad naar `.env` en gedeelde mappen wordt automatisch gedetecteerd, zodat sync ook werkt op eenvoudigere serverconfiguraties
