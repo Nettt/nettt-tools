@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-05-11
+
+- Probleem opgelost waarbij deployments konden falen doordat de mappen `storage` en `bootstrap/cache` niet bestonden of geen schrijfrechten hadden; deze worden nu automatisch aangemaakt en op schrijfbare rechten gezet bij elke deployment
+
 ## 2026-05-01
 
 - Bij `nettt:install` op een Statamic 6 project wordt de Statamic MCP nu automatisch geïnstalleerd of bijgewerkt naar versie 2 (stabiele release, geen beta), zodat AI-tools zoals Claude meteen volledige Statamic 6 ondersteuning hebben
