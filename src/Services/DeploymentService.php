@@ -58,6 +58,7 @@ final class DeploymentService
 
         $this->ensurePublicSymlink();
         $this->ensureStorageSymlink();
+        $this->ensureWritablePaths();
 
         if ($type->isStatamic()) {
             $this->clearStaticCache();
@@ -95,6 +96,7 @@ final class DeploymentService
         $this->linkSharedPaths(SharedPaths::statamic());
 
         $this->ensurePublicSymlink();
+        $this->ensureWritablePaths();
 
         $this->runNpmBuild();
         $this->runTests();
@@ -109,6 +111,7 @@ final class DeploymentService
     {
         $this->ensurePublicSymlink();
         $this->ensureStorageSymlink();
+        $this->ensureWritablePaths();
 
         info('Running database migrations...');
         if (! $this->runArtisanCommand('php artisan migrate --force')) {
@@ -246,6 +249,19 @@ final class DeploymentService
         $this->chown($publicStorage);
 
         info(sprintf('Created storage symlink: %s -> %s', $publicStorage, $storageTarget));
+    }
+
+    private function ensureWritablePaths(): void
+    {
+        $paths = [
+            $this->baseDir.'/storage',
+            $this->releasePath.'/bootstrap/cache',
+        ];
+
+        foreach ($paths as $path) {
+            $this->ensureDirectory($path);
+            $this->setPermissions($path, sprintf('Setting writable permissions for %s...', $path));
+        }
     }
 
     private function runNpmBuild(): void
