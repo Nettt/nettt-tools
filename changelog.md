@@ -2,6 +2,10 @@
 
 ## 2026-05-12
 
+- Deploy bundel (vm05)
+    - AI-, editor- en tooling-bestanden (zoals `.ai/`, `.claude/`, `.gemini/`, `.cursor/`, `.idea/`, `.vscode/`, `prompts/`, `tests/`, `CLAUDE.md`, `GEMINI.md`, `AGENTS.md`, `boost.json`, `.mcp.json` en `repomix.*`) worden voortaan automatisch uitgesloten van de deploy-bundel, zodat ze niet per ongeluk naar productie worden geüpload — ook als ze in git zijn gecommit
+    - Markdown-documentatie in subdirectories (zoals `documentation/`) en root-bestanden zoals `changelog.md` blijven gewoon meegaan
+    - Probleem opgelost waarbij verborgen mappen (zoals `.ai/` of `.claude/`) van een vorige deploy-run bleven hangen in de `deploy/`-map; de map wordt nu volledig opgeschoond bij elke run
 - Twee nieuwe AI-skills toegevoegd aan de package, die voortaan automatisch worden meegepubliceerd via `nettt:install`
   - `nettt-cookie-consent` installeert de Nettt cookie-consent popup in Statamic-, Laravel- of vanilla/static projecten, inclusief Google Consent Mode v2, per-locale juridische defaults (NL soepel, DE/FR strikt), Alpine.js event-systeem, per-taal cookies en NL/DE/EN/FR vertalingen
   - `nettt-wcag21-aa` rolt beproefde WCAG 2.1 AA-toegankelijkheidstechnieken uit (contrast-toggle, bigger-font-toggle, skip-link, focus-styles, reduced-motion, ARIA-patronen) op basis van Alpine.js, plus een statische contrast-checker en een handmatige WCAG-checklist
