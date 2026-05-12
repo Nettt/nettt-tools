@@ -5,6 +5,7 @@
 - Twee nieuwe AI-skills toegevoegd aan de package, die voortaan automatisch worden meegepubliceerd via `nettt:install`
   - `nettt-cookie-consent` installeert de Nettt cookie-consent popup in Statamic-, Laravel- of vanilla/static projecten, inclusief Google Consent Mode v2, per-locale juridische defaults (NL soepel, DE/FR strikt), Alpine.js event-systeem, per-taal cookies en NL/DE/EN/FR vertalingen
   - `nettt-wcag21-aa` rolt beproefde WCAG 2.1 AA-toegankelijkheidstechnieken uit (contrast-toggle, bigger-font-toggle, skip-link, focus-styles, reduced-motion, ARIA-patronen) op basis van Alpine.js, plus een statische contrast-checker en een handmatige WCAG-checklist
+- De commit- en release-workflows (`nettt-commit` en `nettt-release`) vragen niet langer of overige branches behouden moeten blijven; bestaande branches worden altijd ongemoeid gelaten zonder tussenkomst
 
 ## 2026-05-11
 
