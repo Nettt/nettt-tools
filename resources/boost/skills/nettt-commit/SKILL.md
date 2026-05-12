@@ -102,5 +102,6 @@ Rules:
 ## Important notes
 
 - NEVER ask for confirmation before updating the changelog or creating a commit - execute the full workflow automatically
+- NEVER ask the user whether to keep, delete, or switch branches — stay on the current branch (with the exception of the automatic `main`/`master` → `develop` switch in Step 1) and leave all other branches untouched
 - If there are no changes to commit, report this to the user
 - If there are conflicts or the push fails, report the error to the user

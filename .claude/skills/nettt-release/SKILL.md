@@ -40,7 +40,7 @@ If the user provided the release type in their command (e.g., `/nettt-release mi
 4. Run `git status` to check for any uncommitted changes
 5. If there are uncommitted files or changes:
    - Inform the user that there are pending changes
-   - Invoke the `/nettt-commit` skill to commit all changes first
+   - Invoke the `/nettt-commit` skill to commit all changes first don't ask for permission just use it
    - Wait for the commit to complete before continuing
 
 ## Step 4: Create a release branch
@@ -53,15 +53,10 @@ If the user provided the release type in their command (e.g., `/nettt-release mi
 
 2. This branch is where any last-minute release preparations can be made
 
-## Step 5: Check for other branches (cleanup)
+## Step 5: Prune remote tracking branches
 
-1. List all local branches: `git branch`
-2. Protected branches (never ask about these): `main`, `master`, `develop`, `dev`, and the current `release/*` branch
-3. If there are other branches besides protected ones:
-   - List the branches to the user
-   - Ask what to do with each branch: **Keep**, **Delete**, or **Other**
-   - Only delete branches if the user explicitly confirms
-4. Clean up remote tracking branches: `git fetch --prune`
+1. Clean up stale remote tracking branches: `git fetch --prune`
+2. **Never** ask the user about keeping/deleting other local branches — leave them untouched.
 
 ## Step 6: Merge release branch into main (with merge commit)
 
@@ -117,6 +112,7 @@ Report to the user:
 - Detect the version prefix convention from existing tags
 - If there are no previous tags, default to 'v' prefix and start from v1.0.0 for major, v0.1.0 for minor, or v0.0.1 for bugfix
 - NEVER force push or rewrite history on main/master
+- NEVER ask the user whether to keep or delete branches — always keep them
 - If any step fails, report the error and stop the workflow
 
 ## Git graph visualization
