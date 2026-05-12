@@ -1,0 +1,49 @@
+{{#
+    Drop-in snippet voor resources/views/layout.antlers.html.
+
+    Te integreren:
+    1. Pas <html> aan zodat hij server-side de juiste class krijgt (FOUC-vrij bij cookies).
+    2. Voeg de skip-link toe direct na <body>.
+    3. Voeg <main id="main-content" tabindex="-1"> toe.
+    4. Partial voor accessibility-toggles in je header.
+#}}
+
+<!DOCTYPE html>
+<html lang="{{ site:short_locale }}" class="{{ get:cookie:a11y_contrast == 'true' ?= 'contrast' }} {{ get:cookie:a11y_bigger_font == 'true' ?= 'bigger_font' }}">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{{ yield:title or="{{ site:name }}" }}</title>
+
+    {{# localStorage FOUC-prevention (alleen als je localStorage gebruikt voor persistence) #}}
+    <script>
+        (function () {
+            try {
+                var c = JSON.parse(localStorage.getItem('a11y_contrast'));
+                var b = JSON.parse(localStorage.getItem('a11y_bigger_font'));
+                if (c === true) document.documentElement.classList.add('contrast');
+                if (b === true) document.documentElement.classList.add('bigger_font');
+            } catch (e) {}
+        })();
+    </script>
+
+    {{ vite src="resources/css/site.scss|resources/js/site.js" }}
+</head>
+<body>
+    {{# Skip-to-content (WCAG 2.4.1) #}}
+    <a href="#main-content" class="skip-link">{{ trans:strings.skip_to_content }}</a>
+
+    <header>
+        {{# ... je nav ... #}}
+        {{ partial:partials/a11y_toggles }}
+    </header>
+
+    <main id="main-content" tabindex="-1">
+        {{ template_content }}
+    </main>
+
+    <footer>
+        {{# ... #}}
+    </footer>
+</body>
+</html>

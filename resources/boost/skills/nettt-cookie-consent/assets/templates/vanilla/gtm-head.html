@@ -1,0 +1,58 @@
+<!--
+    Google Tag Manager + Consent Mode v2 init for vanilla / static sites.
+
+    Place in <head>, BEFORE the popup and BEFORE any other tracking scripts.
+    Required: config.js must be loaded BEFORE this snippet.
+
+    Replace GTM-XXXXXXX with your container id.
+-->
+<script>
+    (function () {
+        var GTM_ID = 'GTM-XXXXXXX';
+        if (!GTM_ID || GTM_ID === 'GTM-XXXXXXX') return;
+
+        var cfg = window.CC_CONFIG;
+        var locale = window.CC_LOCALE || 'nl';
+        var deniedDefaults = cfg.deniedDefaults[locale] || cfg.deniedDefaults['*'] || {};
+        var categories = cfg.categories;
+        var cookieName = (cfg.cookieName || 'cookie_consent') + '_' + locale;
+
+        window.dataLayer = window.dataLayer || [];
+        function gtag(){ dataLayer.push(arguments); }
+        gtag('consent', 'default', deniedDefaults);
+        gtag('set', 'ads_data_redaction', true);
+
+        // Restore saved consent immediately, before GTM fires tags.
+        var match = document.cookie.match(new RegExp(cookieName + '=([^;]+)'));
+        if (match) {
+            try {
+                var consent = JSON.parse(decodeURIComponent(match[1]));
+                if (consent.categories) {
+                    var signals = Object.assign({}, deniedDefaults);
+                    for (var key in consent.categories) {
+                        if (consent.categories[key] && categories[key]) {
+                            var catSignals = categories[key].consent_signals || {};
+                            for (var signal in catSignals) {
+                                signals[signal] = catSignals[signal];
+                            }
+                        }
+                    }
+                    gtag('consent', 'update', signals);
+                    gtag('set', 'ads_data_redaction', signals.ad_storage !== 'granted');
+                }
+            } catch (e) {}
+        }
+
+        // Load GTM script.
+        (function (w, d, s, l, i) {
+            w[l] = w[l] || [];
+            w[l].push({ 'gtm.start': new Date().getTime(), event: 'gtm.js' });
+            var f = d.getElementsByTagName(s)[0],
+                j = d.createElement(s),
+                dl = l != 'dataLayer' ? '&l=' + l : '';
+            j.async = true;
+            j.src = 'https://www.googletagmanager.com/gtm.js?id=' + i + dl;
+            f.parentNode.insertBefore(j, f);
+        })(window, document, 'script', 'dataLayer', GTM_ID);
+    })();
+</script>

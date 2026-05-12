@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-05-12
+
+- Twee nieuwe AI-skills toegevoegd aan de package, die voortaan automatisch worden meegepubliceerd via `nettt:install`
+  - `nettt-cookie-consent` installeert de Nettt cookie-consent popup in Statamic-, Laravel- of vanilla/static projecten, inclusief Google Consent Mode v2, per-locale juridische defaults (NL soepel, DE/FR strikt), Alpine.js event-systeem, per-taal cookies en NL/DE/EN/FR vertalingen
+  - `nettt-wcag21-aa` rolt beproefde WCAG 2.1 AA-toegankelijkheidstechnieken uit (contrast-toggle, bigger-font-toggle, skip-link, focus-styles, reduced-motion, ARIA-patronen) op basis van Alpine.js, plus een statische contrast-checker en een handmatige WCAG-checklist
+
 ## 2026-05-11
 
 - Probleem opgelost waarbij deployments konden falen doordat de mappen `storage` en `bootstrap/cache` niet bestonden of geen schrijfrechten hadden; deze worden nu automatisch aangemaakt en op schrijfbare rechten gezet bij elke deployment

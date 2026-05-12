@@ -1,0 +1,21 @@
+<!--
+  ALTERNATIEF — Inline x-data op <html> (1-op-1 dezorggroep-patroon).
+  Gebruik dit ALLEEN als je geen aparte JS-file wil. Anders prefereer Alpine.store.
+
+  Vereist window.getCookie / window.setCookie (prefs-cookies.js).
+-->
+
+<html lang="nl"
+      x-data="{
+        contrast: false,
+        bigger_font: false,
+        toggle(key) {
+          this[key] = !this[key];
+          setCookie('a11y_' + key, this[key], 365);
+        }
+      }"
+      :class="{ 'contrast': contrast, 'bigger_font': bigger_font }"
+      x-init="
+        contrast = getCookie('a11y_contrast') === 'true';
+        bigger_font = getCookie('a11y_bigger_font') === 'true';
+      ">

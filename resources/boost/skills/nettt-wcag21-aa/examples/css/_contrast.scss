@@ -1,0 +1,87 @@
+// ─────────────────────────────────────────────────────────────────────
+// Contrast-mode overrides
+// ─────────────────────────────────────────────────────────────────────
+//
+// Vereist de `contrast:` Tailwind variant (zie examples/tailwind/contrast-variant.cjs).
+//
+// PLACEHOLDERS — vervang met je eigen brand-kleurnamen:
+//   BRAND_PRIMARY, BRAND_SECONDARY, BRAND_TERTIARY, BRAND_ACCENT
+//
+// Strategie hier: zwart/wit (Strategie 1 uit references/color-contrast.md).
+// Voor alternatieven (inverse palette, high-contrast brand palette)
+// zie references/color-contrast.md.
+
+// ─── Primaire brand-kleur ────────────────────────────────────────────
+
+.bg-BRAND_PRIMARY     { @apply contrast:bg-black; }
+.text-BRAND_PRIMARY   { @apply contrast:text-black; }
+.border-BRAND_PRIMARY { @apply contrast:border-black; }
+.stroke-BRAND_PRIMARY { @apply contrast:stroke-black; }
+.fill-BRAND_PRIMARY   { @apply contrast:fill-black; }
+
+// ─── Secundaire brand-kleur ──────────────────────────────────────────
+
+.bg-BRAND_SECONDARY     { @apply contrast:bg-black; }
+.text-BRAND_SECONDARY   { @apply contrast:text-black; }
+.border-BRAND_SECONDARY { @apply contrast:border-black; }
+.stroke-BRAND_SECONDARY { @apply contrast:stroke-black; }
+
+// ─── Tertiaire / accent kleuren ──────────────────────────────────────
+
+.bg-BRAND_TERTIARY,
+.bg-BRAND_ACCENT {
+    @apply contrast:bg-black;
+}
+
+.text-BRAND_TERTIARY,
+.text-BRAND_ACCENT {
+    @apply contrast:text-black;
+}
+
+// ─── Gradients ───────────────────────────────────────────────────────
+
+.bg-gradient-brand-primary,
+.bg-gradient-brand-secondary,
+.bg-gradient-brand-tertiary {
+    @apply contrast:bg-black contrast:bg-none;
+}
+
+// ─── Lichte achtergronden → wit (om contrast-tekst leesbaar te houden) ─
+
+.bg-brand-light,
+.bg-brand-gray-light {
+    @apply contrast:bg-white;
+}
+
+// ─── Images & video — desaturate ─────────────────────────────────────
+
+img,
+video,
+.bg-cover {
+    @apply contrast:grayscale;
+}
+
+// ─── Scrollbar ───────────────────────────────────────────────────────
+
+.contrast {
+    scrollbar-color: #000 #fff !important;
+
+    * {
+        scrollbar-color: #000 #fff !important;
+    }
+}
+
+// ─── Hover states: underline ipv kleurverandering ────────────────────
+
+.contrast a:hover,
+.contrast button:hover {
+    text-decoration: underline;
+}
+
+// ─── Focus-ring in contrast-mode altijd zichtbaar ────────────────────
+
+.contrast :focus-visible {
+    outline: 3px solid #000 !important;
+    outline-offset: 2px;
+    box-shadow: 0 0 0 5px #fff !important;
+}

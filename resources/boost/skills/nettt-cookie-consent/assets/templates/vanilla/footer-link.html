@@ -1,0 +1,12 @@
+<!--
+    Cookie preferences link — drop into your footer.
+    Uses x-text to render the localised label, but you can hardcode the label
+    if you prefer not to depend on Alpine just for the footer.
+-->
+<button
+    type="button"
+    x-data
+    @click="window.dispatchEvent(new CustomEvent('open-cookie-consent'))"
+    style="background: none; border: none; cursor: pointer; padding: 0; color: inherit; text-decoration: underline;"
+    x-text="window.CC_T('change_settings')"
+></button>

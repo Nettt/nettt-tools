@@ -1,0 +1,19 @@
+// ─────────────────────────────────────────────────────────────────────
+// Bigger font toggle
+// ─────────────────────────────────────────────────────────────────────
+//
+// Eén class op <html>; alle relatieve units (rem/em) volgen.
+// +25% is bewust gematigd zodat layouts niet breken.
+// Voor meer schaling: vertrouw op browser-zoom (Ctrl/Cmd +).
+
+.bigger_font,
+.bigger_font body {
+    font-size: 1.25rem; // 16px → 20px (+25%)
+}
+
+// Twee niveaus (optioneel):
+//
+// .bigger_font     { font-size: 1.125rem; }   // +12.5%
+// .bigger_font_xl  { font-size: 1.25rem; }    // +25%
+//
+// Vereist een 3-staps toggle in Alpine ipv een boolean.
