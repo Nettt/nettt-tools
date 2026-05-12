@@ -1,0 +1,37 @@
+// ─────────────────────────────────────────────────────────────────────
+// Focus styles (WCAG 2.4.7)
+// ─────────────────────────────────────────────────────────────────────
+//
+// `:focus-visible` activeert alleen bij toetsenbord-focus, niet bij muis-click.
+// Veilige globale default voor projecten die anders `outline: none` op alles zetten.
+
+// Verwijder browser-default outline (alleen samen met focus-visible vervanger!)
+*:focus {
+    outline: none;
+}
+
+// Visible ring bij toetsenbord-focus
+*:focus-visible {
+    outline: 2px solid var(--focus-ring-color, #2563eb);
+    outline-offset: 2px;
+    border-radius: 2px;
+}
+
+// x-cloak voor Alpine — voorkomt flikkeren van x-show elementen tijdens init
+[x-cloak] {
+    display: none !important;
+}
+
+// ─── prefers-reduced-motion globale fallback ─────────────────────────
+
+@media (prefers-reduced-motion: reduce) {
+
+    *,
+    *::before,
+    *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+    }
+}

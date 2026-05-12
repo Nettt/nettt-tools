@@ -1,0 +1,272 @@
+<!--
+    Cookie Consent Popup — vanilla / static / Alpine-CDN version.
+
+    Required load order in your HTML:
+      1. config.js              (defines window.CC_CONFIG + window.CC_LOCALE)
+      2. translations.js        (defines window.CC_I18N + window.CC_T)
+      3. _cookies.js            (defines window.setCookie/getCookie)
+      4. THIS popup.html        (drop the HTML+inline script just before </body>)
+      5. Alpine.js              (load AFTER the popup markup, so init() fires correctly)
+
+    The popup auto-opens on first visit. The footer link below dispatches the
+    "open-cookie-consent" window event to re-open it.
+-->
+
+<div
+    x-data="cookieConsent()"
+    x-on:open-cookie-consent.window="show = true"
+    x-show="show"
+    x-cloak
+    x-transition:enter="transition ease-out duration-300"
+    x-transition:enter-start="opacity-0 scale-95"
+    x-transition:enter-end="opacity-100 scale-100"
+    x-transition:leave="transition ease-in duration-200"
+    x-transition:leave-start="opacity-100 scale-100"
+    x-transition:leave-end="opacity-0 scale-95"
+    class="cc-overlay"
+    role="dialog"
+    :aria-label="t('consent_title')"
+>
+    <div class="cc-modal">
+
+        <div class="cc-tabs">
+            <button type="button" @click="activeTab = 'consent'" :class="activeTab === 'consent' ? 'cc-tab cc-tab-active' : 'cc-tab'" x-text="t('tab_consent')"></button>
+            <button type="button" @click="activeTab = 'about'" :class="activeTab === 'about' ? 'cc-tab cc-tab-active' : 'cc-tab'" x-text="t('tab_about')"></button>
+        </div>
+
+        <div class="cc-body">
+            <div x-show="activeTab === 'consent'">
+                <h2 class="cc-title" x-text="t('consent_title')"></h2>
+                <p class="cc-text" x-text="t('consent_text')"></p>
+
+                <div class="cc-categories">
+                    <template x-for="cat in sortedCategories" :key="cat.key">
+                        <div class="cc-category">
+                            <div class="cc-category-info">
+                                <span class="cc-category-title" x-text="t(cat.key + '_title')"></span>
+                                <p class="cc-category-desc" x-text="t(cat.key + '_description')"></p>
+                            </div>
+                            <template x-if="cat.required">
+                                <div class="cc-toggle active locked" :title="t('always_active')">
+                                    <div class="cc-toggle-knob"></div>
+                                </div>
+                            </template>
+                            <template x-if="!cat.required">
+                                <div
+                                    class="cc-toggle"
+                                    :class="{ 'active': categories[cat.key] }"
+                                    @click="categories[cat.key] = !categories[cat.key]"
+                                    role="switch"
+                                    :aria-checked="categories[cat.key]"
+                                    tabindex="0"
+                                    @keydown.enter="categories[cat.key] = !categories[cat.key]"
+                                    @keydown.space.prevent="categories[cat.key] = !categories[cat.key]"
+                                >
+                                    <div class="cc-toggle-knob"></div>
+                                </div>
+                            </template>
+                        </div>
+                    </template>
+                </div>
+            </div>
+
+            <div x-show="activeTab === 'about'">
+                <h2 class="cc-title" x-text="t('about_title')"></h2>
+                <p class="cc-text" x-text="t('about_text')"></p>
+                <p class="cc-text" x-html="aboutMoreHtml"></p>
+            </div>
+        </div>
+
+        <div class="cc-actions">
+            <button type="button" @click="deny()" class="cc-btn cc-btn-secondary" x-text="t('deny')"></button>
+            <button type="button" @click="acceptSelection()" class="cc-btn cc-btn-secondary" x-text="t('accept_selection')"></button>
+            <button type="button" @click="acceptAll()" class="cc-btn cc-btn-primary" x-text="t('accept_all')"></button>
+        </div>
+    </div>
+</div>
+
+<style>
+    [x-cloak] { display: none !important; }
+
+    .cc-overlay {
+        position: fixed; inset: 0; z-index: 9999;
+        display: flex; align-items: center; justify-content: center;
+        padding: 1rem; pointer-events: none;
+    }
+    .cc-modal {
+        width: 90vw; max-width: 900px; background: white; overflow: hidden;
+        pointer-events: auto;
+        box-shadow: 0 30px 80px -10px rgba(0,0,0,0.5), 0 0 0 1px rgba(0,0,0,0.08);
+    }
+    .cc-tabs { display: flex; background: #f3f4f6; }
+    .cc-tab {
+        flex: 1; padding: 1rem 1.5rem; font-size: 1rem; font-weight: 500;
+        color: rgba(0,0,0,0.6); background: transparent; border: none; cursor: pointer;
+        transition: color 0.2s ease, background-color 0.2s ease;
+    }
+    .cc-tab:hover { color: #000; background: #f9fafb; }
+    .cc-tab-active {
+        background: white; color: #000;
+        border-bottom: 2px solid var(--cc-accent);
+    }
+    .cc-body { overflow-y: auto; max-height: 50vh; padding: 2rem; }
+    .cc-title { font-size: 1.125rem; font-weight: 600; color: #000; margin: 0 0 0.5rem; }
+    .cc-text { font-size: 1rem; color: rgba(0,0,0,0.8); margin: 0 0 1rem; }
+    .cc-text a { color: var(--cc-accent); text-decoration: underline; }
+    .cc-text a:hover { text-decoration: none; }
+
+    .cc-categories { display: flex; flex-direction: column; gap: 0.75rem; }
+    .cc-category {
+        display: flex; align-items: center; gap: 1.5rem;
+        padding: 1rem 1.25rem; background: #f9fafb;
+    }
+    .cc-category-info { flex: 1; min-width: 0; }
+    .cc-category-title { font-size: 1rem; font-weight: 500; color: #000; }
+    .cc-category-desc { font-size: 0.875rem; color: rgba(0,0,0,0.7); margin-top: 0.25rem; }
+
+    .cc-actions {
+        display: flex; flex-direction: column; gap: 0.75rem;
+        padding: 1.5rem; border-top: 1px solid #e5e7eb; background: #f9fafb;
+    }
+    @media (min-width: 640px) { .cc-actions { flex-direction: row; } }
+    .cc-btn {
+        flex: 1; padding: 0.75rem 1.25rem; font-size: 1rem; font-weight: 500;
+        cursor: pointer; border: 1px solid transparent; transition: opacity 0.2s ease, background-color 0.2s ease;
+    }
+    .cc-btn-secondary { color: #374151; background: white; border-color: #d1d5db; }
+    .cc-btn-secondary:hover { background: #f9fafb; }
+    .cc-btn-primary { color: white; background: var(--cc-accent); border-color: var(--cc-accent); }
+    .cc-btn-primary:hover { opacity: 0.9; }
+</style>
+
+<script>
+    window.getCookieConsent = function (category) {
+        var locale = window.CC_LOCALE || 'nl';
+        var cookieName = (window.CC_CONFIG.cookieName || 'cookie_consent') + '_' + locale;
+        var raw = window.getCookie(cookieName);
+        if (!raw) return false;
+        try {
+            var consent = JSON.parse(decodeURIComponent(raw));
+            return consent.categories && consent.categories[category] === true;
+        } catch (e) {
+            return false;
+        }
+    };
+
+    function cookieConsent() {
+        var cfg = window.CC_CONFIG;
+        var locale = window.CC_LOCALE || 'nl';
+        var cookieName = (cfg.cookieName || 'cookie_consent') + '_' + locale;
+        var cookieDuration = cfg.cookieDuration || 365;
+        var deniedDefaults = cfg.deniedDefaults[locale] || cfg.deniedDefaults['*'] || {};
+        var localeDefaults = cfg.localeDefaults[locale] || cfg.localeDefaults['*'] || {};
+
+        var sortedKeys = Object.keys(cfg.categories).sort(function (a, b) {
+            return (cfg.categories[a].order || 0) - (cfg.categories[b].order || 0);
+        });
+
+        var sortedCategories = sortedKeys.map(function (key) {
+            return Object.assign({ key: key }, cfg.categories[key]);
+        });
+
+        var initialCategories = {};
+        sortedKeys.forEach(function (key) {
+            initialCategories[key] = cfg.categories[key].required ? true : (localeDefaults[key] || false);
+        });
+
+        function buildSignals(categories) {
+            var signals = Object.assign({}, deniedDefaults);
+            for (var key in categories) {
+                if (categories[key] && cfg.categories[key]) {
+                    var catSignals = cfg.categories[key].consent_signals || {};
+                    for (var signal in catSignals) {
+                        signals[signal] = catSignals[signal];
+                    }
+                }
+            }
+            return signals;
+        }
+
+        return {
+            show: false,
+            activeTab: 'consent',
+            categories: initialCategories,
+            sortedCategories: sortedCategories,
+
+            t(key) { return window.CC_T(key); },
+
+            get aboutMoreHtml() {
+                var link = '<a href="' + window.CC_T('privacy_policy_url') + '">' + window.CC_T('privacy_policy') + '</a>';
+                return window.CC_T('about_more', { link: link });
+            },
+
+            init() {
+                var existing = this.readConsent();
+                if (existing && existing.categories) {
+                    for (var key in this.categories) {
+                        if (typeof existing.categories[key] !== 'undefined') {
+                            this.categories[key] = existing.categories[key];
+                        }
+                    }
+                    this.applyConsent();
+                } else {
+                    this.show = true;
+                }
+            },
+
+            readConsent() {
+                var raw = window.getCookie(cookieName);
+                if (!raw) return null;
+                try { return JSON.parse(decodeURIComponent(raw)); }
+                catch (e) { return null; }
+            },
+
+            saveConsent() {
+                var consent = {
+                    id: 'cc_' + Date.now() + '_' + Math.random().toString(36).substring(2, 9),
+                    timestamp: new Date().toISOString(),
+                    categories: Object.assign({}, this.categories),
+                };
+                window.setCookie(cookieName, encodeURIComponent(JSON.stringify(consent)), cookieDuration);
+            },
+
+            applyConsent() {
+                var signals = buildSignals(this.categories);
+                if (typeof gtag === 'function') {
+                    gtag('consent', 'update', signals);
+                    gtag('set', 'ads_data_redaction', signals.ad_storage !== 'granted');
+                    window.dataLayer = window.dataLayer || [];
+                    window.dataLayer.push({
+                        event: 'consent_updated',
+                        consent_categories: Object.assign({}, this.categories),
+                    });
+                }
+                window.dispatchEvent(new CustomEvent('consent-changed', {
+                    detail: { categories: Object.assign({}, this.categories) }
+                }));
+            },
+
+            acceptAll() {
+                for (var key in this.categories) { this.categories[key] = true; }
+                this.saveAndApply();
+            },
+
+            acceptSelection() { this.saveAndApply(); },
+
+            deny() {
+                for (var key in this.categories) {
+                    if (!cfg.categories[key] || !cfg.categories[key].required) {
+                        this.categories[key] = false;
+                    }
+                }
+                this.saveAndApply();
+            },
+
+            saveAndApply() {
+                this.saveConsent();
+                this.applyConsent();
+                this.show = false;
+            },
+        };
+    }
+</script>

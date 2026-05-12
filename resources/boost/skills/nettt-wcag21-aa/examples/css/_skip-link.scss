@@ -1,0 +1,26 @@
+// ─────────────────────────────────────────────────────────────────────
+// Skip-to-content link (WCAG 2.4.1)
+// ─────────────────────────────────────────────────────────────────────
+//
+// Off-screen, focusbaar zichtbaar. Plaats <a class="skip-link" href="#main-content">
+// als eerste kind van <body>, en <main id="main-content" tabindex="-1"> als doel.
+
+.skip-link {
+    position: absolute;
+    left: -9999px;
+    top: 0;
+    z-index: 1000;
+
+    padding: 1rem 1.5rem;
+    background-color: #000;
+    color: #fff;
+    text-decoration: underline;
+    font-weight: 600;
+
+    &:focus,
+    &:focus-visible {
+        left: 0;
+        outline: 3px solid #fff;
+        outline-offset: -3px;
+    }
+}
