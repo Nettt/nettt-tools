@@ -63,7 +63,7 @@ This skill bundles the `gitdeploy.sh` script and uses it to collect all changes 
 
 ### Step 6: Report to the user
 
-1. Show how many files were copied.
+1. Show how many files were copied and how many were skipped (excluded).
 2. Point out `deleted.txt` and `renames.txt` if they exist — the user has to clean up those paths on the server manually.
 3. Confirm that the contents of `deploy/` are ready to be uploaded via FTP.
 
@@ -73,3 +73,4 @@ This skill bundles the `gitdeploy.sh` script and uses it to collect all changes 
 - Deleted and renamed files are **not** automatically removed on the server — they are only reported in `deleted.txt` / `renames.txt`.
 - Always run the script from the project root, not from a subdirectory.
 - Prevent the `deploy/` directory from accidentally being committed — that's why step 4 (`.gitignore`) is required.
+- The script applies a hard-coded exclude list to keep AI/editor/tooling files (e.g. `.ai/`, `.claude/`, `.gemini/`, `.cursor/`, `.idea/`, `.vscode/`, `prompts/`, `tests/`, `boost.json`, `.mcp.json`, `repomix.*`, `phpunit.xml`, `pint.json`) out of the deploy bundle, even if they are tracked in git. AI context files in the project root (`CLAUDE.md`, `GEMINI.md`, `AGENTS.md`) are also excluded — but only at the root. Markdown documentation inside subdirectories (e.g. `documentation/*.md`, `changelog.md`) is always included. The full exclude list lives at the top of `scripts/gitdeploy.sh` (`EXCLUDE_DIRS`, `EXCLUDE_FILES`).
