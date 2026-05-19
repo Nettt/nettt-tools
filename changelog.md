@@ -5,6 +5,7 @@
 - AI-skills
     - Nieuwe skill `nettt-fix-errors` toegevoegd die live errors van een project ophaalt uit de Nettt Errors MCP, ze omzet in todo's, een advies geeft welke makkelijk te fixen zijn, de gekozen fixes uitvoert met bijbehorende regressietests, en daarna voorstelt om de errors in de MCP af te ronden (resolved of gearchiveerd) en optioneel te committen of te releasen
     - De skills `nettt-add-todo`, `nettt-commit`, `nettt-offer` en `nettt-release` zijn samen met de overige bundled skills verplaatst naar `resources/boost/skills/` zodat ze in één keer meegaan met `nettt:install`
+    - De skill `nettt-fix-errors` vraagt voortaan altijd om bevestiging van het live domein (met de projectmap als standaardsuggestie), zodat errors niet meer per ongeluk van een verkeerd project worden opgehaald
 - vm06 site-scripts
     - Probleem opgelost waarbij `change-domain.sh` de cron-entry in de verkeerde crontab bijwerkte, waardoor de scheduler na een domeinwijziging stilviel of (erger) als root ging draaien en root-owned cachebestanden achterliet
     - `removesite.sh` ruimt nu de cron correct op bij gebruiker `nettt` in plaats van een zombie-entry te laten staan

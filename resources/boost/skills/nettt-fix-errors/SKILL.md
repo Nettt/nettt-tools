@@ -10,13 +10,14 @@ metadata:
 
 This skill is the end-to-end workflow for resolving live production errors in a Nettt project. It pulls errors from the Nettt Errors MCP, turns them into structured todos (same format as [[nettt-add-todo]]), advises which are quick wins, lets the user decide what to fix, implements the fixes with regression tests, and finishes by offering a commit ([[nettt-commit]]) or release ([[nettt-release]]).
 
-## Step 1: Determine the project name
+## Step 1: Determine the project domain
 
-1. Determine the project's hostname. Try in order:
-   - `APP_URL` in the project's `.env`
-   - `composer.json` `name` field
-   - The current working directory name
-2. Ask the user to confirm or correct the project name before continuing. Project names in the MCP are hostnames (e.g. `craithlab.com`, `store.craithlab.com`). Variants of the same brand are merged on the root label — meaning:
+1. Always **prompt the user for the live domain**. Do not skip this prompt, even when the project looks obvious.
+2. Pre-fill the prompt with a **default suggestion**, picked in this order:
+   - The current working directory name (the project folder). This is the standard fallback — the folder name is usually already the slug of the live domain (e.g. folder `craithlab` → suggest `craithlab.com`; folder `store-craithlab` → suggest `store.craithlab.com`).
+   - Fallback: hostname from `APP_URL` in `.env`.
+   - Fallback: `name` field in `composer.json`.
+3. The user confirms, edits, or replaces the suggestion before continuing. Project names in the MCP are hostnames (e.g. `craithlab.com`, `store.craithlab.com`). Variants of the same brand are merged on the root label — meaning:
    - **Other extensions** match: `craithlab.com`, `craithlab.nl`, `craithlab.ro`, `craithlab.test`, `craithlab.n3ttt.nl`, etc.
    - **`craithlab` as a subdomain** also matches: `craithlab.example.com`, `staging.craithlab.io`, `store.craithlab.com`, etc.
 
