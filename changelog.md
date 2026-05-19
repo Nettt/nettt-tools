@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-05-19
+
+- vm06 site-scripts
+    - Probleem opgelost waarbij `change-domain.sh` de cron-entry in de verkeerde crontab bijwerkte, waardoor de scheduler na een domeinwijziging stilviel of (erger) als root ging draaien en root-owned cachebestanden achterliet
+    - `removesite.sh` ruimt nu de cron correct op bij gebruiker `nettt` in plaats van een zombie-entry te laten staan
+    - `addsite.sh`, `change-domain.sh` en `removesite.sh` controleren nu vooraf of ze als root draaien en stoppen netjes als dat niet zo is, in plaats van halverwege te crashen
+    - `create-db.sh` valideert de naam vooraf (alleen a-z, 0-9, underscore), stopt direct bij fouten en genereert sterkere wachtwoorden van 24 tekens
+    - De scripts in `prompts/documentation/vm06-tools/` worden voortaan meegecommit in de repository (maar blijven uitgesloten van de gepubliceerde package), zodat updates traceerbaar zijn en naar vm06 gekopieerd kunnen worden
+
 ## 2026-05-12
 
 - Deploy bundel (vm05)
