@@ -7,7 +7,8 @@
     - `removesite.sh` ruimt nu de cron correct op bij gebruiker `nettt` in plaats van een zombie-entry te laten staan
     - `addsite.sh`, `change-domain.sh` en `removesite.sh` controleren nu vooraf of ze als root draaien en stoppen netjes als dat niet zo is, in plaats van halverwege te crashen
     - `create-db.sh` valideert de naam vooraf (alleen a-z, 0-9, underscore), stopt direct bij fouten en genereert sterkere wachtwoorden van 24 tekens
-    - De scripts in `prompts/documentation/vm06-tools/` worden voortaan meegecommit in de repository (maar blijven uitgesloten van de gepubliceerde package), zodat updates traceerbaar zijn en naar vm06 gekopieerd kunnen worden
+    - De scripts zijn verplaatst naar `resources/vm06/` en worden voortaan meegeleverd met de package, zodat ze in één keer naar vm06 gesynchroniseerd kunnen worden
+    - Nieuw commando `nettt:vm06-publish-scripts` upload alle vier de scripts naar `/home/nettt/` op vm06 en zet meteen de juiste eigenaar (`nettt:nettt`) en rechten (`755`); ondersteunt `--dry-run` voor een voorvertoning
 
 ## 2026-05-12
 
