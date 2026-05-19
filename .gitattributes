@@ -8,4 +8,5 @@
 /changelog.md       export-ignore
 /pint.json          export-ignore
 /phpunit.xml        export-ignore
+/prompts            export-ignore
 /tests              export-ignore

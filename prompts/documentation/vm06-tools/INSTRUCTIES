@@ -1,0 +1,26 @@
+##WEBSITE AANMAKEN OP VM06.NETTT.NL##
+
+
+#MAPPEN AANMAKEN
+cd /srv/www/sites
+mkdir -p _DOMEIN_/public
+
+
+#NGINX CONFIGURATIE
+Kopieer /etc/nginx/conf.d/template  naar /etc/nginx/conf.d/_DOMEIN_.conf (sudo cp /etc/nginx/conf.d/template /etc/nginx/conf.d/_DOMEIN_.conf)
+Vervang _DOMEIN_ door hostnaam.tld
+Vervang _KLANT_ door projectnaam (alleen a-z)
+Bewerk de bestanden met sudo nano /etc/nginx/conf.d/_DOMEIN_.conf
+
+#SSL
+sudo nano /etc/dehydrated/domains.txt
+sudo dehydrated -c
+
+#PHP-FPM CONFIGURATIE
+Kopieer /etc/php-fpm.d/template  naar /etc/php-fpm.d/hostnaam.tld.conf (sudo cp /etc/php-fpm.d/template /etc/php-fpm.d/hostnaam.tld.conf)
+Vervang _DOMEIN_ door hostnaam.tld
+Vervang _KLANT_ door projectnaam (alleen a-z)
+Bewerk de bestanden met sudo nano /etc/php-fpm.d/hostnaam.tld.conf
+
+#ACTIEF MAKEN VAN CONFIGURATIE
+sudo systemctl reload php-fpm nginx

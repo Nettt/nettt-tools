@@ -42,6 +42,7 @@ tests/
 - `nettt:update` - Post-update hook (triggered by `composer update`). Runs `boost:update` unless already in `post-update-cmd`.
 - `nettt:vm06-new-site {domain} {slug}` - Create a new site on vm06 with Envoyer. Also reachable via the `nettt:start` menu. Resumable: progress is persisted to `.nettt-vm06-state.json` in the project root and the file is deleted on full success. Re-run the same command to resume after a crash. `--force-reset` discards stored state.
 - `nettt:vm06-change-domain {old_domain} {new_domain}` - Change the domain of an existing vm06 project. Also reachable via the `nettt:start` menu. Resumable via `.nettt-vm06-domain-change-state.json` (same `--force-reset` flag).
+- `nettt:vm06-publish-scripts` - Upload the four bundled vm06 site-management scripts (`addsite.sh`, `change-domain.sh`, `removesite.sh`, `create-db.sh`) from `resources/vm06/` to `/home/nettt/` on vm06. SCPs over SSH as user `nettt`, then `sudo chown nettt:nettt` + `chmod 755` per file so the artisan commands (`nettt:vm06-new-site`, `nettt:vm06-change-domain`) execute the latest version. Supports `--dry-run` to preview without uploading.
 
 ## Git Workflow
 
@@ -67,6 +68,30 @@ Architecture tests enforce: strict types, final classes, correct inheritance, no
 - Deployment targets are self-hosted only (vm06) — Laravel Cloud support was removed
 - Push and pull (assets + database) works for both Statamic and Laravel projects
 - Database sync uses `mysqldump`/`mysql` via SSH (remote uses `sudo`, reads DB name from `.env`)
+
+## Updating vm06 Site-Management Scripts
+
+The four shell scripts in `resources/vm06/` (`addsite.sh`, `change-domain.sh`, `removesite.sh`, `create-db.sh`) are the canonical source. They are executed on `vm06.nettt.nl` under `/home/nettt/` by the artisan vm06 commands (via `sudo sh /home/nettt/<script>.sh`). The package ships them, but vm06 itself must be kept in sync manually after every release that touches these scripts.
+
+### Workflow when editing a script
+
+1. Edit the file in `resources/vm06/` — never in `/home/nettt/` directly on the server, otherwise the next publish run will overwrite the manual change without warning.
+2. Test locally where possible (syntax: `bash -n resources/vm06/<script>.sh`).
+3. Bump the package version via `/nettt-release bugfix` (or `minor` if behavior changes meaningfully). Mention the script(s) in the changelog so consumers know to re-publish.
+4. From any project that has the new `nettt/nettt-tools` version installed, run:
+
+   ```bash
+   php artisan nettt:vm06-publish-scripts --dry-run   # verify what would change
+   php artisan nettt:vm06-publish-scripts             # actually upload
+   ```
+
+   The command SCPs each file to `/home/nettt/`, then runs `sudo chown nettt:nettt` and `chmod 755`. SSH-as-user `nettt` requires your public key in `/home/nettt/.ssh/authorized_keys` on vm06 (port 22222) and NOPASSWD sudo for chown/chmod — both of which are already in place for any existing vm06 maintainer.
+
+### Important notes
+
+- `resources/vm06/` is the only source of truth. The scripts no longer live in `prompts/`.
+- The publish command uses a hardcoded `vm06.nettt.nl` / port `22222` / user `nettt` — not `NETTT_REMOTE_*` — so it works regardless of the host project's remote config.
+- Run the publish command after **every** package update that bumps any of the four scripts. If you forget, the artisan vm06 commands will keep executing the older version that's still on the server.
 
 ## Updating Bundled Skills from Upstream
 
