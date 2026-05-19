@@ -45,10 +45,10 @@ Voeg de CSS toe — afhankelijk van projectstijl (`@import` in `app.css`, of een
 
 ```bash
 mkdir -p <PROJECT>/resources/views/components/cookie-consent
-cp <SKILL>/assets/templates/blade/popup.blade.php <PROJECT>/resources/views/components/cookie-consent/popup.blade.php
-cp <SKILL>/assets/templates/blade/youtube.blade.php <PROJECT>/resources/views/components/cookie-consent/youtube.blade.php
-cp <SKILL>/assets/templates/blade/footer-link.blade.php <PROJECT>/resources/views/components/cookie-consent/footer-link.blade.php
-cp <SKILL>/assets/templates/blade/gtm-head.blade.php <PROJECT>/resources/views/components/cookie-consent/gtm-head.blade.php
+cp <SKILL>/assets/templates/blade/popup.blade.php.stub <PROJECT>/resources/views/components/cookie-consent/popup.blade.php
+cp <SKILL>/assets/templates/blade/youtube.blade.php.stub <PROJECT>/resources/views/components/cookie-consent/youtube.blade.php
+cp <SKILL>/assets/templates/blade/footer-link.blade.php.stub <PROJECT>/resources/views/components/cookie-consent/footer-link.blade.php
+cp <SKILL>/assets/templates/blade/gtm-head.blade.php.stub <PROJECT>/resources/views/components/cookie-consent/gtm-head.blade.php
 ```
 
 Geen ServiceProvider nodig — Blade vindt anonymous components onder `resources/views/components/` automatisch.
@@ -104,7 +104,7 @@ Verplicht — link-doel van de "About cookies"-tab en juridisch vereist. Zie `re
 ```bash
 mkdir -p <PROJECT>/resources/content <PROJECT>/resources/views/pages
 cp <SKILL>/assets/content/markdown/cookies-en-privacy.*.md <PROJECT>/resources/content/
-cp <SKILL>/assets/content/laravel/cookies.blade.php <PROJECT>/resources/views/pages/cookies.blade.php
+cp <SKILL>/assets/content/laravel/cookies.blade.php.stub <PROJECT>/resources/views/pages/cookies.blade.php
 ```
 
 Plak het routes-snippet uit `<SKILL>/assets/content/laravel/routes-snippet.php` in `routes/web.php`. De route gebruikt `Str::markdown()` (geen extra packages nodig) en kiest automatisch de juiste md-file op basis van `app()->getLocale()`.
