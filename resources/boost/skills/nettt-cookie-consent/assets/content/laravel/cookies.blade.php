@@ -16,6 +16,6 @@
     <article class="prose max-w-3xl mx-auto px-4 py-12">
         <h1>{{ __('cookie-consent.about_title') }}</h1>
 
-        {!! \Illuminate\Support\Str::markdown($content) !!}
+        {!! \Illuminate\Support\Str::markdown($content ?? '') !!}
     </article>
 @endsection

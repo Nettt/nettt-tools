@@ -3,6 +3,7 @@
 ## 2026-05-19
 
 - AI-skills
+    - Probleem opgelost waarbij `boost:install` faalde met `Undefined variable $content` voor Claude Code, Codex en Gemini CLI, omdat Laravel Boost de runtime-template `cookies.blade.php` uit de `nettt-cookie-consent`-skill probeerde te renderen zonder variabelen; de template valt nu netjes terug op een lege markdown-string als `$content` ontbreekt, waardoor skills weer correct naar `.claude/skills/`, `.codex/skills/` en `.gemini/skills/` worden gesynchroniseerd
     - Nieuwe skill `nettt-fix-errors` toegevoegd die live errors van een project ophaalt uit de Nettt Errors MCP, ze omzet in todo's, een advies geeft welke makkelijk te fixen zijn, de gekozen fixes uitvoert met bijbehorende regressietests, en daarna voorstelt om de errors in de MCP af te ronden (resolved of gearchiveerd) en optioneel te committen of te releasen
     - De skills `nettt-add-todo`, `nettt-commit`, `nettt-offer` en `nettt-release` zijn samen met de overige bundled skills verplaatst naar `resources/boost/skills/` zodat ze in één keer meegaan met `nettt:install`
     - De skill `nettt-fix-errors` vraagt voortaan altijd om bevestiging van het live domein (met de projectmap als standaardsuggestie), zodat errors niet meer per ongeluk van een verkeerd project worden opgehaald
