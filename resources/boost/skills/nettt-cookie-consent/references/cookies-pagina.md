@@ -14,7 +14,7 @@ assets/content/
 ├── statamic/
 │   └── cookies-en-privacy.md          # Statamic Bard-format entry (NL)
 ├── laravel/
-│   ├── cookies.blade.php              # Blade-view die markdown rendert
+│   ├── cookies.blade.php.stub         # Blade-view die markdown rendert (stub i.v.m. Boost-render)
 │   └── routes-snippet.php             # route-definitie per locale
 └── vanilla/
     ├── cookies-en-privacy.nl.html     # losse HTML-pagina per taal
@@ -91,7 +91,7 @@ Plaats de Blade view:
 
 ```bash
 mkdir -p <PROJECT>/resources/views/pages
-cp <SKILL>/assets/content/laravel/cookies.blade.php <PROJECT>/resources/views/pages/cookies.blade.php
+cp <SKILL>/assets/content/laravel/cookies.blade.php.stub <PROJECT>/resources/views/pages/cookies.blade.php
 ```
 
 Voeg de route toe — open `routes/web.php` en plak de snippet uit `<SKILL>/assets/content/laravel/routes-snippet.php`. De snippet leest de juiste md-file via `app()->getLocale()` en valt terug op NL als de doel-locale ontbreekt.
