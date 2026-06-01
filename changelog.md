@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-06-02
+
+- AI-skills
+    - Nieuwe skill `nettt-fix-writing-style` toegevoegd die Nederlandse (en Limburgse) tekst naar de Nettt-huisstijl herschrijft en de typische AI-schrijfstijl eruit filtert (em-dashes, curly quotes, emoji, AI-frasen en robotachtig ritme); te gebruiken bij het schrijven of redigeren van notities, mails, offertes en klantcommunicatie
+
 ## 2026-06-01
 
 - Foutrapportage
