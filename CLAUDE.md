@@ -69,6 +69,54 @@ Architecture tests enforce: strict types, final classes, correct inheritance, no
 - Push and pull (assets + database) works for both Statamic and Laravel projects
 - Database sync uses `mysqldump`/`mysql` via SSH (remote uses `sudo`, reads DB name from `.env`)
 
+## Error Reporting
+
+The package ships a self-contained error reporter that forwards uncaught exceptions
+to `errors.nettt.nl`. It is wired up in consumer projects automatically; consumers
+only see it through the `NETTT_ERROR_REPORTER_*` env vars (see README → *Error
+Reporting*). User-facing docs live in the README; the design rationale lives here.
+
+### Components
+
+- `src/Services/ErrorReporter.php` — builds the sanitised payload and decides what to
+  report. `report()` is the normal path (dispatches `ReportErrorJob` via
+  `afterResponse()`). `reportFatalNow()` is the shutdown path (sends synchronously).
+- `src/Jobs/ReportErrorJob.php` — POSTs to `ReportErrorJob::ENDPOINT` (hardcoded
+  `https://errors.nettt.nl/api/errors`), 3s timeout, one transport retry, never throws.
+- `src/NetttToolsServiceProvider::registerErrorReporter()` — registers the
+  `reportable()` callback, the shutdown handler (`fatal_handler` flag) and the
+  optional `stopIgnoring(HttpException::class)` (`report_http_exceptions` flag).
+- Config: `config/nettt-tools.php` → `error_reporter.*`. `ErrorReporter` is a
+  singleton, so its dedup set is per-request (PHP-FPM); fine without Octane.
+
+### Non-obvious design decisions
+
+- **`afterResponse()` is fragile by design and that was the original bug.** It only
+  runs in `Kernel::terminate()`, which never executes when the process dies (fatal /
+  OOM). That class of error was logged locally but never reached errors.nettt.nl.
+  The shutdown handler (`reportFatalNow()`) exists specifically to close that gap and
+  must send **synchronously** — `afterResponse()` and the queue are both unavailable
+  during shutdown.
+- **Only genuine fatal types are reported from shutdown** (`E_ERROR`, `E_PARSE`,
+  `E_CORE_ERROR`, `E_COMPILE_ERROR`). `error_get_last()` is also non-null for ordinary
+  warnings/deprecations, so anything wider would spam on nearly every request.
+- **memory_limit is only ever raised, never lowered**, and only on an actual
+  out-of-memory message. An earlier version bumped it unconditionally in the shutdown
+  function — that *lowered* the limit on higher-memory servers and was a latent crash
+  risk. Keep `raiseMemoryLimit()` upward-only.
+- **`report_http_exceptions` defaults to OFF.** `stopIgnoring(HttpException::class)`
+  un-ignores *all* HTTP exceptions, which makes Laravel log every 4xx (incl. 404) to
+  the project log. The reporter still filters to 5xx/413, but the log-volume increase
+  is the reason it is opt-in. There is no granular `stopIgnoring` for just 413/5xx.
+- **Laravel runs `shouldntReport()` before `reportable()` callbacks**, so its
+  `$internalDontReport` list (all `HttpException`, `ModelNotFoundException`,
+  `TokenMismatchException`, `ValidationException`, …) short-circuits before the
+  reporter ever sees the exception — independent of the package's own
+  `IGNORED_EXCEPTIONS`.
+- **Every reporter path is fully `try/catch`-wrapped and never rethrows.** A failing
+  or unreachable endpoint must never break the request or shutdown — it degrades to a
+  local log line.
+
 ## Updating vm06 Site-Management Scripts
 
 The four shell scripts in `resources/vm06/` (`addsite.sh`, `change-domain.sh`, `removesite.sh`, `create-db.sh`) are the canonical source. They are executed on `vm06.nettt.nl` under `/home/nettt/` by the artisan vm06 commands (via `sudo sh /home/nettt/<script>.sh`). The package ships them, but vm06 itself must be kept in sync manually after every release that touches these scripts.

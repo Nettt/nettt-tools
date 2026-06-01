@@ -35,11 +35,19 @@ final class ReportErrorJob implements ShouldQueue
     public function handle(): void
     {
         try {
-            Http::timeout(self::TIMEOUT)
+            $response = Http::timeout(self::TIMEOUT)
                 ->connectTimeout(self::TIMEOUT)
+                ->retry(2, 100, throw: false)
                 ->acceptJson()
                 ->asJson()
                 ->post(self::ENDPOINT, $this->payload);
+
+            if ($response->failed()) {
+                Log::error('Nettt error reporter received a non-2xx response', [
+                    'endpoint' => self::ENDPOINT,
+                    'status' => $response->status(),
+                ]);
+            }
         } catch (Throwable $e) {
             Log::warning('Nettt error reporter failed to send', [
                 'endpoint' => self::ENDPOINT,

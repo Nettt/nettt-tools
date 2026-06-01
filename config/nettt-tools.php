@@ -102,5 +102,19 @@ return [
     'error_reporter' => [
         'enabled' => env('NETTT_ERROR_REPORTER_ENABLED', true),
         'local_enabled' => env('NETTT_ERROR_REPORTER_LOCAL_ENABLED', false),
+
+        // Catches fatal/process-terminating errors (e.g. memory exhaustion) that
+        // never reach the after-response delivery, and sends them synchronously
+        // from a shutdown handler. Fully guarded: a failure here can never break
+        // the request. On an out-of-memory fatal it raises memory_limit upward
+        // (never below the server's value) only enough to build and send the report.
+        'fatal_handler' => env('NETTT_ERROR_REPORTER_FATAL_HANDLER', true),
+
+        // Reports server-side HTTP exceptions (5xx) and 413 Payload Too Large,
+        // which Laravel ignores by default. OFF by default: enabling it calls
+        // $handler->stopIgnoring(HttpException::class), which also makes Laravel
+        // LOG every 4xx (incl. 404/405) to the project log — our reporter still
+        // filters those out, but the extra log volume is a deliberate trade-off.
+        'report_http_exceptions' => env('NETTT_ERROR_REPORTER_HTTP_EXCEPTIONS', false),
     ],
 ];

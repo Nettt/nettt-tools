@@ -3,11 +3,14 @@
 declare(strict_types=1);
 
 use Illuminate\Database\Events\QueryExecuted;
+use Illuminate\Http\Exceptions\PostTooLargeException;
 use Illuminate\Support\Facades\Bus;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Validation\ValidationException;
 use Nettt\NetttTools\Jobs\ReportErrorJob;
 use Nettt\NetttTools\Services\ErrorReporter;
 use Nettt\NetttTools\Services\QueryLogger;
+use Symfony\Component\HttpKernel\Exception\HttpException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 beforeEach(function (): void {
@@ -77,6 +80,87 @@ it('dispatches in local when local opt-in is enabled', function (): void {
     app(ErrorReporter::class)->report(new RuntimeException('boom'));
 
     Bus::assertDispatchedAfterResponse(ReportErrorJob::class);
+});
+
+it('dispatches a reportable exception only once', function (): void {
+    $e = new RuntimeException('boom');
+
+    app(ErrorReporter::class)->report($e);
+    app(ErrorReporter::class)->report($e);
+
+    Bus::assertDispatchedAfterResponseTimes(ReportErrorJob::class, 1);
+});
+
+it('dispatches server-side http exceptions', function (): void {
+    app(ErrorReporter::class)->report(new HttpException(500, 'server boom'));
+
+    Bus::assertDispatchedAfterResponse(ReportErrorJob::class);
+});
+
+it('dispatches payload-too-large (413) exceptions', function (): void {
+    app(ErrorReporter::class)->report(new PostTooLargeException);
+
+    Bus::assertDispatchedAfterResponse(ReportErrorJob::class);
+});
+
+it('does not dispatch client-side http exceptions', function (): void {
+    app(ErrorReporter::class)->report(new HttpException(403, 'forbidden'));
+
+    Bus::assertNotDispatched(ReportErrorJob::class);
+});
+
+it('reports a fatal error synchronously', function (): void {
+    Http::fake(['errors.nettt.nl/*' => Http::response(['id' => 1], 201)]);
+
+    app(ErrorReporter::class)->reportFatalNow([
+        'type' => E_ERROR,
+        'message' => 'Allowed memory size of 134217728 bytes exhausted',
+        'file' => '/app/Foo.php',
+        'line' => 42,
+    ]);
+
+    Http::assertSent(function ($request): bool {
+        return $request->url() === ReportErrorJob::ENDPOINT
+            && $request['exception_class'] === 'FatalError (E_ERROR)'
+            && ($request['context']['fatal'] ?? null) === true;
+    });
+});
+
+it('reports a fatal error only once', function (): void {
+    Http::fake(['errors.nettt.nl/*' => Http::response(['id' => 1], 201)]);
+
+    $error = ['type' => E_ERROR, 'message' => 'oom', 'file' => '/app/Foo.php', 'line' => 42];
+    app(ErrorReporter::class)->reportFatalNow($error);
+    app(ErrorReporter::class)->reportFatalNow($error);
+
+    Http::assertSentCount(1);
+});
+
+it('ignores non-fatal error types', function (): void {
+    Http::fake();
+
+    app(ErrorReporter::class)->reportFatalNow([
+        'type' => E_WARNING,
+        'message' => 'just a warning',
+        'file' => '/app/Foo.php',
+        'line' => 1,
+    ]);
+
+    Http::assertNothingSent();
+});
+
+it('does not report fatal errors in unsupported environments', function (): void {
+    app()['env'] = 'testing';
+    Http::fake();
+
+    app(ErrorReporter::class)->reportFatalNow([
+        'type' => E_ERROR,
+        'message' => 'oom',
+        'file' => '/app/Foo.php',
+        'line' => 1,
+    ]);
+
+    Http::assertNothingSent();
 });
 
 it('does not dispatch hardcoded ignored exceptions', function (): void {
