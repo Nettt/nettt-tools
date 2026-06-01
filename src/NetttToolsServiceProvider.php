@@ -29,6 +29,7 @@ use Nettt\NetttTools\Strategies\Sync\SyncStrategy;
 use Nettt\NetttTools\Support\ComposerScripts;
 use Nettt\NetttTools\Support\RemoteConnection;
 use Symfony\Component\Console\Output\ConsoleOutput;
+use Symfony\Component\HttpKernel\Exception\HttpException;
 
 final class NetttToolsServiceProvider extends ServiceProvider
 {
@@ -100,6 +101,30 @@ final class NetttToolsServiceProvider extends ServiceProvider
 
         $handler->reportable(function (Throwable $e): void {
             $this->app->make(ErrorReporter::class)->report($e);
+        });
+
+        if (config('nettt-tools.error_reporter.report_http_exceptions') && method_exists($handler, 'stopIgnoring')) {
+            $handler->stopIgnoring(HttpException::class);
+        }
+
+        if (config('nettt-tools.error_reporter.fatal_handler')) {
+            $this->registerFatalHandler();
+        }
+    }
+
+    private function registerFatalHandler(): void
+    {
+        register_shutdown_function(function (): void {
+            $error = error_get_last();
+            if ($error === null) {
+                return;
+            }
+
+            try {
+                $this->app->make(ErrorReporter::class)->reportFatalNow($error);
+            } catch (Throwable) {
+                // never let the reporter break shutdown
+            }
         });
     }
 

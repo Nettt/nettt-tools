@@ -1,5 +1,15 @@
 # Changelog
 
+## 2026-06-01
+
+- Foutrapportage
+    - Fatale fouten die het PHP-proces afbreken (zoals geheugenuitputting bij het verwerken van te grote afbeeldingen) worden nu wél naar de Nettt errors-service gestuurd; voorheen werden ze alleen lokaal gelogd omdat de melding pas ná de response werd verstuurd en die fase bij een fatale fout nooit werd bereikt — een shutdown-handler vangt deze situatie nu op en verstuurt de melding direct
+    - Mislukte of niet-2xx antwoorden van de errors-service worden nu als fout gelogd in plaats van stilzwijgend te verdwijnen, en een tijdelijke verbindingsfout wordt automatisch één keer opnieuw geprobeerd
+    - Dezelfde fout binnen één request wordt nog maar één keer verstuurd (deduplicatie), zodat de errors-service niet wordt overspoeld
+    - Nieuwe optionele instelling `NETTT_ERROR_REPORTER_FATAL_HANDLER` (standaard aan) om de afhandeling van fatale fouten aan/uit te zetten
+    - Nieuwe optionele instelling `NETTT_ERROR_REPORTER_HTTP_EXCEPTIONS` (standaard **uit**) om ook server-side HTTP-fouten (5xx) en `413 Payload Too Large` te rapporteren; bewust uit omdat het inschakelen ervoor zorgt dat Laravel álle 4xx-fouten (zoals 404/405) naar de projectlog gaat schrijven
+    - De afhandeling raakt de applicatie nooit: elke rapportagestap is afgeschermd zodat een trage of onbereikbare errors-service de request of de shutdown niet kan breken, en de `memory_limit` wordt bij geheugenuitputting alleen omhoog bijgesteld, nooit onder de serverwaarde
+
 ## 2026-05-19
 
 - AI-skills

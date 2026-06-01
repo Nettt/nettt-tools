@@ -10,6 +10,7 @@ use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\ValidationException;
 use Nettt\NetttTools\Jobs\ReportErrorJob;
+use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 use Symfony\Component\HttpKernel\Exception\MethodNotAllowedHttpException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Throwable;
@@ -25,6 +26,10 @@ final class ErrorReporter
         NotFoundHttpException::class,
         MethodNotAllowedHttpException::class,
     ];
+
+    public const FATAL_TYPES = [E_ERROR, E_PARSE, E_CORE_ERROR, E_COMPILE_ERROR];
+
+    private const MAX_REMEMBERED = 50;
 
     public const REDACT_KEYS = [
         'password',
@@ -58,6 +63,9 @@ final class ErrorReporter
 
     public const MAX_BINDING_LENGTH = 200;
 
+    /** @var array<string, true> */
+    private array $reported = [];
+
     public function report(Throwable $e): void
     {
         try {
@@ -65,10 +73,50 @@ final class ErrorReporter
                 return;
             }
 
+            $fingerprint = md5($e::class.'|'.$e->getFile().'|'.$e->getLine().'|'.$e->getMessage());
+            if ($this->alreadyReported($fingerprint)) {
+                return;
+            }
+
             ReportErrorJob::dispatch($this->buildPayload($e))->afterResponse();
         } catch (Throwable $reporterError) {
             Log::warning('Nettt error reporter failed to dispatch', [
                 'original' => $e::class.': '.$e->getMessage(),
+                'reporter_error' => $reporterError->getMessage(),
+            ]);
+        }
+    }
+
+    public function reportFatalNow(array $error): void
+    {
+        try {
+            if (! in_array((int) ($error['type'] ?? 0), self::FATAL_TYPES, true)) {
+                return;
+            }
+
+            if (! config('nettt-tools.error_reporter.enabled')) {
+                return;
+            }
+
+            if (! self::isReportableEnvironment()) {
+                return;
+            }
+
+            // An out-of-memory fatal leaves no headroom to build and send the
+            // payload, so raise the limit slightly — but only upward, never below
+            // the server's configured value.
+            if (str_contains((string) ($error['message'] ?? ''), 'Allowed memory size')) {
+                $this->raiseMemoryLimit();
+            }
+
+            $fingerprint = md5('fatal|'.($error['message'] ?? '').'|'.($error['file'] ?? '').'|'.($error['line'] ?? ''));
+            if ($this->alreadyReported($fingerprint)) {
+                return;
+            }
+
+            (new ReportErrorJob($this->buildPayloadFromFatal($error)))->handle();
+        } catch (Throwable $reporterError) {
+            Log::warning('Nettt error reporter failed to report fatal', [
                 'reporter_error' => $reporterError->getMessage(),
             ]);
         }
@@ -90,7 +138,36 @@ final class ErrorReporter
             }
         }
 
+        if ($this->isUnreportableHttpException($e)) {
+            return false;
+        }
+
         return true;
+    }
+
+    private function isUnreportableHttpException(Throwable $e): bool
+    {
+        if (! $e instanceof HttpExceptionInterface) {
+            return false;
+        }
+
+        $status = $e->getStatusCode();
+
+        return $status < 500 && $status !== 413;
+    }
+
+    private function alreadyReported(string $fingerprint): bool
+    {
+        if (isset($this->reported[$fingerprint])) {
+            return true;
+        }
+
+        $this->reported[$fingerprint] = true;
+        if (count($this->reported) > self::MAX_REMEMBERED) {
+            array_shift($this->reported);
+        }
+
+        return false;
     }
 
     public static function isReportableEnvironment(): bool
@@ -121,6 +198,48 @@ final class ErrorReporter
             'app_name' => (string) config('app.name'),
             'occurred_at' => now()->toIso8601String(),
         ];
+    }
+
+    private function buildPayloadFromFatal(array $error): array
+    {
+        $request = $this->safeRequest();
+        $type = (int) ($error['type'] ?? 0);
+        $message = (string) ($error['message'] ?? '');
+
+        return [
+            'exception_class' => 'FatalError ('.$this->fatalTypeName($type).')',
+            'message' => $message !== '' ? $message : '(empty)',
+            'file' => (string) ($error['file'] ?? ''),
+            'line' => (int) ($error['line'] ?? 0),
+            'url' => $request['url'],
+            'method' => $request['method'],
+            'stack_trace' => [],
+            'context' => array_filter([
+                'fatal' => true,
+                'user_id' => $request['user_id'],
+                'ip' => $request['ip'],
+                'user_agent' => $request['user_agent'],
+                'route' => $request['route'],
+                'hostname' => $this->safeHostname(),
+                'memory_peak_mb' => round(memory_get_peak_usage(true) / 1024 / 1024, 2),
+                'php_version' => PHP_VERSION,
+                'laravel_version' => $this->safeLaravelVersion(),
+            ], fn ($v) => $v !== null && $v !== [] && $v !== ''),
+            'environment' => app()->environment(),
+            'app_name' => (string) config('app.name'),
+            'occurred_at' => now()->toIso8601String(),
+        ];
+    }
+
+    private function fatalTypeName(int $type): string
+    {
+        return match ($type) {
+            E_ERROR => 'E_ERROR',
+            E_PARSE => 'E_PARSE',
+            E_CORE_ERROR => 'E_CORE_ERROR',
+            E_COMPILE_ERROR => 'E_COMPILE_ERROR',
+            default => 'E_UNKNOWN',
+        };
     }
 
     private function safeRequest(): array
@@ -345,6 +464,38 @@ final class ErrorReporter
         }
 
         return [];
+    }
+
+    private function raiseMemoryLimit(): void
+    {
+        $current = ini_get('memory_limit');
+        if ($current === false || $current === '' || $current === '-1') {
+            return;
+        }
+
+        $bytes = $this->toBytes($current);
+        if ($bytes <= 0) {
+            return;
+        }
+
+        @ini_set('memory_limit', (string) ($bytes + 64 * 1024 * 1024));
+    }
+
+    private function toBytes(string $value): int
+    {
+        $value = trim($value);
+        if ($value === '') {
+            return 0;
+        }
+
+        $number = (int) $value;
+
+        return match (strtolower($value[strlen($value) - 1])) {
+            'g' => $number * 1024 * 1024 * 1024,
+            'm' => $number * 1024 * 1024,
+            'k' => $number * 1024,
+            default => $number,
+        };
     }
 
     private function safeHostname(): ?string

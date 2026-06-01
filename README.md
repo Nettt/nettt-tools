@@ -171,11 +171,69 @@ ENVOYER_API_TOKEN=your-envoyer-api-token
 # Optional: error reporter (defaults shown)
 NETTT_ERROR_REPORTER_ENABLED=true
 NETTT_ERROR_REPORTER_LOCAL_ENABLED=false
+NETTT_ERROR_REPORTER_FATAL_HANDLER=true
+NETTT_ERROR_REPORTER_HTTP_EXCEPTIONS=false
 ```
 
 The Envoyer API token is required for the vm06 site management commands (new site, change domain). Generate one in Envoyer under *Account → API*.
 
 The vm06 commands are resumable: if a run fails partway, progress is preserved in `.nettt-vm06-state.json` (or `.nettt-vm06-domain-change-state.json` for the domain-change command) in the project root. Re-run the same command to resume from the last completed step. The state file is deleted automatically on full success and is added to `.gitignore` automatically. Pass `--force-reset` to discard stored state and start over.
+
+## Error Reporting
+
+The package forwards uncaught exceptions to the Nettt errors service
+(`errors.nettt.nl`) so production issues are visible centrally. It is enabled by
+default and **only sends in `production` and `staging`** (in `local` only when
+`NETTT_ERROR_REPORTER_LOCAL_ENABLED=true`).
+
+### How it works
+
+- A callback is registered on Laravel's exception handler (`reportable()`); each
+  reported exception is sanitised (sensitive keys redacted, only safe headers kept)
+  and sent to `https://errors.nettt.nl/api/errors`.
+- For normal requests the HTTP call runs **after the response** (`afterResponse`),
+  so it never delays the page.
+- A **shutdown handler** additionally catches fatal, process-terminating errors
+  (`E_ERROR`, `E_PARSE`, `E_CORE_ERROR`, `E_COMPILE_ERROR` — e.g. memory
+  exhaustion while processing a too-large image). These die before the
+  `afterResponse` phase runs, so they are sent **synchronously** from the shutdown
+  handler instead. On an out-of-memory fatal the handler raises `memory_limit`
+  upward (never below the server's configured value) just enough to build and send
+  the report.
+- The same exception within one request is sent only once (deduplication).
+- Delivery is resilient: a transient connection failure is retried once, and a
+  non-2xx response is logged as an error instead of silently disappearing.
+
+### What is and isn't reported
+
+| Reported | Not reported |
+|---|---|
+| Uncaught application exceptions (500s) | `ValidationException` (user input) |
+| Fatal / OOM errors (via shutdown handler) | `AuthenticationException` / `AuthorizationException` |
+| 5xx and 413 HTTP exceptions *(opt-in, see below)* | 404 / 405 and other 4xx HTTP exceptions |
+
+### Safety
+
+Every reporting path is wrapped so that a failure in the reporter can **never
+break the request or the shutdown sequence** — it falls back to a local log line.
+A failing or unreachable `errors.nettt.nl` does not affect the application beyond a
+brief (≤3s) synchronous wait on the rare fatal-error path.
+
+### Environment variables (defaults shown)
+
+```dotenv
+NETTT_ERROR_REPORTER_ENABLED=true          # master switch
+NETTT_ERROR_REPORTER_LOCAL_ENABLED=false   # also report from local
+NETTT_ERROR_REPORTER_FATAL_HANDLER=true    # shutdown handler for fatal/OOM errors
+NETTT_ERROR_REPORTER_HTTP_EXCEPTIONS=false # also report 5xx + 413 (see warning)
+```
+
+> **`NETTT_ERROR_REPORTER_HTTP_EXCEPTIONS` is off by default on purpose.** Enabling
+> it calls `$handler->stopIgnoring(HttpException::class)`, which removes *all*
+> HTTP exceptions from Laravel's ignore list. The reporter then filters them so
+> only 5xx and 413 are forwarded, **but Laravel itself will start logging every
+> 4xx (including 404/405) to the project log.** Only enable this when you
+> understand and accept that extra log volume.
 
 ## Automatic Post-Update Hook
 
