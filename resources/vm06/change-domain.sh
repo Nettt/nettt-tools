@@ -133,10 +133,12 @@ fi
 # Cron moet draaien als dezelfde user als PHP-FPM (nettt), anders krijg je
 # Permission denied bij file_put_contents op storage/ — web en cron schrijven
 # dan om de beurt met verschillende eigenaars.
-TMP_CRON="$(mktemp)"
-sudo -u "$CRON_USER" crontab -l 2>/dev/null | sed "s|$OLD_CRON_PATH|$NEW_CRON_PATH|g" > "$TMP_CRON" || true
-sudo -u "$CRON_USER" crontab "$TMP_CRON"
-rm -f "$TMP_CRON"
+# Geen tempfile: mktemp draait hier als root (0600) en daarna kan
+# `sudo -u $CRON_USER crontab <file>` dat bestand niet lezen → Permission denied.
+# Pipe de nieuwe crontab daarom rechtstreeks via stdin in.
+sudo -u "$CRON_USER" crontab -l 2>/dev/null \
+  | sed "s|$OLD_CRON_PATH|$NEW_CRON_PATH|g" \
+  | sudo -u "$CRON_USER" crontab -
 
 if crontab -l 2>/dev/null | grep -F "$NEW_CRON_PATH && php artisan schedule:run" > /dev/null; then
   echo "LET OP: cron voor $NEW_DOMAIN staat óók in de root-crontab — handmatig verwijderen om dubbele runs (en root-owned cachebestanden) te voorkomen."
