@@ -63,28 +63,24 @@ echo "### DOMEIN WIJZIGEN ###"
 echo "Van: $OLD_DOMAIN"
 echo "Naar: $NEW_DOMAIN"
 
-# Checks
-[ -d "$OLD_SITE_PATH" ] || { echo "Map bestaat niet: $OLD_SITE_PATH"; exit 1; }
-[ -f "$OLD_NGINX_CONF" ] || { echo "Nginx config bestaat niet: $OLD_NGINX_CONF"; exit 1; }
-[ -f "$OLD_PHPFPM_CONF" ] || { echo "PHP-FPM config bestaat niet: $OLD_PHPFPM_CONF"; exit 1; }
-
-if [ -e "$NEW_SITE_PATH" ]; then
-  echo "Nieuwe site map bestaat al: $NEW_SITE_PATH"
+# Checks — idempotent: sta hervatten toe wanneer een eerdere run de
+# verplaatsing al (deels) deed maar later strandde. De verplaatsingen en
+# config-bewerkingen hieronder slaan zichzelf over als ze al gebeurd zijn.
+if [ ! -d "$OLD_SITE_PATH" ] && [ ! -d "$NEW_SITE_PATH" ]; then
+  echo "Geen site map gevonden: noch $OLD_SITE_PATH noch $NEW_SITE_PATH"
   exit 1
 fi
-
-if [ -e "$NEW_NGINX_CONF" ]; then
-  echo "Nieuwe nginx config bestaat al: $NEW_NGINX_CONF"
-  exit 1
-fi
-
-if [ -e "$NEW_PHPFPM_CONF" ]; then
-  echo "Nieuwe PHP-FPM config bestaat al: $NEW_PHPFPM_CONF"
+if [ -d "$OLD_SITE_PATH" ] && [ -e "$NEW_SITE_PATH" ]; then
+  echo "Zowel oude als nieuwe site map bestaan al: $OLD_SITE_PATH en $NEW_SITE_PATH"
   exit 1
 fi
 
 echo "# SITE MAP VERPLAATSEN"
-mv "$OLD_SITE_PATH" "$NEW_SITE_PATH"
+if [ -d "$OLD_SITE_PATH" ]; then
+  mv "$OLD_SITE_PATH" "$NEW_SITE_PATH"
+else
+  echo "Al verplaatst (resume): $NEW_SITE_PATH"
+fi
 
 echo "# SYMLINKS BIJWERKEN"
 while IFS= read -r -d '' link; do
@@ -97,13 +93,25 @@ while IFS= read -r -d '' link; do
 done < <(find "$NEW_SITE_PATH" -type l -print0)
 
 echo "# NGINX CONFIG"
-mv "$OLD_NGINX_CONF" "$NEW_NGINX_CONF"
+if [ -f "$OLD_NGINX_CONF" ]; then
+  mv "$OLD_NGINX_CONF" "$NEW_NGINX_CONF"
+fi
+if [ ! -f "$NEW_NGINX_CONF" ]; then
+  echo "FOUT: nginx config ontbreekt: $NEW_NGINX_CONF"
+  exit 1
+fi
 sed -i "s|server_name .*;|server_name $NEW_SERVER_NAME;|g" "$NEW_NGINX_CONF"
 sed -i "s|/srv/www/sites/$OLD_SITE_DIR/public|/srv/www/sites/$NEW_SITE_DIR/public|g" "$NEW_NGINX_CONF"
 sed -i "s|/etc/dehydrated/certs/$OLD_DOMAIN/|/etc/dehydrated/certs/$NEW_DOMAIN/|g" "$NEW_NGINX_CONF"
 
 echo "# PHP-FPM CONFIG"
-mv "$OLD_PHPFPM_CONF" "$NEW_PHPFPM_CONF"
+if [ -f "$OLD_PHPFPM_CONF" ]; then
+  mv "$OLD_PHPFPM_CONF" "$NEW_PHPFPM_CONF"
+fi
+if [ ! -f "$NEW_PHPFPM_CONF" ]; then
+  echo "FOUT: PHP-FPM config ontbreekt: $NEW_PHPFPM_CONF"
+  exit 1
+fi
 sed -i "s|/srv/www/sites/$OLD_SITE_DIR|/srv/www/sites/$NEW_SITE_DIR|g" "$NEW_PHPFPM_CONF"
 
 echo "# DEHYDRATED DOMAINS"
