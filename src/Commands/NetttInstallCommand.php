@@ -31,10 +31,6 @@ final class NetttInstallCommand extends Command
 
     private const STATAMIC_CMS_PACKAGE = 'statamic/cms';
 
-    private const LARAVEL_PAO_PACKAGE = 'laravel/pao';
-
-    private const LARAVEL_FRAMEWORK_PACKAGE = 'laravel/framework';
-
     protected $signature = 'nettt:install
         {--force : Skip confirmation prompts}
         {--keep-backups : Keep backup copies of removed files}
@@ -59,7 +55,6 @@ final class NetttInstallCommand extends Command
         $this->newLine();
 
         $this->suggestLaravelBoost($isStatamic);
-        $this->installPao();
 
         $existingFiles = $this->getExistingFiles($strategy->getFilesToRemove());
         $existingDirectories = $this->getExistingDirectories($strategy->getDirectoriesToRemove());
@@ -195,66 +190,6 @@ final class NetttInstallCommand extends Command
 
         $this->suggestSkillsInstall();
         $this->newLine();
-    }
-
-    private function installPao(): void
-    {
-        if (! app()->environment('local')) {
-            return;
-        }
-
-        if (PackageHelper::isInstalled(self::LARAVEL_PAO_PACKAGE)) {
-            return;
-        }
-
-        if (! $this->paoIsSupported()) {
-            return;
-        }
-
-        note('Laravel PAO is not installed.');
-        $this->line('  Laravel PAO compacts the output of test and analysis tools into JSON');
-        $this->line('  for AI agents, saving tokens when Claude runs:');
-        $this->line('  - Pest, PHPUnit and Paratest');
-        $this->line('  - PHPStan and Rector');
-        $this->line('  - Laravel Artisan');
-        $this->newLine();
-
-        $shouldInstall = $this->option('force') || confirm(
-            label: 'Would you like to install Laravel PAO?',
-            hint: 'composer require laravel/pao --dev'
-        );
-
-        if (! $shouldInstall) {
-            return;
-        }
-
-        $result = spin(
-            callback: fn () => Process::path(base_path())->run('composer require laravel/pao --dev'),
-            message: 'Installing Laravel PAO...'
-        );
-
-        if ($result->successful()) {
-            info('Laravel PAO installed successfully.');
-            $this->newLine();
-
-            return;
-        }
-
-        error('Failed to install Laravel PAO.');
-        $this->line($result->errorOutput());
-        $this->newLine();
-    }
-
-    private function paoIsSupported(): bool
-    {
-        if (PHP_VERSION_ID < 80300) {
-            return false;
-        }
-
-        $frameworkVersion = PackageHelper::getVersion(self::LARAVEL_FRAMEWORK_PACKAGE);
-
-        return $frameworkVersion !== null
-            && version_compare($frameworkVersion, '12.0.0', '>=');
     }
 
     private function installStatamicMcp(): void
