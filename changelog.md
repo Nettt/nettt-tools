@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-06-05
+
+- AI-tooling
+    - `nettt:install` biedt voortaan aan om `laravel/pao` te installeren (als dev-dependency), net zoals het dat al voor Laravel Boost doet; deze tool comprimeert de uitvoer van test- en analysetools (Pest, PHPUnit, PHPStan, Rector en Artisan) tot compacte JSON wanneer een AI-agent ze draait, wat veel tokens bespaart
+    - De suggestie verschijnt alleen op projecten met PHP 8.3+ en Laravel 12+ (de vereisten van de tool); op oudere projecten wordt het stil overgeslagen en een mislukte installatie breekt de setup nooit af
+
 ## 2026-06-02
 
 - AI-skills
