@@ -56,8 +56,10 @@ This skill bundles the `gitdeploy.sh` script and uses it to collect all changes 
    ```bash
    bash .ai/skills/nettt-vm05-gitdeploy/scripts/gitdeploy.sh <release-tag>
    ```
-3. The script creates a `deploy/` directory in the current working directory containing:
-   - All changed/added files (directory structure preserved)
+3. As part of the run, the script first builds the frontend locally (`npm ci`/`npm install` + `npm run build`) so the compiled assets can be uploaded too. vm05 struggles with recent npm versions, so the build happens locally and the output ships with the bundle. The build is skipped automatically when there is no `package.json` or no `"build"` script, and can be disabled with `GITDEPLOY_BUILD=0`.
+4. The script creates a `deploy/` directory in the current working directory containing:
+   - All changed/added files since the release (directory structure preserved)
+   - The frontend build output (see "Important notes" below), even though it is usually git-ignored
    - `deleted.txt` with deleted paths (to remove manually via FTP)
    - `renames.txt` with renamed files (old paths remain on the server)
 
@@ -69,6 +71,10 @@ This skill bundles the `gitdeploy.sh` script and uses it to collect all changes 
 
 ## Important notes
 
+- **Frontend build output is included.** Since vm05 cannot run recent npm versions, the script builds locally and copies the result into the bundle even though it is usually git-ignored (so it never shows up in the `git diff`). Two mechanisms cover the common stacks, configurable at the top of `scripts/gitdeploy.sh`:
+  - `BUILD_OUTPUT_DIRS` (default `public/build`) — copied **in full**. Vite uses content-hashed filenames and only rewrites changed chunks, so the whole directory has to ship to keep the `manifest.json` and every referenced asset complete.
+  - `BUILD_SCAN_DIR` (default `public`) — after the build, any file in here that is newer than the build marker is added too. This catches Laravel Mix output (`public/css`, `public/js`, `public/mix-manifest.json`) and similar setups without a single self-contained output directory.
+  - Set `GITDEPLOY_BUILD=0` to skip the build entirely (e.g. for a backend-only change).
 - The script automatically clears the `deploy/` directory if it already exists.
 - Deleted and renamed files are **not** automatically removed on the server — they are only reported in `deleted.txt` / `renames.txt`.
 - Always run the script from the project root, not from a subdirectory.
