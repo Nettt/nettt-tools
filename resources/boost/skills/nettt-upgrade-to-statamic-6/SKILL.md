@@ -139,6 +139,24 @@ Update `config/cache.php` if using `statamic` driver:
 'driver' => 'file',
 ```
 
+#### 3.4 View Config Allowlist (REQUIRED)
+Statamic 6 introduces a new `view_config_allowlist` key in `config/statamic/system.php`. If it is missing, releases break with many errors. Add it (and verify which keys the project actually needs):
+```php
+'view_config_allowlist' => [
+    '@default',
+    'cookie-consent',
+    'nettt',
+],
+```
+
+#### 3.5 Verify Default Statamic Configs
+Statamic 6 ships new/changed default config files and keys. **Compare every file in `config/statamic/` against the framework defaults** and make sure all new keys are present — do not assume the old config is complete. Pull the upstream defaults for reference:
+```bash
+# Inspect the published defaults that ship with the installed Statamic version
+ls vendor/statamic/cms/config/
+```
+Diff each project config against `vendor/statamic/cms/config/<file>.php` and add any newly introduced keys (such as `view_config_allowlist` in `system.php`). Missing keys are a common source of release errors.
+
 ### Phase 4: Globals Migration
 
 #### Single-site installs
@@ -284,6 +302,10 @@ document.addEventListener('statamic:csrf.replaced', callback);
 ### Phase 8: Vue 3 Migration (if applicable)
 
 If you have custom Control Panel Vue components, follow this comprehensive migration guide.
+
+> **REQUIRED READING:** Statamic 6 upgrades the Control Panel from Vue 2 to Vue 3. We maintain several custom fieldtypes/components that frequently break under this change, so **always read the official guide before touching custom Vue code**: <https://statamic.dev/getting-started/upgrade-guide/vue-2-to-3>
+>
+> Work through it alongside the steps below — it covers the breaking changes (global API, `$emit`/`v-model` syntax, filters removal, `slot`/`slot-scope` → `v-slot`, component renames) that cause our custom fields to stop working. Cross-check every custom component against it; the steps in this phase are a summary, not a replacement.
 
 #### 8.1 Check for Custom Vue Components
 
