@@ -1,11 +1,13 @@
 ---
 name: nettt-release
-description: Creates a new major, minor, or bugfix release using git-flow style branching. Creates visible merge commits for proper branch visualization in tools like Sourcetree.
+description: Creates a new major, minor, or bugfix release using git-flow style branching. Enforces a mandatory pre-release quality gate (update dependencies, build, test) before anything is merged to main. Creates visible merge commits for proper branch visualization in tools like Sourcetree.
 ---
 
 # Nettt Release Workflow (Git-Flow Style)
 
 Execute the following steps when this skill is invoked. This workflow creates proper merge commits for visible branching in git visualization tools.
+
+**Hard rule:** nothing reaches `main` unless the mandatory quality gate in **Step 4** passes completely. Dependencies must be up to date, the build must succeed, and the full test suite must be green. If any part of the gate fails, the workflow stops before a release branch is even created.
 
 ## Step 1: Determine the release type
 
@@ -40,10 +42,88 @@ If the user provided the release type in their command (e.g., `/nettt-release mi
 4. Run `git status` to check for any uncommitted changes
 5. If there are uncommitted files or changes:
    - Inform the user that there are pending changes
-   - Invoke the `/nettt-commit` skill to commit all changes first don't ask for permission just use it
+   - Invoke the `/nettt-commit` skill to commit all changes first — don't ask for permission, just use it
    - Wait for the commit to complete before continuing
 
-## Step 4: Create a release branch
+## Step 4: Mandatory pre-release quality gate
+
+This step is **mandatory and blocking**. Run it on `develop`, in the exact order below.
+
+**Failure handling (forced):** if ANY command in this step exits non-zero, STOP the entire workflow immediately:
+
+- Do **not** create a release branch.
+- Do **not** merge to `main`, do **not** tag, do **not** push.
+- Do **not** commit anything. Leave the changed dependency/lock files in the working tree exactly as they are so the user can inspect and fix them.
+- Report precisely which sub-step failed, including the relevant command output.
+
+Updates stay **within the existing version constraints** — never bump majors or edit `composer.json` / `package.json` constraints automatically.
+
+### 4a. Update Composer dependencies (within constraints)
+
+Every Nettt project uses Composer, so this always runs:
+
+```bash
+composer update --no-interaction --ansi
+```
+
+A non-zero exit (e.g. a dependency conflict) aborts the release.
+
+### 4b. Update npm dependencies (within constraints), if applicable
+
+Only run this if `package.json` exists in the project root. Detect the JS package manager by lockfile and use the matching commands:
+
+- `package-lock.json` → `npm install` then `npm update`
+- `yarn.lock` → `yarn install` then `yarn upgrade`
+- `pnpm-lock.yaml` → `pnpm install` then `pnpm update`
+- `bun.lockb` → `bun install` then `bun update`
+
+If there is no `package.json`, skip this sub-step (this is **not** a failure).
+
+### 4c. Build the front-end assets, if a build script exists
+
+If `package.json` defines a `build` script, run it with the detected package manager:
+
+- npm → `npm run build`
+- yarn → `yarn build`
+- pnpm → `pnpm build`
+- bun → `bun run build`
+
+If there is no `build` script, skip (not a failure). A non-zero exit here aborts the release.
+
+### 4d. Clear Laravel caches (if `artisan` exists)
+
+If `artisan` exists in the project root:
+
+```bash
+php artisan optimize:clear
+```
+
+This prevents stale cached config/routes from hiding problems during the test run. Skip silently if there is no `artisan` file.
+
+### 4e. Run the full test suite
+
+Detect the test runner and run the whole suite:
+
+- `vendor/bin/pest` exists → `./vendor/bin/pest`
+- else `vendor/bin/phpunit` exists → `./vendor/bin/phpunit`
+- else if `composer.json` defines a `test` script → `composer test`
+- else: **no test suite found**. Do not silently continue — a release must be tested. Stop, warn the user that no tests were found, and require an explicit confirmation before proceeding. Without that confirmation, abort the release.
+
+The full suite must be green. Any failing test aborts the release.
+
+### 4f. Commit the dependency updates
+
+Only reached if 4a–4e all passed.
+
+1. Run `git status` to check whether the updates changed any files (e.g. `composer.lock`, `package-lock.json`, built assets).
+2. If there are changes:
+   - Invoke the `/nettt-commit` skill to add a changelog entry and commit + push the dependency updates to `develop`. Don't ask for permission, just use it.
+   - Wait for it to complete before continuing.
+3. If there are no changes (everything was already up to date), continue without committing.
+
+Only once the gate is fully green and any updates are committed may the workflow proceed.
+
+## Step 5: Create a release branch
 
 1. Create and checkout the release branch from develop:
    ```bash
@@ -53,12 +133,12 @@ If the user provided the release type in their command (e.g., `/nettt-release mi
 
 2. This branch is where any last-minute release preparations can be made
 
-## Step 5: Prune remote tracking branches
+## Step 6: Prune remote tracking branches
 
 1. Clean up stale remote tracking branches: `git fetch --prune`
 2. **Never** ask the user about keeping/deleting other local branches — leave them untouched.
 
-## Step 6: Merge release branch into main (with merge commit)
+## Step 7: Merge release branch into main (with merge commit)
 
 1. Checkout main: `git checkout main`
 2. Pull latest: `git pull origin main`
@@ -68,7 +148,7 @@ If the user provided the release type in their command (e.g., `/nettt-release mi
    ```
    Example: `git merge --no-ff release/v1.12.0 -m "Merge branch 'release/v1.12.0'"`
 
-## Step 7: Create the release tag on main
+## Step 8: Create the release tag on main
 
 1. Create an annotated tag on main:
    ```bash
@@ -76,7 +156,7 @@ If the user provided the release type in their command (e.g., `/nettt-release mi
    ```
    Example with prefix: `git tag -a v1.12.0 -m "Release v1.12.0"`
 
-## Step 8: Merge tag back into develop (with merge commit)
+## Step 9: Merge tag back into develop (with merge commit)
 
 1. Checkout develop: `git checkout develop`
 2. Merge the tag with `--no-ff` to create a merge commit:
@@ -85,28 +165,31 @@ If the user provided the release type in their command (e.g., `/nettt-release mi
    ```
    Example: `git merge --no-ff v1.12.0 -m "Merge tag 'v1.12.0' into develop"`
 
-## Step 9: Delete the release branch
+## Step 10: Delete the release branch
 
 1. Delete the local release branch:
    ```bash
    git branch -d release/<version>
    ```
 
-## Step 10: Push everything to remote
+## Step 11: Push everything to remote
 
 1. Push main with the merge commit: `git push origin main`
 2. Push the tag: `git push origin <tag>`
 3. Push develop with the merge commit: `git push origin develop`
 
-## Step 11: Confirm the release
+## Step 12: Confirm the release
 
 Report to the user:
 - The new version number
+- A short summary of the quality gate result (dependencies updated, build OK, tests green)
 - Confirmation that the release was pushed successfully
 - Note that proper merge commits were created for branch visualization
 
 ## Important notes
 
+- The **Step 4 quality gate is non-negotiable**: dependencies updated within constraints, build green, tests green. If it fails, the release never reaches main and nothing is committed.
+- Dependency updates stay **within existing constraints** — never auto-bump majors or rewrite `composer.json` / `package.json` constraints.
 - Always use `--no-ff` for merges to create merge commits (this creates the visible branching)
 - Always use semantic versioning (MAJOR.MINOR.PATCH)
 - Detect the version prefix convention from existing tags
