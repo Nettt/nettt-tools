@@ -5,6 +5,7 @@
 - AI-skills
     - De release-skill (`nettt-release`) controleert nu vóór elke release verplicht of alle dependencies bijgewerkt zijn, de build slaagt en alle tests groen zijn; faalt een van deze controles, dan wordt er niets naar productie gezet
     - De vm05-deploy-skill (`nettt-vm05-gitdeploy`) bouwt de frontend nu lokaal en neemt de gecompileerde assets automatisch mee in de deploy-bundel, zodat sites op vm05 niet afhankelijk zijn van de npm-versie op de server
+    - Nieuwe skill `nettt-sync-to-local` die een project lokaal volledig gelijktrekt met productie: openstaand werk wordt gecommit, alle dependencies bijgewerkt en gebouwd, en de productiedata (database/content, optioneel de bestanden) opgehaald naar de lokale omgeving
 
 ## 2026-06-02
 
