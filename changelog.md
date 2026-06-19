@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-06-19
+
+- AI-skills
+    - Nieuwe skill `nettt-xd-to-md` die uit een Adobe XD developer-link automatisch een compleet stijldocument genereert: typografie in rem (1rem = 16px, met afronding naar even px), HEX-kleurenpalet, border-radius, schaduwen, spacing/grid, lettertype-licenties, een blok-inventarisatie tegen de statamicstarter en Tailwind v4-advies (Nettt `ttt-` kleurconventie); alle bronassets (artboards, thumbnails en afbeeldingen, met beschrijvende namen) worden lokaal gearchiveerd
+
 ## 2026-06-17
 
 - AI-skills
