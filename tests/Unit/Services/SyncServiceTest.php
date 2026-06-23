@@ -256,6 +256,62 @@ it('pull on Statamic checks remote content paths when content sync is selected',
 
 /*
 |--------------------------------------------------------------------------
+| Pull — direct (non-interactive)
+|--------------------------------------------------------------------------
+*/
+
+it('pullDirect runs the selected targets without any prompts', function () {
+    Prompt::fake();
+
+    $strategy = happyStrategy();
+    $strategy->shouldReceive('pullDatabase')->once()->andReturn(0);
+    $strategy->shouldReceive('pullAssets')->once()->with(ProjectType::Laravel)->andReturn(0);
+
+    $choices = ['database' => true, 'content' => false, 'files' => true];
+
+    expect((new SyncService($strategy))->pullDirect(ProjectType::Laravel, $choices))->toBe(0);
+});
+
+it('pullDirect cancels when nothing is selected', function () {
+    Prompt::fake();
+
+    $strategy = happyStrategy();
+    $strategy->shouldNotReceive('pullDatabase');
+    $strategy->shouldNotReceive('pullAssets');
+
+    $choices = ['database' => false, 'content' => false, 'files' => false];
+
+    expect((new SyncService($strategy))->pullDirect(ProjectType::Laravel, $choices))->toBe(0);
+    Prompt::assertOutputContains('Nothing selected.');
+});
+
+it('pullDirect stops on failed preflight without syncing', function () {
+    Prompt::fake();
+
+    $strategy = happyStrategy();
+    $strategy->shouldReceive('remoteDatabaseExists')->andReturn(false);
+    $strategy->shouldNotReceive('pullDatabase');
+
+    $choices = ['database' => true, 'content' => false, 'files' => false];
+
+    expect((new SyncService($strategy))->pullDirect(ProjectType::Laravel, $choices))->toBe(1);
+    Prompt::assertOutputContains('Remote database not found.');
+});
+
+it('pullDirect pulls Statamic flat-file content', function () {
+    Prompt::fake();
+
+    $strategy = happyStrategy();
+    $strategy->shouldReceive('pullStatamicContent')->once()->andReturn(0);
+    $strategy->shouldNotReceive('pullDatabase');
+
+    $choices = ['database' => false, 'content' => true, 'files' => false];
+
+    expect((new SyncService($strategy))->pullDirect(ProjectType::Statamic, $choices))->toBe(0);
+});
+
+/*
+|--------------------------------------------------------------------------
 | Push — CONFIRM gate
 |--------------------------------------------------------------------------
 */

@@ -10,6 +10,7 @@ use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\ServiceProvider;
 use Nettt\NetttTools\Commands\NetttInstallCommand;
+use Nettt\NetttTools\Commands\NetttPullCommand;
 use Nettt\NetttTools\Commands\NetttStartCommand;
 use Nettt\NetttTools\Commands\NetttTestMailCommand;
 use Nettt\NetttTools\Commands\NetttUpdateCommand;
@@ -65,6 +66,7 @@ final class NetttToolsServiceProvider extends ServiceProvider
                 NetttInstallCommand::class,
                 NetttStartCommand::class,
                 NetttUpdateCommand::class,
+                NetttPullCommand::class,
                 // VM06 server management
                 NetttVm06NewSiteCommand::class,
                 NetttVm06ChangeDomainCommand::class,

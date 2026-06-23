@@ -53,6 +53,43 @@ final class SyncService
             return 1;
         }
 
+        return $this->runPull($type, $choices);
+    }
+
+    /**
+     * Non-interactive pull. Skips the confirmation and per-target prompts so it
+     * can run from scripts, skills, or non-TTY environments.
+     *
+     * @param  array{database: bool, content: bool, files: bool}  $choices
+     */
+    public function pullDirect(ProjectType $type, array $choices): int
+    {
+        if (! $this->validateEnvironment()) {
+            return 1;
+        }
+
+        if (! $this->validateConnection()) {
+            return 1;
+        }
+
+        if (! $choices['database'] && ! $choices['content'] && ! $choices['files']) {
+            warning('Nothing selected. Pull cancelled.');
+
+            return 0;
+        }
+
+        if (! $this->preflightPull($type, $choices)) {
+            return 1;
+        }
+
+        return $this->runPull($type, $choices);
+    }
+
+    /**
+     * @param  array{database: bool, content: bool, files: bool}  $choices
+     */
+    private function runPull(ProjectType $type, array $choices): int
+    {
         if ($choices['database']) {
             $dbResult = $this->strategy->pullDatabase();
 
