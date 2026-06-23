@@ -98,25 +98,24 @@ Then **ask the user** whether to also sync the **files**:
 - **Laravel** → `storage/app/public`.
 - **Statamic** → `public/assets` (media).
 
-Run the pull through the **existing** `nettt:start` tooling — this skill adds no new command of its own:
+Run the pull through the **direct** `nettt:pull` command. It is non-interactive (no menu, no confirmation prompts), so it works from any shell — including this session — and only stops on errors:
 
 ```bash
-php artisan nettt:start
+php artisan nettt:pull {target}
 ```
 
-Choose **"Pull content/database from production"** and answer the prompts with the choices gathered above:
+Pick `{target}` from the choices gathered above:
 
-- Confirm the pull → **yes**.
-- Database (Laravel) / flat-file content (Statamic) → **yes** (always).
-- Files → the user's answer.
+| Project | Files? | Command |
+|---|---|---|
+| Laravel | yes | `php artisan nettt:pull all` (database + `storage/app/public`) |
+| Laravel | no | `php artisan nettt:pull database` |
+| Statamic | yes | `php artisan nettt:pull all` (flat-file content + `public/assets`) |
+| Statamic | no | `php artisan nettt:pull content` |
 
-`nettt:start` then runs its own pre-flight checks, pulls the data, and automatically invalidates the local cache afterwards (`cache:clear`, `view:clear`, and `statamic:stache:clear` for Statamic).
+`nettt:pull all` automatically pulls the right set for the detected project type (Laravel → database + files; Statamic → content + files). The command runs its own pre-flight checks, pulls the data, and afterwards invalidates the local cache (`cache:clear`, `view:clear`, and `statamic:stache:clear` for Statamic).
 
-**Interactivity:** `nettt:start` uses an interactive menu (Laravel Prompts). Without a TTY it falls back to defaults and the pull confirmation defaults to *no*, so it cannot be answered from a non-interactive shell. Run it in-session so the prompts are answered live and pick the choices above:
-
-```
-! php artisan nettt:start
-```
+> The interactive `nettt:start` → "Pull content/database from production" menu still exists and does the same thing, but it needs a live TTY. Prefer `nettt:pull` here so the workflow runs end-to-end without manual prompts.
 
 ## Step 6: Finalize
 

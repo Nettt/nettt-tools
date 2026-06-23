@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-06-23
+
+- Sync
+    - Nieuw direct commando `nettt:pull` dat content, bestanden en/of database in één keer van productie naar lokaal haalt, zonder interactief menu of bevestigingsvragen — werkt daardoor ook vanuit scripts, skills en non-TTY-shells. Zonder argument (`nettt:pull all`) wordt automatisch de juiste set voor het projecttype opgehaald (Laravel: database + bestanden, Statamic: flat-file content + bestanden); met `nettt:pull database|content|files` kun je het beperken tot één onderdeel
+    - De skill `nettt-sync-to-local` gebruikt nu dit directe `nettt:pull`-commando in plaats van het interactieve `nettt:start`-menu, zodat de volledige sync end-to-end zonder handmatige prompts verloopt
+
 ## 2026-06-19
 
 - AI-skills
