@@ -4,9 +4,12 @@ description: Interview the user relentlessly about a plan or design to turn a ro
 license: MIT
 metadata:
     author: Nettt
+    source: https://github.com/mattpocock/skills/blob/main/skills/productivity/grilling/SKILL.md
 ---
 
 # Nettt Grill Me
+
+> Based on [mattpocock/skills — productivity/grilling](https://github.com/mattpocock/skills/blob/main/skills/productivity/grilling/SKILL.md).
 
 Interview me relentlessly about every aspect of this plan until we reach a shared understanding. Walk down each branch of the design tree, resolving dependencies between decisions one-by-one. For each question, provide your recommended answer.
 
