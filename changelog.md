@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-06-26
+
+- AI-skills
+    - Nieuwe skill `nettt-code-quality-and-security` die een Laravel- of Statamic-project volledig read-only doorlicht op beveiligingsproblemen, bugs, dead code en verbeterpunten, de complete quality gate als basismeting draait en alle bevindingen bundelt in één Nederlands beoordelingsrapport met exacte vindplaatsen
+    - Nieuwe skill `nettt-grill-me` die een ruw plan of ontwerp vóór de bouw kritisch uitvraagt, vraag voor vraag, om tot het sterkst mogelijke plan te komen
+
 ## 2026-06-23
 
 - Sync
