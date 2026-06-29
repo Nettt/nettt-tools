@@ -20,6 +20,8 @@ final class EnvoyerService
 
     private const SERVER_CONNECT_AS = 'nettt';
 
+    private const COMPOSER_PATH = 'composer';
+
     public function __construct(
         private readonly string $token,
     ) {}
@@ -64,6 +66,25 @@ final class EnvoyerService
         return $this->put("projects/{$projectId}", $data, 'update project')['project'];
     }
 
+    /**
+     * Change only the monitor URL while preserving every other updatable
+     * project setting (deployment retention and composer flags), so a domain
+     * change never silently resets them.
+     */
+    public function updateProjectMonitor(int $projectId, string $monitorUrl): array
+    {
+        $project = $this->getProject($projectId);
+
+        return $this->updateProject($projectId, [
+            'name' => $project['name'],
+            'retain_deployments' => $project['retain_deployments'] ?? 4,
+            'monitor' => $monitorUrl,
+            'composer' => $project['composer'] ?? true,
+            'composer_dev' => $project['composer_dev'] ?? true,
+            'composer_quiet' => $project['composer_quiet'] ?? false,
+        ]);
+    }
+
     public function updateProjectSource(int $projectId, array $data): void
     {
         $this->put("projects/{$projectId}/source", $data, 'update project source');
@@ -79,6 +100,7 @@ final class EnvoyerService
             'phpVersion' => $phpVersion,
             'receivesCodeDeployments' => true,
             'deploymentPath' => $deploymentPath,
+            'composerPath' => self::COMPOSER_PATH,
         ], 'add server')['server'] ?? [];
 
         $this->assertId($server, 'add server');
@@ -133,6 +155,30 @@ final class EnvoyerService
             $data,
             'update server',
         );
+    }
+
+    /**
+     * Change only the deployment path while preserving every other server
+     * setting. Envoyer treats a server update as a full replace (same payload
+     * as create), so any field that is not sent reverts to its default. We
+     * therefore read the current server and re-send all of its values,
+     * forcing the composer path to the expected default.
+     */
+    public function updateServerDeploymentPath(int $projectId, int $serverId, string $newPath): void
+    {
+        $server = $this->getServer($projectId, $serverId);
+
+        $this->updateServer($projectId, $serverId, [
+            'name' => $server['name'],
+            'connectAs' => $server['connect_as'],
+            'host' => $server['ip_address'],
+            'port' => $server['port'],
+            'phpVersion' => $server['php_version'],
+            'receivesCodeDeployments' => $server['receives_code_deployments'],
+            'restartFpm' => $server['should_restart_fpm'],
+            'composerPath' => self::COMPOSER_PATH,
+            'deploymentPath' => $newPath,
+        ]);
     }
 
     public function createDeploymentHooks(int $projectId, int $serverId): void

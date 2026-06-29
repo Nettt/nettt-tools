@@ -142,6 +142,43 @@ The four shell scripts in `resources/vm06/` (`addsite.sh`, `change-domain.sh`, `
 - The publish command uses a hardcoded `vm06.nettt.nl` / port `22222` / user `nettt` — not `NETTT_REMOTE_*` — so it works regardless of the host project's remote config.
 - Run the publish command after **every** package update that bumps any of the four scripts. If you forget, the artisan vm06 commands will keep executing the older version that's still on the server.
 
+## Bundled Skills
+
+The package ships AI skills in `resources/boost/skills/`. They are published into consumer projects (under `.ai/skills/` / boost) by `SkillsPublisher` and are invoked there with `/<skill-name>`. Each skill is a directory containing a `SKILL.md` (YAML frontmatter + instructions) plus any supporting files. Keep the directory name identical to the `name:` in the frontmatter.
+
+### Nettt-authored skills
+
+| Skill | Purpose |
+|---|---|
+| `nettt-add-todo` | Create a todo for the current project (writes into `prompts/todo/`). |
+| `nettt-code-quality-and-security` | Read-only code-quality + security audit. Fans out parallel subagents, runs the full quality gate (Larastan/PHPStan, composer/npm audit, Rector dry-run, Pint, Pest) and writes one bundled Dutch report into `prompts/todo/`. Never changes code. |
+| `nettt-commit` | Commit workflow — add a changelog entry, commit all changes, push to remote. |
+| `nettt-cookie-consent` | Install the Nettt cookie-consent popup (Google Consent Mode v2, per-locale legal defaults, Alpine.js, NL/DE/EN/FR) in Statamic/Laravel/static projects. |
+| `nettt-documentation` | Generate comprehensive developer documentation for a project. Uses multiple agents; client overview + developer detail per module. |
+| `nettt-fix-errors` | Fetch live errors for the current project from the Nettt Errors MCP, plan fixes as todos, execute chosen fixes with tests, offer to commit/release. |
+| `nettt-fix-writing-style` | Audit/rewrite Dutch (and Limburgs) prose to the Nettt house style and strip AI tells (em-dashes, curly quotes, emoji, AI phrasing). |
+| `nettt-grill-me` | Interview the user relentlessly to harden a plan/design before building. |
+| `nettt-offer` | Generate website/custom-application offers (Dutch default, English supported). |
+| `nettt-php-guidelines` | Nettt-specific PHP/Laravel conventions that extend the Spatie guidelines. |
+| `nettt-release` | Git-flow style release (major/minor/bugfix) with a mandatory pre-release quality gate and visible merge commits. |
+| `nettt-sync-to-local` | Bring the local environment fully in sync with production (commit pending work, update + build deps, pull DB/content/files). |
+| `nettt-upgrade-to-laravel-13` | Phased, validated Laravel 12 → 13 upgrade with rollback. |
+| `nettt-upgrade-to-statamic-6` | Phased, validated Statamic 5 → 6 upgrade with rollback. |
+| `nettt-vm05-gitdeploy` | Collect all changes since the latest release into a `/deploy` directory for FTP upload. |
+| `nettt-wcag21-aa` | Install WCAG 2.1 AA accessibility techniques (contrast/font toggles, skip-link, focus styles, ARIA) on Alpine.js, plus a static contrast-checker and manual checklist. |
+| `nettt-xd-to-md` | Turn an Adobe XD developer/spec link into a complete Markdown style document and archive all source assets. |
+
+### Externally-sourced skills
+
+These mirror upstream repositories — edit upstream, then re-sync (see *Updating Bundled Skills from Upstream*). Do not hand-edit them locally except to keep the `name:` in sync with the directory.
+
+| Skill | Source |
+|---|---|
+| `agent-browser` | `vercel-labs/agent-browser` |
+| `frontend-design` | `anthropics/skills` |
+| `spatie-laravel-php-standards` | `spatie/boost-spatie-guidelines` |
+| `nettt-grill-me` | Based on [`mattpocock/skills` — productivity/grilling](https://github.com/mattpocock/skills/blob/main/skills/productivity/grilling/SKILL.md); adapted as a Nettt skill (kept in this repo, not auto-synced). |
+
 ## Updating Bundled Skills from Upstream
 
 Some skills in `resources/boost/skills/` are sourced from external repositories. To update them, fetch all files from the upstream repo and overwrite the local copies.
