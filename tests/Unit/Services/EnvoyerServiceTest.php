@@ -62,7 +62,67 @@ it('adds a server with vm06 defaults', function () {
             && $request['port'] === '22222'
             && $request['connectAs'] === 'nettt'
             && $request['deploymentPath'] === '/srv/www/sites/test.n3ttt.nl'
-            && $request['phpVersion'] === 'php85';
+            && $request['phpVersion'] === 'php85'
+            && $request['composerPath'] === 'composer';
+    });
+});
+
+it('updates a server deployment path while preserving all other settings', function () {
+    Http::fake([
+        'envoyer.io/api/projects/42/servers/99' => Http::response(['server' => [
+            'id' => 99,
+            'name' => 'VM06',
+            'connect_as' => 'nettt',
+            'ip_address' => 'vm06.nettt.nl',
+            'port' => '22222',
+            'php_version' => 'php85',
+            'receives_code_deployments' => true,
+            'should_restart_fpm' => true,
+            'deployment_path' => '/srv/www/sites/old.n3ttt.nl',
+            'composer_path' => 'composer',
+        ]]),
+    ]);
+
+    $this->service->updateServerDeploymentPath(42, 99, '/srv/www/sites/new.be');
+
+    Http::assertSent(function ($request) {
+        return $request->method() === 'PUT'
+            && str_ends_with($request->url(), '/projects/42/servers/99')
+            && $request['deploymentPath'] === '/srv/www/sites/new.be'
+            && $request['name'] === 'VM06'
+            && $request['connectAs'] === 'nettt'
+            && $request['host'] === 'vm06.nettt.nl'
+            && $request['port'] === '22222'
+            && $request['phpVersion'] === 'php85'
+            && $request['receivesCodeDeployments'] === true
+            && $request['restartFpm'] === true
+            && $request['composerPath'] === 'composer';
+    });
+});
+
+it('updates the project monitor while preserving composer settings', function () {
+    Http::fake([
+        'envoyer.io/api/projects/42' => Http::response(['project' => [
+            'id' => 42,
+            'name' => 'my-project',
+            'retain_deployments' => 4,
+            'composer' => true,
+            'composer_dev' => true,
+            'composer_quiet' => false,
+        ]]),
+    ]);
+
+    $this->service->updateProjectMonitor(42, 'https://new.be');
+
+    Http::assertSent(function ($request) {
+        return $request->method() === 'PUT'
+            && str_ends_with($request->url(), '/projects/42')
+            && $request['name'] === 'my-project'
+            && $request['monitor'] === 'https://new.be'
+            && $request['retain_deployments'] === 4
+            && $request['composer'] === true
+            && $request['composer_dev'] === true
+            && $request['composer_quiet'] === false;
     });
 });
 

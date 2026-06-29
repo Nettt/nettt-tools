@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-06-29
+
+- Probleem opgelost waarbij bij het wijzigen van een domeinnaam de serverinstellingen in Envoyer (waaronder het composer-pad) konden worden teruggezet naar standaardwaarden; alle bestaande instellingen blijven nu behouden en het composer-pad wordt zowel bij installatie als bij wijzigingen correct gezet
+
 ## 2026-06-26
 
 - AI-skills

@@ -374,15 +374,7 @@ final class NetttVm06ChangeDomainCommand extends Command
         if (! $this->state->isCompleted(Vm06SiteState::STEP_ENVOYER_PATH_UPDATED)) {
             try {
                 info('Updating deployment path...');
-                $envoyer->updateServer($project['id'], $server['id'], [
-                    'name' => $server['name'],
-                    'connectAs' => $server['connect_as'],
-                    'host' => $server['ip_address'],
-                    'port' => $server['port'],
-                    'phpVersion' => $server['php_version'],
-                    'receivesCodeDeployments' => $server['receives_code_deployments'],
-                    'deploymentPath' => $newPath,
-                ]);
+                $envoyer->updateServerDeploymentPath((int) $project['id'], (int) $server['id'], $newPath);
                 $this->state->markCompleted(Vm06SiteState::STEP_ENVOYER_PATH_UPDATED);
                 $this->line("  ✓ Deployment path: {$newPath}");
             } catch (EnvoyerApiException $e) {
@@ -403,10 +395,7 @@ final class NetttVm06ChangeDomainCommand extends Command
 
         try {
             info('Updating monitor URL...');
-            $envoyer->updateProject($project['id'], [
-                'name' => $project['name'],
-                'monitor' => "https://{$newDomain}",
-            ]);
+            $envoyer->updateProjectMonitor((int) $project['id'], "https://{$newDomain}");
             $this->state->markCompleted(Vm06SiteState::STEP_ENVOYER_MONITOR_UPDATED);
             $this->line("  ✓ Monitor URL: https://{$newDomain}");
         } catch (EnvoyerApiException $e) {
