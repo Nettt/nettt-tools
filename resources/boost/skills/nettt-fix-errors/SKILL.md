@@ -25,10 +25,17 @@ This skill is the end-to-end workflow for resolving live production errors in a 
 
 ## Step 2: Fetch the errors
 
-1. Call `mcp__claude_ai_Nettt_Errors__list-projects` to verify the project has errors registered.
-2. Call `mcp__claude_ai_Nettt_Errors__list-errors` with the project name to retrieve open errors.
-3. For each error worth fixing, call `mcp__claude_ai_Nettt_Errors__get-error` with its id to obtain the full stack trace and context.
-4. If there are no open errors, report this to the user and stop.
+All tools in this skill live on the **Nettt Errors** MCP server. Reference them by their short names (`list-projects`, `list-errors`, `search-errors`, `get-error`, `mark-error-resolved`, `mark-error-archived`, `mark-project-errors-resolved`) — the full tool prefix depends on how the server is connected (e.g. `mcp__nettt-errors__…` locally, `mcp__claude_ai_Nettt_Errors__…` via a claude.ai connector). Match by intent, never hardcode a prefix.
+
+1. Call `list-projects` to verify the project has errors registered.
+2. Call `list-errors` with the project name to retrieve open errors. Errors are **bundled per issue**: daily rows of the same underlying bug are collapsed into one entry with a summed count, a first-seen date, and an `also: #…` list of sibling ids.
+3. For each error worth fixing, call `get-error` with its id to obtain the full stack trace and context. Pay attention to:
+   - The **Summary** block: environment, occurrences with first/last seen, the pre-extracted **first app frame**, runtime (`http`/`queue:Job`/`console:command`), and release commit when available.
+   - The **Previously Debugged** section: earlier resolutions of the same or a similar problem, including the resolution note that explains cause and fix. If present, start from that fix.
+4. When an error looks familiar, use `search-errors` (searches messages, files, and resolution notes across all statuses) to check whether it was debugged before and how.
+5. If there are no open errors, report this to the user and stop.
+
+Older server versions or old rows may lack the newer fields (Summary block, first app frame, notes) — degrade gracefully and fall back to the raw stack trace.
 
 ## Step 3: Plan fixes as todos
 
@@ -54,6 +61,14 @@ Present a short table to the user with, for each error:
 - Difficulty estimate: **easy** (single-file fix, obvious cause, low blast radius), **medium** (multi-file or unclear cause), **hard** (architectural change, external dependency, or risky)
 - One-sentence reasoning for the estimate
 - A recommendation flag for the easy ones
+
+Use the server's metadata in the estimate:
+
+- First app frame points into app code and the fix stays in one file → lean **easy**. No app frame at all (vendor-only trace) → at least **medium**.
+- A matching **Previously Debugged** note → likely **easy**: the cause is already known.
+- High occurrence count and an old first-seen date → prioritize; a single occurrence on staging → deprioritize or suggest archiving.
+- Check the **Release** commit: if the error predates the currently deployed release, verify it still occurs before diagnosing.
+- Errors sharing a `Related`/`also:` bundle or an obvious root cause → propose one combined fix.
 
 Then ask the user which errors to fix. Accept:
 
@@ -87,9 +102,10 @@ Before thinking about commit or release, close out the errors in the MCP.
    - Test(s) added
    - Proposed MCP action: **resolved**, **archived**, or **leave open**
 2. Ask the user whether the errors may be wrapped up via the MCP, using this logic:
-   - **Resolve all at once** — if every error from step 4 is fixed and tested, use bulk handling: sweep through all fixed ids in one pass and call `mcp__claude_ai_Nettt_Errors__mark-error-resolved` per id. Treat this as a single confirmation, not one per error.
+   - **Always pass a resolution note** when resolving: one or two sentences with the root cause, the fix, and the commit reference (`note` parameter on `mark-error-resolved`). Errors with a note are kept permanently and power the "Previously Debugged" hints on future similar errors — this is the team's debugging knowledge base.
+   - **Resolve all at once** — if every error from step 4 is fixed and tested, use bulk handling: call `mark-error-resolved` per fixed id (with its note) in one pass, treating it as a single confirmation. `mark-error-resolved` also resolves the bundled sibling rows of the same issue by default (`include_related`), so one call per issue is enough. If literally every open error of the project is fixed, `mark-project-errors-resolved` clears them in a single bulk call (no notes; prefer per-issue resolves when notes matter).
    - **Tick off individually** — if there is a mix of fixed and unfixed errors, ask per open error what to do and only mark the confirmed ones resolved.
-   - **Archive** — errors that were not fixed and that the user considers unimportant (e.g. noise, one-off third-party hiccups, outdated reports) can be archived via `mcp__claude_ai_Nettt_Errors__mark-error-archived`. When in doubt, ask explicitly whether it really may be removed, because archived errors disappear from the overview.
+   - **Archive** — errors that were not fixed and that the user considers unimportant (e.g. noise, one-off third-party hiccups, outdated reports) can be archived via `mark-error-archived`. When in doubt, ask explicitly whether it really may be removed, because archived errors disappear from the overview.
    - **Leave open** — anything not resolved or archived stays open in the MCP.
 3. Only execute the MCP actions after the user agrees. Never mark anything resolved whose fix has not been implemented and tested.
 

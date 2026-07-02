@@ -4,12 +4,14 @@ declare(strict_types=1);
 
 namespace Nettt\NetttTools\Services;
 
+use Composer\InstalledVersions;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\ValidationException;
 use Nettt\NetttTools\Jobs\ReportErrorJob;
+use Nettt\NetttTools\Support\PackageHelper;
 use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 use Symfony\Component\HttpKernel\Exception\MethodNotAllowedHttpException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
@@ -17,6 +19,12 @@ use Throwable;
 
 final class ErrorReporter
 {
+    /**
+     * Payload format version. The server accepts unknown fields, so bumping
+     * this never breaks older servers; it lets the server branch on shape.
+     */
+    public const PAYLOAD_VERSION = 2;
+
     public const ENVIRONMENTS = ['production', 'staging'];
 
     public const IGNORED_EXCEPTIONS = [
@@ -65,6 +73,16 @@ final class ErrorReporter
 
     /** @var array<string, true> */
     private array $reported = [];
+
+    /**
+     * Memoized per instance; the reporter is registered as a singleton, so in
+     * practice this resolves once per process.
+     *
+     * @var array<string, string>|null
+     */
+    private ?array $git = null;
+
+    private bool $gitResolved = false;
 
     public function report(Throwable $e): void
     {
@@ -186,6 +204,7 @@ final class ErrorReporter
         $request = $this->safeRequest();
 
         return [
+            'version' => self::PAYLOAD_VERSION,
             'exception_class' => $e::class,
             'message' => $e->getMessage() !== '' ? $e->getMessage() : '(empty)',
             'file' => $e->getFile(),
@@ -207,6 +226,7 @@ final class ErrorReporter
         $message = (string) ($error['message'] ?? '');
 
         return [
+            'version' => self::PAYLOAD_VERSION,
             'exception_class' => 'FatalError ('.$this->fatalTypeName($type).')',
             'message' => $message !== '' ? $message : '(empty)',
             'file' => (string) ($error['file'] ?? ''),
@@ -220,6 +240,9 @@ final class ErrorReporter
                 'ip' => $request['ip'],
                 'user_agent' => $request['user_agent'],
                 'route' => $request['route'],
+                'git' => $this->safeGit(),
+                'runtime' => $this->safeRuntime(),
+                'nettt_tools_version' => $this->safeNetttToolsVersion(),
                 'hostname' => $this->safeHostname(),
                 'memory_peak_mb' => round(memory_get_peak_usage(true) / 1024 / 1024, 2),
                 'php_version' => PHP_VERSION,
@@ -399,6 +422,10 @@ final class ErrorReporter
             'queries' => $this->queriesContext(),
             'log_context' => $this->logContext(),
             'previous' => $previous,
+            'git' => $this->safeGit(),
+            'runtime' => $this->safeRuntime(),
+            'nettt_tools_version' => $this->safeNetttToolsVersion(),
+            'http_status' => $e instanceof HttpExceptionInterface ? $e->getStatusCode() : null,
             'hostname' => $this->safeHostname(),
             'memory_peak_mb' => round(memory_get_peak_usage(true) / 1024 / 1024, 2),
             'php_version' => PHP_VERSION,
@@ -464,6 +491,77 @@ final class ErrorReporter
         }
 
         return [];
+    }
+
+    /**
+     * The deployed git commit (and branch when known). Resolution order:
+     * explicit NETTT_RELEASE_COMMIT env (via config), the project's .git/HEAD
+     * (Envoyer clones per release), Composer's root package reference.
+     * Memoized per process; never throws.
+     *
+     * @return array<string, string>|null
+     */
+    private function safeGit(): ?array
+    {
+        if ($this->gitResolved) {
+            return $this->git;
+        }
+
+        $this->gitResolved = true;
+
+        try {
+            $configured = config('nettt-tools.error_reporter.release_commit');
+            if (is_string($configured) && $configured !== '') {
+                return $this->git = ['commit' => $configured];
+            }
+
+            $head = base_path('.git/HEAD');
+            if (is_readable($head)) {
+                $contents = trim((string) file_get_contents($head));
+
+                if (str_starts_with($contents, 'ref: ')) {
+                    $ref = substr($contents, 5);
+                    $refFile = base_path('.git/'.$ref);
+                    $commit = is_readable($refFile) ? trim((string) file_get_contents($refFile)) : null;
+
+                    return $this->git = array_filter([
+                        'commit' => $commit,
+                        'branch' => basename($ref),
+                    ]) ?: null;
+                }
+
+                if ($contents !== '') {
+                    return $this->git = ['commit' => $contents];
+                }
+            }
+
+            $reference = InstalledVersions::getRootPackage()['reference'] ?? null;
+
+            return $this->git = (is_string($reference) && $reference !== '' ? ['commit' => $reference] : null);
+        } catch (Throwable) {
+            return $this->git = null;
+        }
+    }
+
+    /**
+     * @return array<string, mixed>|null
+     */
+    private function safeRuntime(): ?array
+    {
+        try {
+            return app(RuntimeContext::class)->current();
+        } catch (Throwable) {
+            return null;
+        }
+    }
+
+    private function safeNetttToolsVersion(): ?string
+    {
+        try {
+            return PackageHelper::getVersion('nettt/nettt-tools');
+        } catch (Throwable) {
+            return null;
+        }
     }
 
     private function raiseMemoryLimit(): void

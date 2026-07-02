@@ -4,8 +4,12 @@ declare(strict_types=1);
 
 namespace Nettt\NetttTools;
 
+use Illuminate\Console\Events\CommandStarting;
 use Illuminate\Contracts\Debug\ExceptionHandler;
 use Illuminate\Database\Events\QueryExecuted;
+use Illuminate\Queue\Events\JobFailed;
+use Illuminate\Queue\Events\JobProcessed;
+use Illuminate\Queue\Events\JobProcessing;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\ServiceProvider;
@@ -22,15 +26,16 @@ use Nettt\NetttTools\Services\EnvoyerService;
 use Nettt\NetttTools\Services\ErrorReporter;
 use Nettt\NetttTools\Services\ProjectDetector;
 use Nettt\NetttTools\Services\QueryLogger;
+use Nettt\NetttTools\Services\RuntimeContext;
 use Nettt\NetttTools\Services\SkillsPublisher;
 use Nettt\NetttTools\Services\SyncService;
-use Throwable;
 use Nettt\NetttTools\Strategies\Sync\SelfHostedSyncStrategy;
 use Nettt\NetttTools\Strategies\Sync\SyncStrategy;
 use Nettt\NetttTools\Support\ComposerScripts;
 use Nettt\NetttTools\Support\RemoteConnection;
 use Symfony\Component\Console\Output\ConsoleOutput;
 use Symfony\Component\HttpKernel\Exception\HttpException;
+use Throwable;
 
 final class NetttToolsServiceProvider extends ServiceProvider
 {
@@ -48,6 +53,7 @@ final class NetttToolsServiceProvider extends ServiceProvider
         $this->app->singleton(SkillsPublisher::class);
         $this->app->singleton(ErrorReporter::class);
         $this->app->singleton(QueryLogger::class);
+        $this->app->singleton(RuntimeContext::class);
     }
 
     private static bool $installing = false;
@@ -90,6 +96,7 @@ final class NetttToolsServiceProvider extends ServiceProvider
         }
 
         $this->registerQueryListener();
+        $this->registerRuntimeListeners();
 
         try {
             $handler = $this->app->make(ExceptionHandler::class);
@@ -138,6 +145,38 @@ final class NetttToolsServiceProvider extends ServiceProvider
             });
         } catch (Throwable) {
             // database may be unavailable during early boot; skip silently
+        }
+    }
+
+    private function registerRuntimeListeners(): void
+    {
+        try {
+            $events = $this->app->make('events');
+
+            $events->listen(CommandStarting::class, function (CommandStarting $event): void {
+                $this->app->make(RuntimeContext::class)->setConsole(array_filter([
+                    'type' => 'console',
+                    'command' => $event->command,
+                ]));
+            });
+
+            $events->listen(JobProcessing::class, function (JobProcessing $event): void {
+                $this->app->make(RuntimeContext::class)->setJob(array_filter([
+                    'type' => 'queue',
+                    'job' => $event->job->resolveName(),
+                    'queue' => $event->job->getQueue(),
+                    'connection' => $event->connectionName,
+                    'attempts' => $event->job->attempts(),
+                ], fn ($value) => $value !== null && $value !== ''));
+            });
+
+            $clearJob = function (): void {
+                $this->app->make(RuntimeContext::class)->clearJob();
+            };
+            $events->listen(JobProcessed::class, $clearJob);
+            $events->listen(JobFailed::class, $clearJob);
+        } catch (Throwable) {
+            // the reporter must never break boot
         }
     }
 

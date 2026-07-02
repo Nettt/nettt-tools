@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-07-02
+
+- Foutrapportage
+    - Foutmeldingen sturen nu de uitgerolde git-versie (commit en branch) mee, zodat te zien is of een fout van vóór of ná een deploy komt
+    - Bij fouten in achtergrondtaken en terminalcommando's wordt nu meegestuurd welke taak of welk commando draaide, wat het reproduceren veel makkelijker maakt
+    - De http-statuscode en de versie van nettt-tools reizen nu mee met elke melding
+- De skill `nettt-fix-errors` gebruikt nu de gebundelde weergave van de errorserver, controleert eerst of een probleem al eerder is opgelost en legt bij het oplossen automatisch een notitie vast met oorzaak en fix (de kennisbank)
+
 ## 2026-06-29
 
 - Probleem opgelost waarbij bij het wijzigen van een domeinnaam de serverinstellingen in Envoyer (waaronder het composer-pad) konden worden teruggezet naar standaardwaarden; alle bestaande instellingen blijven nu behouden en het composer-pad wordt zowel bij installatie als bij wijzigingen correct gezet
