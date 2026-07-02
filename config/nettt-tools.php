@@ -116,5 +116,11 @@ return [
         // LOG every 4xx (incl. 404/405) to the project log — our reporter still
         // filters those out, but the extra log volume is a deliberate trade-off.
         'report_http_exceptions' => env('NETTT_ERROR_REPORTER_HTTP_EXCEPTIONS', false),
+
+        // Deployed git commit sent along with error reports so the error server
+        // can tell whether an error predates the current release. When empty the
+        // reporter reads .git/HEAD (Envoyer clones per release) or falls back to
+        // Composer's root package reference.
+        'release_commit' => env('NETTT_RELEASE_COMMIT'),
     ],
 ];
