@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-09-04
+
+- Nieuwe skill `nettt-snippet` om een op zichzelf staande pagina (rapport, dashboard, uitleg) in de Nettt-huisstijl te maken en te publiceren op een eigen, niet te raden URL, in te sluiten via een iframe op de site van een klant
+
 ## 2026-07-07
 
 - Nieuwe skill `nettt-prepare` die een lokale ontwikkelomgeving in één keer klaarzet: laatste code en content via git ophalen, Composer bijwerken, migraties draaien waar van toepassing (Nova/Filament), de front-end bouwen en de database, flat-file content en assets van productie (vm05/vm06) naar lokaal halen
