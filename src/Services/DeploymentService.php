@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Nettt\NetttTools\Services;
 
+use Illuminate\Process\Exceptions\ProcessTimedOutException;
 use Illuminate\Support\Facades\Process;
 use Nettt\NetttTools\Enums\ProjectType;
 use Nettt\NetttTools\Support\SharedPaths;
@@ -14,6 +15,8 @@ use function Laravel\Prompts\warning;
 
 final class DeploymentService
 {
+    private const DEFAULT_NPM_TIMEOUT = 900;
+
     private string $owner;
 
     private string $group;
@@ -98,7 +101,10 @@ final class DeploymentService
         $this->ensurePublicSymlink();
         $this->ensureWritablePaths();
 
-        $this->runNpmBuild();
+        if (! $this->runNpmBuild()) {
+            return 1;
+        }
+
         $this->runTests();
         $this->fixFinalPermissions();
 
@@ -118,7 +124,10 @@ final class DeploymentService
             return 1;
         }
 
-        $this->runNpmBuild();
+        if (! $this->runNpmBuild()) {
+            return 1;
+        }
+
         $this->runTests();
         $this->fixFinalPermissions();
 
@@ -264,20 +273,59 @@ final class DeploymentService
         }
     }
 
-    private function runNpmBuild(): void
+    private function runNpmBuild(): bool
     {
         info('Running npm install and build...');
-        Process::path($this->releasePath)->timeout(300)->run('npm install');
-        Process::path($this->releasePath)->run('chmod +x node_modules/.bin/*');
-        $result = Process::path($this->releasePath)->timeout(300)->run('npm run build');
 
-        if ($result->successful()) {
-            $this->chownRecursive($this->releasePath.'/node_modules');
-            $this->chownRecursive($this->releasePath.'/public/build');
-            info('NPM build completed.');
-        } else {
-            warning('NPM build completed with warnings.');
+        if (! $this->runNpmCommand('npm install', $this->npmTimeout('nettt-tools.deployment.npm_install_timeout'))) {
+            return false;
         }
+
+        Process::path($this->releasePath)->run('chmod +x node_modules/.bin/*');
+
+        if (! $this->runNpmCommand('npm run build', $this->npmTimeout('nettt-tools.deployment.npm_build_timeout'))) {
+            return false;
+        }
+
+        $this->chownRecursive($this->releasePath.'/node_modules');
+        $this->chownRecursive($this->releasePath.'/public/build');
+        info('NPM build completed.');
+
+        return true;
+    }
+
+    private function runNpmCommand(string $command, int $timeout): bool
+    {
+        try {
+            $result = Process::path($this->releasePath)->timeout($timeout)->run($command);
+        } catch (ProcessTimedOutException) {
+            error(sprintf('%s timed out after %d seconds.', $command, $timeout));
+
+            return false;
+        }
+
+        if (! $result->successful()) {
+            error(sprintf('%s failed: %s', $command, $result->errorOutput()));
+
+            return false;
+        }
+
+        return true;
+    }
+
+    private function npmTimeout(string $configurationKey): int
+    {
+        $timeout = filter_var(
+            config($configurationKey),
+            FILTER_VALIDATE_INT,
+            ['options' => ['min_range' => 1]],
+        );
+
+        if ($timeout === false) {
+            return self::DEFAULT_NPM_TIMEOUT;
+        }
+
+        return $timeout;
     }
 
     private function runTests(): void
