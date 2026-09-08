@@ -77,6 +77,20 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Deployment Configuration
+    |--------------------------------------------------------------------------
+    |
+    | Timeouts are expressed in seconds. Invalid or non-positive values fall
+    | back to the safe default in DeploymentService.
+    |
+    */
+    'deployment' => [
+        'npm_install_timeout' => env('NETTT_DEPLOY_NPM_INSTALL_TIMEOUT', 900),
+        'npm_build_timeout' => env('NETTT_DEPLOY_NPM_BUILD_TIMEOUT', 900),
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Envoyer Configuration
     |--------------------------------------------------------------------------
     |

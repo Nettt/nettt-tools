@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-09-08
+
+- Deployments wachten langer op npm-installatie en stoppen duidelijk bij een fout, zodat grotere front-end builds niet onnodig afbreken
+
 ## 2026-09-04
 
 - Nieuwe skill `nettt-snippet` om een op zichzelf staande pagina (rapport, dashboard, uitleg) in de Nettt-huisstijl te maken en te publiceren op een eigen, niet te raden URL, in te sluiten via een iframe op de site van een klant
