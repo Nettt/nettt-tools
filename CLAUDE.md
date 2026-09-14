@@ -158,7 +158,6 @@ The package ships AI skills in `resources/boost/skills/`. They are published int
 | `nettt-fix-errors` | Fetch live errors for the current project from the Nettt Errors MCP, plan fixes as todos, execute chosen fixes with tests, offer to commit/release. |
 | `nettt-fix-writing-style` | Audit/rewrite Dutch (and Limburgs) prose to the Nettt house style and strip AI tells (em-dashes, curly quotes, emoji, AI phrasing). |
 | `nettt-grill-me` | Interview the user relentlessly to harden a plan/design before building. |
-| `nettt-offer` | Generate website/custom-application offers (Dutch default, English supported). |
 | `nettt-php-guidelines` | Nettt-specific PHP/Laravel conventions that extend the Spatie guidelines. |
 | `nettt-release` | Git-flow style release (major/minor/bugfix) with a mandatory pre-release quality gate and visible merge commits. |
 | `nettt-snippet` | Create, check and publish a self-contained snippet (report/dashboard/explainer) in Nettt house style via the Nettt Snippets MCP, embedded as an iframe on a client's site. |
