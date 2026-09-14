@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-09-14
+
+- De skill `nettt-offer` wordt niet meer meegeleverd; offertes maken we alleen nog met de skill in de Obsidian-vault
+
 ## 2026-09-08
 
 - Deployments wachten langer op npm-installatie en stoppen duidelijk bij een fout, zodat grotere front-end builds niet onnodig afbreken
