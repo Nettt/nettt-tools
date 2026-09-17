@@ -8,6 +8,7 @@ use Illuminate\Console\Command;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Process;
+use Illuminate\Support\Sleep;
 use InvalidArgumentException;
 use Nettt\NetttTools\Support\RemoteConnection;
 use Nettt\NetttTools\Support\Vm06Hostnames;
@@ -39,6 +40,10 @@ final class NetttVm06RepairHostnamesCommand extends Command
     private const PORT = 22222;
 
     private const SKIPPED_CONFIGS = ['00-default', 'default', 'fail2ban', 'php-fpm'];
+
+    private const VERIFY_ATTEMPTS = 5;
+
+    private const VERIFY_DELAY_SECONDS = 2;
 
     private const RESULT_COMPLIANT = 'compliant';
 
@@ -222,7 +227,7 @@ final class NetttVm06RepairHostnamesCommand extends Command
             return [self::RESULT_FAILED, 'nginx -t failed, rolled back'];
         }
 
-        $problems = $this->verify($hostnames);
+        $problems = $this->verifyWithRetries($hostnames);
 
         if ($problems !== []) {
             foreach ($problems as $problem) {
@@ -353,12 +358,37 @@ final class NetttVm06RepairHostnamesCommand extends Command
     }
 
     /**
+     * nginx reloads gracefully: for a moment the old workers still answer with
+     * the previous config. Give the reload time and retry before reporting.
+     *
+     * @return list<string>
+     */
+    private function verifyWithRetries(Vm06Hostnames $hostnames): array
+    {
+        $problems = [];
+
+        for ($attempt = 1; $attempt <= self::VERIFY_ATTEMPTS; $attempt++) {
+            Sleep::for(self::VERIFY_DELAY_SECONDS)->seconds();
+
+            $problems = $this->verify($hostnames, reportSuccess: $attempt === self::VERIFY_ATTEMPTS);
+
+            if ($problems === []) {
+                $this->line(sprintf('  ✓ All %d hostname checks passed', count($hostnames->certificateNames()) * 2));
+
+                return [];
+            }
+        }
+
+        return $problems;
+    }
+
+    /**
      * Request every hostname over http and https without following redirects
      * and check it ends up on the right https host in exactly one hop.
      *
      * @return list<string>
      */
-    private function verify(Vm06Hostnames $hostnames): array
+    private function verify(Vm06Hostnames $hostnames, bool $reportSuccess): array
     {
         $expectations = [
             "http://{$hostnames->canonical}/" => "https://{$hostnames->canonical}/",
@@ -395,7 +425,9 @@ final class NetttVm06RepairHostnamesCommand extends Command
                     continue;
                 }
 
-                $this->line("  ✓ {$url} → 301 {$location}");
+                if ($reportSuccess) {
+                    $this->line("  ✓ {$url} → 301 {$location}");
+                }
 
                 continue;
             }
@@ -412,7 +444,9 @@ final class NetttVm06RepairHostnamesCommand extends Command
                 continue;
             }
 
-            $this->line("  ✓ {$url} → {$response->status()}".($location !== '' ? " {$location}" : ''));
+            if ($reportSuccess) {
+                $this->line("  ✓ {$url} → {$response->status()}".($location !== '' ? " {$location}" : ''));
+            }
         }
 
         return $problems;

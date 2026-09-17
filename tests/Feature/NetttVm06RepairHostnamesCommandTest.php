@@ -5,6 +5,7 @@ declare(strict_types=1);
 use Illuminate\Process\PendingProcess;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Process;
+use Illuminate\Support\Sleep;
 use Nettt\NetttTools\Support\Vm06Hostnames;
 use Nettt\NetttTools\Support\Vm06NginxConfig;
 
@@ -61,6 +62,7 @@ it('reports an already compliant site', function () {
 });
 
 it('applies and verifies the change', function () {
+    Sleep::fake();
     fakeVm06(netttOriginalConfig(), 'DNS:nettt.nl, DNS:www.nettt.nl');
     Http::fake([
         'http://www.nettt.nl/' => Http::response('', 301, ['Location' => 'https://www.nettt.nl/']),
@@ -79,7 +81,27 @@ it('applies and verifies the change', function () {
         && str_contains((string) $process->command, 'nettt@vm06.nettt.nl:'));
 });
 
+it('retries verification while nginx is still reloading', function () {
+    Sleep::fake();
+    fakeVm06(netttOriginalConfig(), 'DNS:nettt.nl, DNS:www.nettt.nl');
+    Http::fakeSequence('http://www.nettt.nl/')
+        ->push('old worker', 200)
+        ->push('', 301, ['Location' => 'https://www.nettt.nl/']);
+    Http::fake([
+        'https://www.nettt.nl/' => Http::response('ok', 200),
+        'http://nettt.nl/' => Http::response('', 301, ['Location' => 'https://www.nettt.nl/']),
+        'https://nettt.nl/' => Http::response('', 301, ['Location' => 'https://www.nettt.nl/']),
+    ]);
+
+    $this->artisan('nettt:vm06-repair-hostnames', ['site' => 'www.nettt.nl', '--force' => true])
+        ->expectsOutputToContain('All 4 hostname checks passed')
+        ->assertSuccessful();
+
+    Sleep::assertSleptTimes(2);
+});
+
 it('fails when the live redirect does not match after applying', function () {
+    Sleep::fake();
     fakeVm06(netttOriginalConfig(), 'DNS:nettt.nl, DNS:www.nettt.nl');
     Http::fake([
         'https://www.nettt.nl/' => Http::response('ok', 200),
