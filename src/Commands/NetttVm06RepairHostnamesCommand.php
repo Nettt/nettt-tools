@@ -18,7 +18,6 @@ use RuntimeException;
 use function Laravel\Prompts\confirm;
 use function Laravel\Prompts\error;
 use function Laravel\Prompts\info;
-use function Laravel\Prompts\select;
 use function Laravel\Prompts\warning;
 
 final class NetttVm06RepairHostnamesCommand extends Command
@@ -161,10 +160,6 @@ final class NetttVm06RepairHostnamesCommand extends Command
             return [self::RESULT_FAILED, $e->getMessage()];
         }
 
-        if ($hostnames === null) {
-            return [self::RESULT_SKIPPED, 'unknown hostnames need --alias or --redirect'];
-        }
-
         $this->line('  Canonical: '.$hostnames->canonical);
         $this->line('  Redirects: '.($hostnames->redirectHosts === [] ? '-' : implode(', ', $hostnames->redirectHosts)));
         $this->line('  Aliases:   '.($hostnames->aliases === [] ? '-' : implode(', ', $hostnames->aliases)));
@@ -242,12 +237,19 @@ final class NetttVm06RepairHostnamesCommand extends Command
         return [self::RESULT_CHANGED, $this->describeHostnames($hostnames)];
     }
 
-    private function resolveHostnames(string $site, string $config, bool $explicitSite): ?Vm06Hostnames
+    /**
+     * Hostnames outside the www rule keep doing what they do today: a name
+     * served by the https application block stays an alias, a name that only
+     * appears in redirect blocks stays a redirect. --alias and --redirect
+     * override that.
+     */
+    private function resolveHostnames(string $site, string $config, bool $explicitSite): Vm06Hostnames
     {
         $base = Vm06Hostnames::fromInput($site);
         $aliasOption = $this->hostnameOption('alias');
         $redirectOption = $this->hostnameOption('redirect');
         $presentNames = Vm06NginxConfig::serverNames($config);
+        $servedNames = Vm06NginxConfig::applicationBlock($config)->serverNames();
 
         $aliases = [];
         $redirects = [];
@@ -257,30 +259,10 @@ final class NetttVm06RepairHostnamesCommand extends Command
                 $aliases[] = $name;
             } elseif (in_array($name, $redirectOption, true)) {
                 $redirects[] = $name;
-            } elseif ($this->input->isInteractive() && ! $this->option('force')) {
-                $choice = select(
-                    label: "{$site}: how should {$name} be handled?",
-                    options: [
-                        'alias' => 'Alias — serves the same app on its own hostname',
-                        'redirect' => "Redirect — 301 to https://{$base->canonical}",
-                        'skip' => 'Skip this site',
-                    ],
-                    default: 'redirect',
-                );
-
-                if ($choice === 'skip') {
-                    return null;
-                }
-
-                if ($choice === 'alias') {
-                    $aliases[] = $name;
-                } else {
-                    $redirects[] = $name;
-                }
+            } elseif (in_array($name, $servedNames, true)) {
+                $aliases[] = $name;
             } else {
-                warning("  {$name} is not part of the hostname rule for {$site}. Re-run with --alias={$name} or --redirect={$name}.");
-
-                return null;
+                $redirects[] = $name;
             }
         }
 
@@ -370,10 +352,12 @@ final class NetttVm06RepairHostnamesCommand extends Command
         for ($attempt = 1; $attempt <= self::VERIFY_ATTEMPTS; $attempt++) {
             Sleep::for(self::VERIFY_DELAY_SECONDS)->seconds();
 
-            $problems = $this->verify($hostnames, reportSuccess: $attempt === self::VERIFY_ATTEMPTS);
+            [$problems, $results] = $this->verify($hostnames);
 
             if ($problems === []) {
-                $this->line(sprintf('  ✓ All %d hostname checks passed', count($hostnames->certificateNames()) * 2));
+                foreach ($results as $result) {
+                    $this->line("  ✓ {$result}");
+                }
 
                 return [];
             }
@@ -386,9 +370,9 @@ final class NetttVm06RepairHostnamesCommand extends Command
      * Request every hostname over http and https without following redirects
      * and check it ends up on the right https host in exactly one hop.
      *
-     * @return list<string>
+     * @return array{0: list<string>, 1: list<string>} Problems and per-URL results.
      */
-    private function verify(Vm06Hostnames $hostnames, bool $reportSuccess): array
+    private function verify(Vm06Hostnames $hostnames): array
     {
         $expectations = [
             "http://{$hostnames->canonical}/" => "https://{$hostnames->canonical}/",
@@ -406,6 +390,7 @@ final class NetttVm06RepairHostnamesCommand extends Command
         }
 
         $problems = [];
+        $results = [];
 
         foreach ($expectations as $url => $expectedLocation) {
             try {
@@ -425,31 +410,19 @@ final class NetttVm06RepairHostnamesCommand extends Command
                     continue;
                 }
 
-                if ($reportSuccess) {
-                    $this->line("  ✓ {$url} → 301 {$location}");
-                }
+                $results[] = "{$url} → 301 {$location}";
 
                 continue;
             }
 
-            $host = (string) parse_url($url, PHP_URL_HOST);
-            $redirectsElsewhere = $response->redirect()
-                && $location !== ''
-                && str_starts_with($location, 'http')
-                && ! str_starts_with($location, "https://{$host}/");
-
-            if ($response->serverError() || $redirectsElsewhere) {
-                $problems[] = "{$url} returned {$response->status()}".($location !== '' ? " → {$location}" : '');
-
-                continue;
-            }
-
-            if ($reportSuccess) {
-                $this->line("  ✓ {$url} → {$response->status()}".($location !== '' ? " {$location}" : ''));
-            }
+            // A served host is answered by the application itself: its status
+            // (under construction, an app redirect, an app error) says nothing
+            // about the nginx config, so it is reported but never fails.
+            $answer = "{$url} → {$response->status()}".($location !== '' ? " {$location}" : '');
+            $results[] = $response->successful() ? $answer : "{$answer} (answered by the application)";
         }
 
-        return $problems;
+        return [$problems, $results];
     }
 
     private function describeHostnames(Vm06Hostnames $hostnames): string

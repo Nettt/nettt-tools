@@ -10,6 +10,7 @@
     - De nginx-template staat nu in het pakket in plaats van alleen op de server
     - De vm06-scripts `addsite.sh`, `change-domain.sh` en `removesite.sh` zijn aangepast en `replace-nginx-conf.sh` is nieuw: draai na het updaten `php artisan nettt:vm06-publish-scripts`
     - De live controle na het herstellen van een site wacht nu even tot nginx volledig herladen is, zodat er geen onterechte foutmelding meer verschijnt
+    - Het herstelcommando behoudt extra hostnames zoals ze nu werken (alias of doorverwijzing) en meldt een foutpagina of under-construction-pagina van de site zelf niet meer als mislukte controle
 - AI-skills
     - De skills `nettt-vm06-new-site` en `nettt-vm06-change-domain` zijn terug, met de hostname-regels
     - Nieuwe skill `nettt-vm06-repair-hostnames`
