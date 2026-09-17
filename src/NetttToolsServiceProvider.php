@@ -21,6 +21,7 @@ use Nettt\NetttTools\Commands\NetttUpdateCommand;
 use Nettt\NetttTools\Commands\NetttVm06ChangeDomainCommand;
 use Nettt\NetttTools\Commands\NetttVm06NewSiteCommand;
 use Nettt\NetttTools\Commands\NetttVm06PublishScriptsCommand;
+use Nettt\NetttTools\Commands\NetttVm06RepairHostnamesCommand;
 use Nettt\NetttTools\Services\DeploymentService;
 use Nettt\NetttTools\Services\EnvoyerService;
 use Nettt\NetttTools\Services\ErrorReporter;
@@ -77,6 +78,7 @@ final class NetttToolsServiceProvider extends ServiceProvider
                 NetttVm06NewSiteCommand::class,
                 NetttVm06ChangeDomainCommand::class,
                 NetttVm06PublishScriptsCommand::class,
+                NetttVm06RepairHostnamesCommand::class,
                 // Test commands
                 NetttTestMailCommand::class,
             ]);

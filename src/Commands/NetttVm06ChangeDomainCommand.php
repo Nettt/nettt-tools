@@ -6,9 +6,13 @@ namespace Nettt\NetttTools\Commands;
 
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\File;
+use InvalidArgumentException;
 use Nettt\NetttTools\Exceptions\EnvoyerApiException;
 use Nettt\NetttTools\Services\EnvoyerService;
+use Nettt\NetttTools\Support\EnvFile;
 use Nettt\NetttTools\Support\RemoteConnection;
+use Nettt\NetttTools\Support\Vm06Hostnames;
+use Nettt\NetttTools\Support\Vm06NginxConfig;
 use Nettt\NetttTools\Support\Vm06SiteState;
 use RuntimeException;
 
@@ -21,8 +25,9 @@ use function Laravel\Prompts\warning;
 final class NetttVm06ChangeDomainCommand extends Command
 {
     protected $signature = 'nettt:vm06-change-domain
-        {old_domain : Current domain on vm06 (e.g. desaer.n3ttt.nl)}
-        {new_domain : New domain to switch to (e.g. www.desaer.be)}
+        {old_domain : Current domain on vm06, i.e. the site directory name (e.g. desaer.n3ttt.nl)}
+        {new_domain : New domain. An apex domain always becomes www (desaer.be → www.desaer.be); subdomains stay as-is}
+        {--alias=* : Extra hostname served by the same app, never www (e.g. --alias=store.craithlab.com)}
         {--dry-run : Show all steps without executing them}
         {--force-reset : Discard any local resume state before starting}';
 
@@ -43,8 +48,29 @@ final class NetttVm06ChangeDomainCommand extends Command
             $this->newLine();
         }
 
-        $oldDomain = (string) $this->argument('old_domain');
-        $newDomain = (string) $this->argument('new_domain');
+        $oldDomain = Vm06Hostnames::normalize((string) $this->argument('old_domain'));
+
+        try {
+            $hostnames = Vm06Hostnames::fromInput((string) $this->argument('new_domain'), $this->aliasOptions());
+        } catch (InvalidArgumentException $e) {
+            error($e->getMessage());
+
+            return self::FAILURE;
+        }
+
+        $newDomain = $hostnames->canonical;
+
+        if (! Vm06Hostnames::isValidHostname($oldDomain)) {
+            error("\"{$oldDomain}\" is not a valid hostname.");
+
+            return self::FAILURE;
+        }
+
+        if ($oldDomain === $newDomain) {
+            error("{$oldDomain} is already the canonical domain. Use nettt:vm06-repair-hostnames to fix redirects or aliases.");
+
+            return self::FAILURE;
+        }
 
         $oldPath = "/srv/www/sites/{$oldDomain}";
         $newPath = "/srv/www/sites/{$newDomain}";
@@ -81,7 +107,13 @@ final class NetttVm06ChangeDomainCommand extends Command
         $this->newLine();
         info('=== Pre-flight checks ===');
 
-        if (! $this->checkServerState($remote, $oldDomain, $newDomain, $oldPath, $newPath)) {
+        if (! $this->checkServerState($remote, $oldDomain, $hostnames, $oldPath, $newPath)) {
+            return self::FAILURE;
+        }
+
+        $nginxConfig = $this->buildNginxConfig($remote, $oldDomain, $hostnames);
+
+        if ($nginxConfig === null && ! $this->state->isCompleted(Vm06SiteState::STEP_DOMAIN_CHANGED_ON_SERVER)) {
             return self::FAILURE;
         }
 
@@ -91,7 +123,7 @@ final class NetttVm06ChangeDomainCommand extends Command
         $this->line('✓ All pre-flight checks passed');
 
         if ($this->dryRun) {
-            $this->printDryRunSummary($oldDomain, $newDomain, $oldPath, $newPath, $envoyerProject, $envoyerServer);
+            $this->printDryRunSummary($oldDomain, $hostnames, $oldPath, $newPath, $envoyerProject, $envoyerServer, $nginxConfig);
 
             return self::SUCCESS;
         }
@@ -102,6 +134,8 @@ final class NetttVm06ChangeDomainCommand extends Command
             ['Component', 'From', 'To'],
             [
                 ['Domain', $oldDomain, $newDomain],
+                ['Redirects to canonical', '-', $hostnames->redirectHosts === [] ? '-' : implode(', ', $hostnames->redirectHosts)],
+                ['Aliases (same app)', '-', $hostnames->aliases === [] ? '-' : implode(', ', $hostnames->aliases)],
                 ['Directory', $oldPath, $newPath],
                 ['Nginx config', "{$oldDomain}.conf", "{$newDomain}.conf"],
                 ['PHP-FPM config', "{$oldDomain}.conf", "{$newDomain}.conf"],
@@ -118,7 +152,7 @@ final class NetttVm06ChangeDomainCommand extends Command
         $this->newLine();
         info('=== Server Changes ===');
 
-        if (! $this->changeDomainOnServer($remote, $oldDomain, $newDomain)) {
+        if (! $this->changeDomainOnServer($remote, $oldDomain, $hostnames, $nginxConfig)) {
             return $this->failureExit('server changes');
         }
 
@@ -167,8 +201,68 @@ final class NetttVm06ChangeDomainCommand extends Command
         return self::FAILURE;
     }
 
-    private function checkServerState(RemoteConnection $remote, string $oldDomain, string $newDomain, string $oldPath, string $newPath): bool
+    /**
+     * @return list<string>
+     */
+    private function aliasOptions(): array
     {
+        $aliases = [];
+        foreach ((array) $this->option('alias') as $value) {
+            foreach (explode(',', (string) $value) as $alias) {
+                if (trim($alias) !== '') {
+                    $aliases[] = trim($alias);
+                }
+            }
+        }
+
+        return $aliases;
+    }
+
+    /**
+     * Build the new nginx config from the current one, so site-specific
+     * customisations in the application block survive the domain change.
+     */
+    private function buildNginxConfig(RemoteConnection $remote, string $oldDomain, Vm06Hostnames $hostnames): ?string
+    {
+        if ($this->state->isCompleted(Vm06SiteState::STEP_DOMAIN_CHANGED_ON_SERVER)) {
+            return null;
+        }
+
+        $newDomain = $hostnames->canonical;
+
+        info('Reading current nginx config...');
+        $current = $remote->readRemoteFile("/etc/nginx/conf.d/{$oldDomain}.conf")
+            ?? $remote->readRemoteFile("/etc/nginx/conf.d/{$newDomain}.conf");
+
+        if ($current === null) {
+            error("No nginx config found for {$oldDomain} (or {$newDomain}) in /etc/nginx/conf.d.");
+
+            return null;
+        }
+
+        try {
+            $certificateDirectory = Vm06NginxConfig::applicationBlock($current)->certificateDirectory() ?? $oldDomain;
+
+            $config = Vm06NginxConfig::rebuild($current, $hostnames, [
+                "/srv/www/sites/{$oldDomain}/" => "/srv/www/sites/{$newDomain}/",
+                "/etc/dehydrated/certs/{$certificateDirectory}/" => "/etc/dehydrated/certs/{$newDomain}/",
+            ]);
+        } catch (RuntimeException $e) {
+            error('Cannot rebuild the nginx config automatically: '.$e->getMessage());
+            $this->line('  Fix the config on vm06 by hand first, then re-run this command.');
+
+            return null;
+        }
+
+        $this->line('  ✓ New nginx config generated (application block kept, redirects regenerated)');
+
+        return $config;
+    }
+
+    private function checkServerState(RemoteConnection $remote, string $oldDomain, Vm06Hostnames $hostnames, string $oldPath, string $newPath): bool
+    {
+        $newDomain = $hostnames->canonical;
+
         info('Testing SSH connection to vm06...');
         $probe = $remote->probeConnection();
         if (! $probe->successful()) {
@@ -186,7 +280,7 @@ final class NetttVm06ChangeDomainCommand extends Command
         $alreadyChanged = $this->state->isCompleted(Vm06SiteState::STEP_DOMAIN_CHANGED_ON_SERVER);
 
         info("Checking if {$oldDomain} exists on vm06...");
-        $oldExists = $this->remoteDirectoryExists($remote, $oldPath);
+        $oldExists = $remote->remoteDirectoryExists($oldPath);
 
         if (! $oldExists && ! $alreadyChanged) {
             error("{$oldDomain} does not exist on vm06. Check the domain name.");
@@ -196,7 +290,7 @@ final class NetttVm06ChangeDomainCommand extends Command
         $this->line($oldExists ? "  ✓ {$oldDomain} exists on server" : "  ✓ {$oldDomain} already moved (resume)");
 
         info("Checking if {$newDomain} already exists on vm06...");
-        $newExists = $this->remoteDirectoryExists($remote, $newPath);
+        $newExists = $remote->remoteDirectoryExists($newPath);
 
         if ($newExists) {
             if ($alreadyChanged) {
@@ -215,8 +309,14 @@ final class NetttVm06ChangeDomainCommand extends Command
             $this->line("  ✓ {$newDomain} does not exist on server yet");
         }
 
-        if (! $alreadyChanged && ! $this->checkDnsPointsToServer($remote, $newDomain)) {
-            return false;
+        if ($alreadyChanged) {
+            return true;
+        }
+
+        foreach ($hostnames->certificateNames() as $hostname) {
+            if (! $this->checkDnsPointsToServer($remote, $hostname)) {
+                return false;
+            }
         }
 
         return true;
@@ -272,13 +372,6 @@ final class NetttVm06ChangeDomainCommand extends Command
         return true;
     }
 
-    private function remoteDirectoryExists(RemoteConnection $remote, string $path): bool
-    {
-        $result = $remote->executeRemoteCommand("test -d {$path} && echo 'EXISTS' || echo 'NOT_FOUND'");
-
-        return str_contains($result->output(), 'EXISTS');
-    }
-
     /**
      * @return array{0: array|null, 1: array|null}
      */
@@ -319,12 +412,21 @@ final class NetttVm06ChangeDomainCommand extends Command
         return [$project, null];
     }
 
-    private function printDryRunSummary(string $oldDomain, string $newDomain, string $oldPath, string $newPath, ?array $envoyerProject, ?array $envoyerServer): void
+    private function printDryRunSummary(string $oldDomain, Vm06Hostnames $hostnames, string $oldPath, string $newPath, ?array $envoyerProject, ?array $envoyerServer, ?string $nginxConfig): void
     {
+        $newDomain = $hostnames->canonical;
+
+        if ($nginxConfig !== null) {
+            $this->newLine();
+            info('=== Generated nginx config ===');
+            $this->line($nginxConfig);
+        }
+
         $this->newLine();
         info('=== Dry-run summary ===');
         info('The following steps would be executed:');
-        info("1. Server: sudo sh /home/nettt/change-domain.sh {$oldDomain} {$newDomain}");
+        info('1. Server: upload nginx config to '.Vm06NginxConfig::remoteUploadPath($newDomain));
+        info('   Server: '.$this->changeDomainCommand($oldDomain, $hostnames));
         info("   - Directory: {$oldPath} → {$newPath}");
         info('   - Nginx, PHP-FPM, SSL, cron will be updated');
         if ($envoyerProject !== null && $envoyerServer !== null) {
@@ -340,17 +442,45 @@ final class NetttVm06ChangeDomainCommand extends Command
         info('Dry-run completed. No changes were made.');
     }
 
-    private function changeDomainOnServer(RemoteConnection $remote, string $oldDomain, string $newDomain): bool
+    private function changeDomainCommand(string $oldDomain, Vm06Hostnames $hostnames): string
     {
+        return implode(' ', array_map('escapeshellarg', [
+            ...['sudo', 'sh', '/home/nettt/change-domain.sh'],
+            $oldDomain,
+            $hostnames->canonical,
+            Vm06NginxConfig::remoteUploadPath($hostnames->canonical),
+            ...$hostnames->certificateNames(),
+        ]));
+    }
+
+    private function changeDomainOnServer(RemoteConnection $remote, string $oldDomain, Vm06Hostnames $hostnames, ?string $nginxConfig): bool
+    {
+        $newDomain = $hostnames->canonical;
+
         if ($this->state->isCompleted(Vm06SiteState::STEP_DOMAIN_CHANGED_ON_SERVER)) {
             $this->line('✓ Domain already changed on server (resume)');
 
             return true;
         }
 
+        if ($nginxConfig === null) {
+            error('No nginx config available to install.');
+
+            return false;
+        }
+
+        info('Uploading new nginx config...');
+        $upload = $remote->uploadContents($nginxConfig, Vm06NginxConfig::remoteUploadPath($newDomain));
+
+        if (! $upload->successful()) {
+            error('Failed to upload the nginx config: '.trim($upload->errorOutput()));
+
+            return false;
+        }
+
         info("Changing domain on vm06: {$oldDomain} → {$newDomain}...");
 
-        $result = $remote->executeRemoteCommand("sudo sh /home/nettt/change-domain.sh {$oldDomain} {$newDomain}");
+        $result = $remote->executeLongRunningRemoteCommand($this->changeDomainCommand($oldDomain, $hostnames));
 
         $this->line($result->output());
 
@@ -433,8 +563,8 @@ final class NetttVm06ChangeDomainCommand extends Command
             return;
         }
 
-        $updated = $this->replaceEnvKey($current, 'APP_URL', "https://{$newDomain}");
-        $updated = $this->replaceEnvKey($updated, 'REMOTE_SITE_FOLDER', $newDomain);
+        $updated = EnvFile::set($current, 'APP_URL', "https://{$newDomain}");
+        $updated = EnvFile::set($updated, 'REMOTE_SITE_FOLDER', $newDomain);
 
         if ($updated === $current) {
             $this->line('  ✓ APP_URL and REMOTE_SITE_FOLDER already match the new domain');
@@ -457,18 +587,6 @@ final class NetttVm06ChangeDomainCommand extends Command
             warning('Failed to update Envoyer environment: '.$e->getMessage());
             warning("Update APP_URL and REMOTE_SITE_FOLDER manually in Envoyer for {$newDomain}.");
         }
-    }
-
-    private function replaceEnvKey(string $contents, string $key, string $value): string
-    {
-        $pattern = '/^'.preg_quote($key, '/').'=.*/m';
-        $replacement = $key.'='.$value;
-
-        if (preg_match($pattern, $contents)) {
-            return (string) preg_replace($pattern, $replacement, $contents, 1);
-        }
-
-        return rtrim($contents, "\n")."\n".$replacement."\n";
     }
 
     private function triggerDeploy(EnvoyerService $envoyer, array $project): void
@@ -506,9 +624,8 @@ final class NetttVm06ChangeDomainCommand extends Command
 
             $content = File::get($path);
 
-            if (preg_match("/^{$key}=.*/m", $content)) {
-                $content = preg_replace("/^{$key}=.*/m", "{$key}={$newValue}", $content);
-                File::put($path, $content);
+            if (EnvFile::has($content, $key)) {
+                File::put($path, EnvFile::set($content, $key, $newValue));
                 $this->line("✓ {$key} updated in {$file}");
             }
         }

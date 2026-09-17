@@ -14,7 +14,7 @@ src/
   Strategies/
     Install/         # InstallStrategy interface + Statamic/Laravel implementations
     Sync/            # SyncStrategy interface + SelfHostedSyncStrategy
-  Support/           # RemoteConnection, SharedPaths, ComposerScripts
+  Support/           # RemoteConnection, SharedPaths, ComposerScripts, Vm06Hostnames, Vm06NginxConfig, NginxServerBlock, EnvFile
   NetttToolsServiceProvider.php
 tests/
   Feature/           # Command tests
@@ -41,9 +41,10 @@ tests/
 - `nettt:start` - Interactive menu for local dev and production tasks. The local menu also exposes vm06 site management (new site / change domain).
 - `nettt:update` - Post-update hook (triggered by `composer update`). Runs `boost:update` unless already in `post-update-cmd`.
 - `nettt:pull {what=all}` - Direct, non-interactive pull of production data to local (no menu, no confirmation; stops only on errors). `what` is positional: `all` (type-appropriate default — Laravel: database + files, Statamic: content + files), `database`, `content`, or `files`. Wraps `SyncService::pullDirect()`; the interactive equivalent is the `nettt:start` → "Pull content/database from production" menu.
-- `nettt:vm06-new-site {domain} {slug}` - Create a new site on vm06 with Envoyer. Also reachable via the `nettt:start` menu. Resumable: progress is persisted to `.nettt-vm06-state.json` in the project root and the file is deleted on full success. Re-run the same command to resume after a crash. `--force-reset` discards stored state.
-- `nettt:vm06-change-domain {old_domain} {new_domain}` - Change the domain of an existing vm06 project. Also reachable via the `nettt:start` menu. Resumable via `.nettt-vm06-domain-change-state.json` (same `--force-reset` flag).
-- `nettt:vm06-publish-scripts` - Upload the four bundled vm06 site-management scripts (`addsite.sh`, `change-domain.sh`, `removesite.sh`, `create-db.sh`) from `resources/vm06/` to `/home/nettt/` on vm06. SCPs over SSH as user `nettt`, then `sudo chown nettt:nettt` + `chmod 755` per file so the artisan commands (`nettt:vm06-new-site`, `nettt:vm06-change-domain`) execute the latest version. Supports `--dry-run` to preview without uploading.
+- `nettt:vm06-new-site {domain} {slug} {--alias=*}` - Create a new site on vm06 with Envoyer. Hostnames follow the vm06 hostname rule (see *vm06 Hostnames & nginx*). Also reachable via the `nettt:start` menu. Resumable: progress is persisted to `.nettt-vm06-state.json` in the project root and the file is deleted on full success. Re-run the same command to resume after a crash. `--force-reset` discards stored state.
+- `nettt:vm06-change-domain {old_domain} {new_domain} {--alias=*}` - Change the domain of an existing vm06 project. Hostnames follow the vm06 hostname rule; the nginx config is rebuilt from the current one. Also reachable via the `nettt:start` menu. Resumable via `.nettt-vm06-domain-change-state.json` (same `--force-reset` flag).
+- `nettt:vm06-repair-hostnames {site?} {--all} {--alias=*} {--redirect=*} {--dry-run} {--force}` - Rebuild existing nginx configs on vm06 to the hostname rule (http → https, apex → www, aliases without www). Keeps the https application block, regenerates http/redirect blocks, checks the certificate covers every name, installs via `replace-nginx-conf.sh` (backup + `nginx -t` + rollback) and verifies every hostname live afterwards.
+- `nettt:vm06-publish-scripts` - Upload the five bundled vm06 site-management scripts (`addsite.sh`, `change-domain.sh`, `removesite.sh`, `create-db.sh`, `replace-nginx-conf.sh`) from `resources/vm06/` to `/home/nettt/` on vm06. SCPs over SSH as user `nettt`, then `sudo chown nettt:nettt` + `chmod 755` per file so the artisan commands (`nettt:vm06-new-site`, `nettt:vm06-change-domain`) execute the latest version. Supports `--dry-run` to preview without uploading.
 
 ## Git Workflow
 
@@ -118,9 +119,23 @@ Reporting*). User-facing docs live in the README; the design rationale lives her
   or unreachable endpoint must never break the request or shutdown — it degrades to a
   local log line.
 
+## vm06 Hostnames & nginx
+
+One rule, implemented once in `src/Support/Vm06Hostnames.php` and used by new-site, change-domain and repair-hostnames:
+
+| Input | Canonical (site, directory, `APP_URL`) | Redirects (301 → canonical) | Aliases |
+|---|---|---|---|
+| `craithlab.com` / `www.craithlab.com` | `www.craithlab.com` | `craithlab.com` | `--alias=store.craithlab.com` |
+| `test.craithlab.com`, `x.n3ttt.nl` | unchanged | none | optional |
+
+- An apex domain always runs on `www.`; a subdomain never gets `www.` Aliases are extra hostnames served by the same app (never apex, never `www.`).
+- `src/Support/Vm06NginxConfig.php` generates the vhost: `:80` canonical + redirects → `https://<canonical>`, `:80` aliases → `https://$host`, `:443` redirect block, `:443` application block. ACME challenges (`snippets/dehydrated.conf`) and `/nginx_status` stay on plain http.
+- New sites use `resources/vm06/nginx-site.conf.stub` (the former `/etc/nginx/conf.d/template` on vm06, which is no longer used). Existing configs are rebuilt with `NginxServerBlock::parseAll()`: the single https application block is kept verbatim apart from `server_name`, all other blocks are regenerated. Real vm06 configs live in `tests/Fixtures/nginx/` as regression fixtures.
+- The PHP side decides hostnames and renders the config; the shell scripts only install it (uploaded to `/home/nettt/tmp/nettt-vm06/<site>.conf`). Scripts never invent hostnames or edit `server_name` with sed. `domains.txt` is edited by exact first-field match, never by regex/prefix.
+
 ## Updating vm06 Site-Management Scripts
 
-The four shell scripts in `resources/vm06/` (`addsite.sh`, `change-domain.sh`, `removesite.sh`, `create-db.sh`) are the canonical source. They are executed on `vm06.nettt.nl` under `/home/nettt/` by the artisan vm06 commands (via `sudo sh /home/nettt/<script>.sh`). The package ships them, but vm06 itself must be kept in sync manually after every release that touches these scripts.
+The five shell scripts in `resources/vm06/` (`addsite.sh`, `change-domain.sh`, `removesite.sh`, `create-db.sh`, `replace-nginx-conf.sh`) are the canonical source. They are executed on `vm06.nettt.nl` under `/home/nettt/` by the artisan vm06 commands (via `sudo sh /home/nettt/<script>.sh`). The package ships them, but vm06 itself must be kept in sync manually after every release that touches these scripts.
 
 ### Workflow when editing a script
 
@@ -140,7 +155,7 @@ The four shell scripts in `resources/vm06/` (`addsite.sh`, `change-domain.sh`, `
 
 - `resources/vm06/` is the only source of truth. The scripts no longer live in `prompts/`.
 - The publish command uses a hardcoded `vm06.nettt.nl` / port `22222` / user `nettt` — not `NETTT_REMOTE_*` — so it works regardless of the host project's remote config.
-- Run the publish command after **every** package update that bumps any of the four scripts. If you forget, the artisan vm06 commands will keep executing the older version that's still on the server.
+- Run the publish command after **every** package update that bumps any of the five scripts. If you forget, the artisan vm06 commands will keep executing the older version that's still on the server.
 
 ## Bundled Skills
 
@@ -159,12 +174,16 @@ The package ships AI skills in `resources/boost/skills/`. They are published int
 | `nettt-fix-writing-style` | Audit/rewrite Dutch (and Limburgs) prose to the Nettt house style and strip AI tells (em-dashes, curly quotes, emoji, AI phrasing). |
 | `nettt-grill-me` | Interview the user relentlessly to harden a plan/design before building. |
 | `nettt-php-guidelines` | Nettt-specific PHP/Laravel conventions that extend the Spatie guidelines. |
+| `nettt-prepare` | Prepare a local dev environment in one go: pull code/content, update Composer, migrate, build, pull DB/content/assets from production. |
 | `nettt-release` | Git-flow style release (major/minor/bugfix) with a mandatory pre-release quality gate and visible merge commits. |
 | `nettt-snippet` | Create, check and publish a self-contained snippet (report/dashboard/explainer) in Nettt house style via the Nettt Snippets MCP, embedded as an iframe on a client's site. |
 | `nettt-sync-to-local` | Bring the local environment fully in sync with production (commit pending work, update + build deps, pull DB/content/files). |
 | `nettt-upgrade-to-laravel-13` | Phased, validated Laravel 12 → 13 upgrade with rollback. |
 | `nettt-upgrade-to-statamic-6` | Phased, validated Statamic 5 → 6 upgrade with rollback. |
 | `nettt-vm05-gitdeploy` | Collect all changes since the latest release into a `/deploy` directory for FTP upload. |
+| `nettt-vm06-change-domain` | Change the domain of a vm06 site (go-live) via `nettt:vm06-change-domain`, following the vm06 hostname rule (www for apex, aliases never www). |
+| `nettt-vm06-new-site` | Set up a new vm06 site with Envoyer via `nettt:vm06-new-site`, following the vm06 hostname rule. |
+| `nettt-vm06-repair-hostnames` | Dry-run first, then repair existing vm06 nginx configs per site via `nettt:vm06-repair-hostnames`. |
 | `nettt-wcag21-aa` | Install WCAG 2.1 AA accessibility techniques (contrast/font toggles, skip-link, focus styles, ARIA) on Alpine.js, plus a static contrast-checker and manual checklist. |
 | `nettt-xd-to-md` | Turn an Adobe XD developer/spec link into a complete Markdown style document and archive all source assets. |
 

@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Nettt\NetttTools\Support;
 
 use Closure;
-use Illuminate\Process\ProcessResult;
+use Illuminate\Contracts\Process\ProcessResult;
 use Illuminate\Support\Facades\Process;
 use RuntimeException;
 
@@ -155,6 +155,56 @@ final class RemoteConnection
     public function ensureRemoteDirectoryExists(string $path): ProcessResult
     {
         return $this->executeRemoteCommand(sprintf('mkdir -p %s', escapeshellarg($path)));
+    }
+
+    public function remoteDirectoryExists(string $path): bool
+    {
+        $result = $this->executeRemoteCommand(sprintf(
+            "test -d %s && echo 'EXISTS' || echo 'NOT_FOUND'",
+            escapeshellarg($path),
+        ));
+
+        return str_contains($result->output(), 'EXISTS');
+    }
+
+    /**
+     * Read a (root-owned) file on the remote server. Returns null when the
+     * file does not exist or cannot be read.
+     */
+    public function readRemoteFile(string $path): ?string
+    {
+        $result = $this->executeRemoteCommand(sprintf(
+            'sudo test -f %1$s && sudo cat %1$s',
+            escapeshellarg($path),
+        ));
+
+        return $result->successful() ? $result->output() : null;
+    }
+
+    /**
+     * Upload string contents to a file on the remote server via a local
+     * temporary file.
+     */
+    public function uploadContents(string $contents, string $remotePath): ProcessResult
+    {
+        $localPath = tempnam(sys_get_temp_dir(), 'nettt-vm06-');
+
+        if ($localPath === false) {
+            throw new RuntimeException('Could not create a local temporary file.');
+        }
+
+        try {
+            file_put_contents($localPath, $contents);
+
+            $directory = $this->ensureRemoteDirectoryExists(dirname($remotePath));
+            if (! $directory->successful()) {
+                return $directory;
+            }
+
+            return $this->scpToRemote($localPath, $remotePath);
+        } finally {
+            @unlink($localPath);
+        }
     }
 
     public function executeLongRunningRemoteCommand(string $command, ?Closure $onOutput = null): ProcessResult

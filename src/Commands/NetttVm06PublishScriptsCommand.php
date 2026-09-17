@@ -16,7 +16,7 @@ final class NetttVm06PublishScriptsCommand extends Command
     protected $signature = 'nettt:vm06-publish-scripts
         {--dry-run : Show what would be uploaded without making any changes}';
 
-    protected $description = 'Upload the vm06 site-management scripts (addsite, change-domain, removesite, create-db) to /home/nettt/ on vm06 with correct ownership and permissions.';
+    protected $description = 'Upload the vm06 site-management scripts (addsite, change-domain, removesite, create-db, replace-nginx-conf) to /home/nettt/ on vm06 with correct ownership and permissions.';
 
     private const HOST = 'vm06.nettt.nl';
 
@@ -31,6 +31,7 @@ final class NetttVm06PublishScriptsCommand extends Command
         'change-domain.sh',
         'removesite.sh',
         'create-db.sh',
+        'replace-nginx-conf.sh',
     ];
 
     public function handle(): int

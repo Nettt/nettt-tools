@@ -1,5 +1,19 @@
 # Changelog
 
+## 2026-09-17
+
+- vm06-sites
+    - Sites op vm06 zijn voortaan altijd alleen via https en het juiste adres bereikbaar: een hoofddomein draait op www (craithlab.com stuurt door naar www.craithlab.com), subdomeinen krijgen nooit www en http gaat altijd naar https
+    - `nettt:vm06-new-site` en `nettt:vm06-change-domain` bepalen de hostnames zelf en krijgen de optie `--alias` voor extra hostnames op dezelfde site, zoals store.craithlab.com en qr.craithlab.com
+    - Bij een domeinwissel blijft maatwerk in de nginx-config behouden en wordt de DNS van alle hostnames gecontroleerd
+    - Nieuw commando `nettt:vm06-repair-hostnames` om bestaande sites te controleren en te herstellen, met dry-run, backup, automatische rollback en een live controle achteraf
+    - De nginx-template staat nu in het pakket in plaats van alleen op de server
+    - De vm06-scripts `addsite.sh`, `change-domain.sh` en `removesite.sh` zijn aangepast en `replace-nginx-conf.sh` is nieuw: draai na het updaten `php artisan nettt:vm06-publish-scripts`
+- AI-skills
+    - De skills `nettt-vm06-new-site` en `nettt-vm06-change-domain` zijn terug, met de hostname-regels
+    - Nieuwe skill `nettt-vm06-repair-hostnames`
+    - De skill `nettt-release` controleert bij vm06-projecten of het hoofddomein netjes naar www doorstuurt
+
 ## 2026-09-14
 
 - De skill `nettt-offer` wordt niet meer meegeleverd; offertes maken we alleen nog met de skill in de Obsidian-vault
