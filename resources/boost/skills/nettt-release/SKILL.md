@@ -111,7 +111,16 @@ Detect the test runner and run the whole suite:
 
 The full suite must be green. Any failing test aborts the release.
 
-### 4f. Commit the dependency updates
+### 4f. vm06 hostname check (non-blocking)
+
+Only when `.env` has `REMOTE_SITE_FOLDER` (the project runs on vm06). This check warns but never aborts the release.
+
+1. Read `REMOTE_SITE_FOLDER` and `APP_URL` from `.env.example` or `.env`.
+2. Apply the vm06 hostname rule: an apex domain (e.g. `nettt.nl`) must run on `www.nettt.nl`; a subdomain (e.g. `store.craithlab.com`, `x.n3ttt.nl`) never gets `www.`
+3. If `REMOTE_SITE_FOLDER` is an apex domain without `www.`, warn the user.
+4. For a live domain, run `curl -s -o /dev/null -w '%{http_code} %{redirect_url}' http://<apex>/` and the same for `https://<apex>/`. Each must return a single `301` to `https://www.<apex>/`. If it doesn't, advise `/nettt-vm06-repair-hostnames` (don't run it as part of the release).
+
+### 4g. Commit the dependency updates
 
 Only reached if 4a–4e all passed.
 

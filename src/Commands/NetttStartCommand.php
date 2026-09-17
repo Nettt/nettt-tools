@@ -14,6 +14,7 @@ use Nettt\NetttTools\Services\SkillsPublisher;
 use Nettt\NetttTools\Services\SyncService;
 use Nettt\NetttTools\Services\VersionChecker;
 use Nettt\NetttTools\Support\ComposerScripts;
+use Symfony\Component\Process\Process;
 
 use function Laravel\Prompts\confirm;
 use function Laravel\Prompts\info;
@@ -124,8 +125,9 @@ final class NetttStartCommand extends Command
     private function runVm06NewSite(): int
     {
         $domain = text(
-            label: 'Full domain (e.g. www.nettt.nl or nettt.n3ttt.nl)',
+            label: 'Domain (e.g. craithlab.com → www.craithlab.com, or nettt.n3ttt.nl)',
             required: true,
+            hint: 'An apex domain always runs on www; subdomains never get www.',
         );
 
         $slug = text(
@@ -133,11 +135,14 @@ final class NetttStartCommand extends Command
             required: true,
         );
 
+        $aliases = $this->askAliases();
+
         $dryRun = confirm(label: 'Dry-run (preview without changes)?', default: false);
 
         return $this->call('nettt:vm06-new-site', [
             'domain' => $domain,
             'slug' => $slug,
+            '--alias' => $aliases,
             '--dry-run' => $dryRun,
         ]);
     }
@@ -150,17 +155,35 @@ final class NetttStartCommand extends Command
         );
 
         $newDomain = text(
-            label: 'New domain (e.g. www.desaer.be)',
+            label: 'New domain (e.g. desaer.be → www.desaer.be)',
             required: true,
+            hint: 'An apex domain always runs on www; subdomains never get www.',
         );
+
+        $aliases = $this->askAliases();
 
         $dryRun = confirm(label: 'Dry-run (preview without changes)?', default: false);
 
         return $this->call('nettt:vm06-change-domain', [
             'old_domain' => $oldDomain,
             'new_domain' => $newDomain,
+            '--alias' => $aliases,
             '--dry-run' => $dryRun,
         ]);
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function askAliases(): array
+    {
+        $input = text(
+            label: 'Extra hostnames for the same app (optional, comma-separated)',
+            placeholder: 'store.craithlab.com, qr.craithlab.com',
+            hint: 'Served as-is, never with www. Leave empty when there are none.',
+        );
+
+        return array_values(array_filter(array_map('trim', explode(',', $input))));
     }
 
     private function runDev(): int
@@ -201,10 +224,10 @@ final class NetttStartCommand extends Command
 
     private function runInteractiveProcess(array $command): int
     {
-        $process = new \Symfony\Component\Process\Process($command, base_path());
+        $process = new Process($command, base_path());
         $process->setTimeout(null);
 
-        if (\Symfony\Component\Process\Process::isTtySupported()) {
+        if (Process::isTtySupported()) {
             $process->setTty(true);
             $process->run();
         } else {

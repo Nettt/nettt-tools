@@ -1,22 +1,43 @@
 #!/bin/bash
 
-# Usage: ./change_domain.sh oud-domein.nl nieuw-domein.nl
+# Usage: sudo change-domain.sh <oud-domein> <nieuw-canonical-domein> <nginx-conf> <hostnaam...>
+#
+# Wordt aangeroepen door `php artisan nettt:vm06-change-domain`. Die bepaalt de
+# hostnames (www bij een hoofddomein, nooit www bij subdomeinen) en genereert
+# de nieuwe nginx-config op basis van de bestaande (maatwerk blijft behouden).
+# Dit script installeert die config alleen; het bedenkt zelf geen hostnames.
+#
 # Voorbeeld:
-# ./change_domain.sh bestboats.n3ttt.nl bestboats.nl
+# sudo change-domain.sh test.craithlab.com www.craithlab.com /tmp/nettt-vm06/www.craithlab.com.conf \
+#   www.craithlab.com craithlab.com store.craithlab.com qr.craithlab.com
 
 set -euo pipefail
 
 if [ "$EUID" -ne 0 ]; then
   echo "Dit script moet als root worden uitgevoerd."
-  echo "Gebruik: sudo $0 oud-domein.nl nieuw-domein.nl"
+  echo "Gebruik: sudo $0 <oud-domein> <nieuw-canonical-domein> <nginx-conf> <hostnaam...>"
   exit 1
 fi
 
-OLD_DOMAIN="$1"
-NEW_DOMAIN="$2"
+OLD_DOMAIN="${1:-}"
+NEW_DOMAIN="${2:-}"
+NGINX_SOURCE="${3:-}"
 
-if [ -z "$OLD_DOMAIN" ] || [ -z "$NEW_DOMAIN" ]; then
-  echo "Gebruik: $0 oud-domein.nl nieuw-domein.nl"
+if [ -z "$OLD_DOMAIN" ] || [ -z "$NEW_DOMAIN" ] || [ -z "$NGINX_SOURCE" ] || [ "$#" -lt 4 ]; then
+  echo "Gebruik: $0 <oud-domein> <nieuw-canonical-domein> <nginx-conf> <hostnaam...>"
+  exit 1
+fi
+
+shift 3
+HOSTNAMES=("$@")
+
+if [ "${HOSTNAMES[0]}" != "$NEW_DOMAIN" ]; then
+  echo "FOUT: de eerste hostnaam (${HOSTNAMES[0]}) moet het nieuwe canonical domein ($NEW_DOMAIN) zijn."
+  exit 1
+fi
+
+if [ ! -f "$NGINX_SOURCE" ]; then
+  echo "FOUT: nginx-config niet gevonden: $NGINX_SOURCE"
   exit 1
 fi
 
@@ -33,35 +54,14 @@ OLD_SITE_PATH="/srv/www/sites/$OLD_SITE_DIR"
 NEW_SITE_PATH="/srv/www/sites/$NEW_SITE_DIR"
 
 DOMAINS_FILE="/etc/dehydrated/domains.txt"
-
-build_server_name() {
-  local domain="$1"
-
-  if [[ "$domain" == www.* ]]; then
-    local no_www="${domain#www.}"
-    echo "$domain $no_www"
-  else
-    echo "$domain www.$domain"
-  fi
-}
-
-build_dehydrated_entry() {
-  local domain="$1"
-
-  if [[ "$domain" == www.* ]]; then
-    local no_www="${domain#www.}"
-    echo "$domain $no_www"
-  else
-    echo "$domain www.$domain"
-  fi
-}
-
-NEW_SERVER_NAME="$(build_server_name "$NEW_DOMAIN")"
-NEW_DEHYDRATED_ENTRY="$(build_dehydrated_entry "$NEW_DOMAIN")"
+NEW_DEHYDRATED_ENTRY="${HOSTNAMES[*]}"
+BACKUP_DIR="/home/nettt/backups/nginx"
+TIMESTAMP="$(date +%Y%m%d-%H%M%S)"
 
 echo "### DOMEIN WIJZIGEN ###"
 echo "Van: $OLD_DOMAIN"
 echo "Naar: $NEW_DOMAIN"
+echo "Hostnames: $NEW_DEHYDRATED_ENTRY"
 
 # Checks — idempotent: sta hervatten toe wanneer een eerdere run de
 # verplaatsing al (deels) deed maar later strandde. De verplaatsingen en
@@ -92,20 +92,8 @@ while IFS= read -r -d '' link; do
   fi
 done < <(find "$NEW_SITE_PATH" -type l -print0)
 
-echo "# NGINX CONFIG"
-if [ -f "$OLD_NGINX_CONF" ]; then
-  mv "$OLD_NGINX_CONF" "$NEW_NGINX_CONF"
-fi
-if [ ! -f "$NEW_NGINX_CONF" ]; then
-  echo "FOUT: nginx config ontbreekt: $NEW_NGINX_CONF"
-  exit 1
-fi
-sed -i "s|server_name .*;|server_name $NEW_SERVER_NAME;|g" "$NEW_NGINX_CONF"
-sed -i "s|/srv/www/sites/$OLD_SITE_DIR/public|/srv/www/sites/$NEW_SITE_DIR/public|g" "$NEW_NGINX_CONF"
-sed -i "s|/etc/dehydrated/certs/$OLD_DOMAIN/|/etc/dehydrated/certs/$NEW_DOMAIN/|g" "$NEW_NGINX_CONF"
-
 echo "# PHP-FPM CONFIG"
-if [ -f "$OLD_PHPFPM_CONF" ]; then
+if [ -f "$OLD_PHPFPM_CONF" ] && [ "$OLD_PHPFPM_CONF" != "$NEW_PHPFPM_CONF" ]; then
   mv "$OLD_PHPFPM_CONF" "$NEW_PHPFPM_CONF"
 fi
 if [ ! -f "$NEW_PHPFPM_CONF" ]; then
@@ -116,14 +104,15 @@ sed -i "s|/srv/www/sites/$OLD_SITE_DIR|/srv/www/sites/$NEW_SITE_DIR|g" "$NEW_PHP
 
 echo "# DEHYDRATED DOMAINS"
 if [ -f "$DOMAINS_FILE" ]; then
+  # Exacte match op het eerste veld (geen regex): de regel van het oude domein
+  # en een eventuele eerdere regel van het nieuwe domein worden vervangen.
   TMP_DOMAINS="$(mktemp)"
-  grep -v -E "^${OLD_DOMAIN}( |$)|^www\.${OLD_DOMAIN}( |$)" "$DOMAINS_FILE" > "$TMP_DOMAINS" || true
-
-  if ! grep -Fxq "$NEW_DEHYDRATED_ENTRY" "$TMP_DOMAINS"; then
-    echo "$NEW_DEHYDRATED_ENTRY" >> "$TMP_DOMAINS"
-  fi
-
-  mv "$TMP_DOMAINS" "$DOMAINS_FILE"
+  awk -v old="$OLD_DOMAIN" -v oldwww="www.$OLD_DOMAIN" -v new="$NEW_DOMAIN" \
+    '$1 != old && $1 != oldwww && $1 != new' "$DOMAINS_FILE" > "$TMP_DOMAINS"
+  echo "$NEW_DEHYDRATED_ENTRY" >> "$TMP_DOMAINS"
+  cat "$TMP_DOMAINS" > "$DOMAINS_FILE"
+  rm -f "$TMP_DOMAINS"
+  echo "domains.txt bijgewerkt: $NEW_DEHYDRATED_ENTRY"
 else
   echo "Waarschuwing: $DOMAINS_FILE bestaat niet"
 fi
@@ -153,20 +142,52 @@ if crontab -l 2>/dev/null | grep -F "$NEW_CRON_PATH && php artisan schedule:run"
 fi
 
 echo "# CERTIFICATEN"
+# Het certificaat wordt aangevraagd vóórdat de nieuwe nginx-config actief is:
+# nieuwe namen worden via de default server gevalideerd, en er blijft nooit
+# een config staan die naar een niet-bestaand certificaat verwijst.
 if ! dehydrated -c --domain "$NEW_DEHYDRATED_ENTRY"; then
-  echo "FOUT: dehydrated kon geen certificaat uitgeven voor $NEW_DOMAIN."
+  echo "FOUT: dehydrated kon geen certificaat uitgeven voor $NEW_DEHYDRATED_ENTRY."
   exit 1
 fi
 
+echo "# NGINX CONFIG"
+mkdir -p "$BACKUP_DIR"
+if [ -f "$OLD_NGINX_CONF" ]; then
+  cp -p "$OLD_NGINX_CONF" "$BACKUP_DIR/$OLD_DOMAIN.conf.bak-$TIMESTAMP"
+  echo "Oude nginx config geback-upt: $BACKUP_DIR/$OLD_DOMAIN.conf.bak-$TIMESTAMP"
+fi
+if [ -f "$NEW_NGINX_CONF" ] && [ "$OLD_NGINX_CONF" != "$NEW_NGINX_CONF" ]; then
+  cp -p "$NEW_NGINX_CONF" "$BACKUP_DIR/$NEW_DOMAIN.conf.bak-$TIMESTAMP"
+  echo "Bestaande nieuwe nginx config geback-upt: $BACKUP_DIR/$NEW_DOMAIN.conf.bak-$TIMESTAMP"
+fi
+
+install -m 644 -o root -g root "$NGINX_SOURCE" "$NEW_NGINX_CONF"
+if [ -f "$OLD_NGINX_CONF" ] && [ "$OLD_NGINX_CONF" != "$NEW_NGINX_CONF" ]; then
+  rm -f "$OLD_NGINX_CONF"
+fi
+echo "Nginx configuratie geïnstalleerd: $NEW_NGINX_CONF"
+
 echo "# CONFIG TEST"
-nginx -t
+if ! nginx -t; then
+  echo "FOUT: nginx config test mislukt — nginx config teruggedraaid."
+  rm -f "$NEW_NGINX_CONF"
+  if [ -f "$BACKUP_DIR/$OLD_DOMAIN.conf.bak-$TIMESTAMP" ]; then
+    cp -p "$BACKUP_DIR/$OLD_DOMAIN.conf.bak-$TIMESTAMP" "$OLD_NGINX_CONF"
+  fi
+  if [ -f "$BACKUP_DIR/$NEW_DOMAIN.conf.bak-$TIMESTAMP" ]; then
+    cp -p "$BACKUP_DIR/$NEW_DOMAIN.conf.bak-$TIMESTAMP" "$NEW_NGINX_CONF"
+  fi
+  exit 1
+fi
 php-fpm -t
 
 echo "# RELOAD"
 systemctl reload php-fpm
 systemctl reload nginx
+rm -f "$NGINX_SOURCE"
 
 echo "KLAAR!"
 echo "Nieuwe map: $NEW_SITE_PATH"
 echo "Nieuwe nginx config: $NEW_NGINX_CONF"
 echo "Nieuwe PHP-FPM config: $NEW_PHPFPM_CONF"
+echo "Bereikbaar op: https://$NEW_DOMAIN"

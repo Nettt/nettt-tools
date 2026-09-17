@@ -72,7 +72,12 @@ else
 fi
 
 echo "# DOMEIN UIT DEHYDRATED VERWIJDEREN"
-sed -i "/^$DOMEIN/d" /etc/dehydrated/domains.txt
+# Exacte match op het eerste veld (geen regex/prefix): alleen de regel van dit
+# domein verdwijnt, ook als die meerdere hostnames bevat (www, redirects, aliassen).
+TMP_DOMAINS="$(mktemp)"
+awk -v domain="$DOMEIN" '$1 != domain' /etc/dehydrated/domains.txt > "$TMP_DOMAINS"
+cat "$TMP_DOMAINS" > /etc/dehydrated/domains.txt
+rm -f "$TMP_DOMAINS"
 echo "Domein verwijderd uit domains.txt"
 
 echo "# CRONJOB VERWIJDEREN"

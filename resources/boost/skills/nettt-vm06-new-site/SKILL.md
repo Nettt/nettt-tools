@@ -1,0 +1,51 @@
+---
+name: nettt-vm06-new-site
+description: Set up a new Laravel or Statamic site on vm06 with Envoyer, with the correct hostnames (apex domain always runs on www with a redirect, subdomains never get www, extra hostnames as aliases). Wraps `php artisan nettt:vm06-new-site`. Use when the user wants to put a new site on vm06, create a site/test environment, or asks for "nieuwe site op vm06".
+---
+
+# vm06: new site
+
+**PRODUCTION OPERATION.** `php artisan nettt:vm06-new-site` changes vm06 (nginx, PHP-FPM, SSL, cron, database) and Envoyer. The Artisan command owns all confirmations, checks and server calls. Never create or edit nginx configs, `/etc/dehydrated/domains.txt` or the scripts in `/home/nettt/` by hand.
+
+## Hostname rule (applied automatically by the command)
+
+| Input | Site runs on (canonical, APP_URL, directory) | Redirects with 301 to canonical | Aliases |
+|---|---|---|---|
+| `craithlab.com` or `www.craithlab.com` | `www.craithlab.com` | `craithlab.com` | via `--alias` |
+| `test.craithlab.com` | `test.craithlab.com` | none | via `--alias` |
+| `nettt.n3ttt.nl` | `nettt.n3ttt.nl` | none | none |
+
+- An apex domain **always** runs on `www.` The bare apex only redirects. Never `craithlab.com` as the site itself.
+- A subdomain **never** gets `www.` (`store.craithlab.com`, `qr.craithlab.com`, `*.n3ttt.nl`).
+- Aliases are extra hostnames served by the same app, in the same vhost, with the same certificate, e.g. `--alias=store.craithlab.com --alias=qr.craithlab.com`. An alias can't be an apex domain and can't start with `www.`
+- http always redirects to https. ACME challenges stay reachable over http.
+- `APP_URL` becomes `https://<canonical>` and `REMOTE_SITE_FOLDER` becomes `<canonical>`.
+
+## Required input
+
+- `{domain}`: e.g. `craithlab.com`, `www.nettt.nl` or `nettt.n3ttt.nl`. Never guess it from the slug.
+- `{slug}`: lowercase letters, numbers, hyphens (e.g. `craithlab`).
+- Optional aliases: only when the user names them.
+
+If `{domain}` or `{slug}` is missing, stop and ask for it. Don't run Artisan, SSH or curl.
+
+## Checks before running
+
+1. Local environment only: `grep '^APP_ENV=' .env` must not be `production` or `staging`.
+2. `grep '^ENVOYER_API_TOKEN=' .env` must be set. If not, tell the user to create a token at https://envoyer.io/user/api.
+3. DNS: **every** hostname (canonical, the apex redirect and all aliases) must point to vm06. The command checks this and stops if one does not.
+
+## Run
+
+Always preview first. The dry-run prints the resolved hostnames and the complete generated nginx config:
+
+```bash
+php artisan nettt:vm06-new-site {domain} {slug} --dry-run
+php artisan nettt:vm06-new-site craithlab.com craithlab --alias=store.craithlab.com --alias=qr.craithlab.com --dry-run
+```
+
+Show the hostname overview to the user, then run the same command without `--dry-run`. The command asks for the repository, branch, project type, database and Envoyer encryption key.
+
+## On failure
+
+Show the output verbatim and stop. The command is resumable: its progress lives in `.nettt-vm06-state.json`, so running the same command again continues where it stopped. Don't delete that file unless the user asks (`--force-reset`).

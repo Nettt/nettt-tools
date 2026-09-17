@@ -7,11 +7,15 @@ namespace Nettt\NetttTools\Commands;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Process;
+use InvalidArgumentException;
 use Nettt\NetttTools\Enums\ProjectType;
 use Nettt\NetttTools\Exceptions\EnvoyerApiException;
 use Nettt\NetttTools\Services\EnvoyerService;
 use Nettt\NetttTools\Strategies\Sync\SyncStrategy;
+use Nettt\NetttTools\Support\EnvFile;
 use Nettt\NetttTools\Support\RemoteConnection;
+use Nettt\NetttTools\Support\Vm06Hostnames;
+use Nettt\NetttTools\Support\Vm06NginxConfig;
 use Nettt\NetttTools\Support\Vm06SiteState;
 use RuntimeException;
 
@@ -25,8 +29,9 @@ use function Laravel\Prompts\warning;
 final class NetttVm06NewSiteCommand extends Command
 {
     protected $signature = 'nettt:vm06-new-site
-        {domain : Full domain to deploy to (e.g. www.nettt.nl or nettt.n3ttt.nl)}
+        {domain : Domain to deploy to. An apex domain always becomes www (nettt.nl → www.nettt.nl); subdomains stay as-is (nettt.n3ttt.nl)}
         {slug : Project slug, lowercase letters/numbers/hyphens only (e.g. nettt)}
+        {--alias=* : Extra hostname served by the same app, never www (e.g. --alias=store.craithlab.com)}
         {--dry-run : Show all steps without executing them}
         {--force-reset : Discard any local resume state before starting}';
 
@@ -47,8 +52,17 @@ final class NetttVm06NewSiteCommand extends Command
             $this->newLine();
         }
 
-        $domain = (string) $this->argument('domain');
         $slug = (string) $this->argument('slug');
+
+        try {
+            $hostnames = Vm06Hostnames::fromInput((string) $this->argument('domain'), $this->aliasOptions());
+        } catch (InvalidArgumentException $e) {
+            error($e->getMessage());
+
+            return self::FAILURE;
+        }
+
+        $domain = $hostnames->canonical;
 
         if (! preg_match('/^[a-z0-9-]+$/', $slug)) {
             error('Invalid slug: only lowercase letters, numbers and hyphens are allowed.');
@@ -122,7 +136,10 @@ final class NetttVm06NewSiteCommand extends Command
             [
                 ['Project slug', $slug],
                 ['Project type', $projectType],
-                ['Domain', $domain],
+                ['Domain (canonical)', $domain],
+                ['Redirects to canonical', $hostnames->redirectHosts === [] ? '-' : implode(', ', $hostnames->redirectHosts)],
+                ['Aliases (same app)', $hostnames->aliases === [] ? '-' : implode(', ', $hostnames->aliases)],
+                ['APP_URL', $hostnames->appUrl()],
                 ['Repository', $repository],
                 ['Branch', $branch],
                 ['PHP version', self::PHP_VERSION],
@@ -139,7 +156,7 @@ final class NetttVm06NewSiteCommand extends Command
         }
 
         if ($this->dryRun) {
-            $this->printDryRunSummary($domain, $slug, $dbName, $repository, $deploymentPath, $createDatabase);
+            $this->printDryRunSummary($hostnames, $slug, $dbName, $repository, $deploymentPath, $createDatabase);
 
             return self::SUCCESS;
         }
@@ -147,7 +164,7 @@ final class NetttVm06NewSiteCommand extends Command
         $this->newLine();
         info('=== Server Setup ===');
 
-        if (! $this->setupServer($remote, $domain, $slug, $createDatabase, $dbName)) {
+        if (! $this->setupServer($remote, $hostnames, $slug, $createDatabase, $dbName)) {
             return $this->failureExit('server setup');
         }
 
@@ -231,12 +248,36 @@ final class NetttVm06NewSiteCommand extends Command
         return null;
     }
 
-    private function printDryRunSummary(string $domain, string $slug, ?string $dbName, string $repository, string $deploymentPath, bool $createDatabase): void
+    /**
+     * @return list<string>
+     */
+    private function aliasOptions(): array
     {
+        $aliases = [];
+        foreach ((array) $this->option('alias') as $value) {
+            foreach (explode(',', (string) $value) as $alias) {
+                if (trim($alias) !== '') {
+                    $aliases[] = trim($alias);
+                }
+            }
+        }
+
+        return $aliases;
+    }
+
+    private function printDryRunSummary(Vm06Hostnames $hostnames, string $slug, ?string $dbName, string $repository, string $deploymentPath, bool $createDatabase): void
+    {
+        $domain = $hostnames->canonical;
+
+        $this->newLine();
+        info('=== Generated nginx config ===');
+        $this->line(Vm06NginxConfig::forNewSite($hostnames, $slug));
+
         $this->newLine();
         info('=== Dry-run summary ===');
         info('The following steps would be executed:');
-        info("1. Server: sudo sh /home/nettt/addsite.sh {$domain} {$slug}");
+        info('1. Server: upload nginx config to '.Vm06NginxConfig::remoteUploadPath($domain));
+        info('   Server: '.$this->addSiteCommand($hostnames, $slug));
         if ($createDatabase) {
             info("2. Server: sudo sh /home/nettt/create-db.sh {$dbName}");
         }
@@ -269,7 +310,7 @@ final class NetttVm06NewSiteCommand extends Command
         }
         $this->line('  ✓ SSH connection works');
 
-        $directoryExists = $this->remoteDirectoryExists($remote, "/srv/www/sites/{$domain}");
+        $directoryExists = $remote->remoteDirectoryExists("/srv/www/sites/{$domain}");
 
         if ($directoryExists) {
             if ($this->state->isCompleted(Vm06SiteState::STEP_SITE_CREATED)) {
@@ -338,20 +379,38 @@ final class NetttVm06NewSiteCommand extends Command
         return true;
     }
 
-    private function remoteDirectoryExists(RemoteConnection $remote, string $path): bool
+    private function addSiteCommand(Vm06Hostnames $hostnames, string $slug): string
     {
-        $result = $remote->executeRemoteCommand("test -d {$path} && echo 'EXISTS' || echo 'NOT_FOUND'");
-
-        return str_contains($result->output(), 'EXISTS');
+        return implode(' ', array_map('escapeshellarg', [
+            ...['sudo', 'sh', '/home/nettt/addsite.sh'],
+            $hostnames->canonical,
+            $slug,
+            Vm06NginxConfig::remoteUploadPath($hostnames->canonical),
+            ...$hostnames->certificateNames(),
+        ]));
     }
 
-    private function setupServer(RemoteConnection $remote, string $domain, string $slug, bool $createDatabase, ?string $dbName): bool
+    private function setupServer(RemoteConnection $remote, Vm06Hostnames $hostnames, string $slug, bool $createDatabase, ?string $dbName): bool
     {
+        $domain = $hostnames->canonical;
+
         if ($this->state->isCompleted(Vm06SiteState::STEP_SITE_CREATED)) {
             $this->line('✓ Site already created (resume)');
         } else {
+            info("Uploading nginx config for {$domain}...");
+            $upload = $remote->uploadContents(
+                Vm06NginxConfig::forNewSite($hostnames, $slug),
+                Vm06NginxConfig::remoteUploadPath($domain),
+            );
+
+            if (! $upload->successful()) {
+                error('Failed to upload the nginx config: '.trim($upload->errorOutput()));
+
+                return false;
+            }
+
             info("Creating site on vm06: {$domain}...");
-            $result = $remote->executeRemoteCommand("sudo sh /home/nettt/addsite.sh {$domain} {$slug}");
+            $result = $remote->executeLongRunningRemoteCommand($this->addSiteCommand($hostnames, $slug));
             $this->line($result->output());
 
             if (! $result->successful()) {
@@ -614,6 +673,7 @@ final class NetttVm06NewSiteCommand extends Command
         foreach (explode("\n", $env) as $line) {
             if (preg_match('/^(DB_PASSWORD|APP_KEY|MAIL_PASSWORD|.*_SECRET|.*_TOKEN)=(.+)$/i', $line, $m)) {
                 $masked[] = $m[1].'=********';
+
                 continue;
             }
             $masked[] = $line;
@@ -830,15 +890,7 @@ final class NetttVm06NewSiteCommand extends Command
                 continue;
             }
 
-            $content = File::get($path);
-
-            if (preg_match("/^{$key}=.*/m", $content)) {
-                $content = preg_replace("/^{$key}=.*/m", "{$key}={$value}", $content);
-            } else {
-                $content = rtrim($content, "\n")."\n{$key}={$value}\n";
-            }
-
-            File::put($path, $content);
+            File::put($path, EnvFile::set(File::get($path), $key, $value));
             $this->line("✓ {$key}={$value} set in {$file}");
         }
     }
