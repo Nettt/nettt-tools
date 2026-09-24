@@ -7,7 +7,7 @@ description: Creates a new major, minor, or bugfix release using git-flow style 
 
 Execute the following steps when this skill is invoked. This workflow creates proper merge commits for visible branching in git visualization tools.
 
-**Hard rule:** nothing reaches `main` unless the mandatory quality gate in **Step 4** passes completely. Dependencies must be up to date, the build must succeed, and the full test suite must be green. If any part of the gate fails, the workflow stops before a release branch is even created.
+**Hard rule:** nothing reaches `main` unless the mandatory quality gate in **Step 4** passes completely. Dependencies must be up to date, the build must succeed, and the project's full gate (`composer ci:check` when it exists) must be green. If any part of the gate fails, the workflow stops before a release branch is even created.
 
 ## Step 1: Determine the release type
 
@@ -100,16 +100,29 @@ php artisan optimize:clear
 
 This prevents stale cached config/routes from hiding problems during the test run. Skip silently if there is no `artisan` file.
 
-### 4e. Run the full test suite
+### 4e. Run the project's full quality gate
 
-Detect the test runner and run the whole suite:
+Run the most complete gate the project defines, and only that one:
 
-- `vendor/bin/pest` exists → `./vendor/bin/pest`
+- `composer.json` defines a `ci:check` script → `composer ci:check`. This is the project's own
+  definition of "ready to ship": frontend lint/format, PHP formatting and the whole test suite,
+  browser tests included.
+- else `composer.json` defines a `test` script → `composer test`
+- else `vendor/bin/pest` exists → `./vendor/bin/pest`
 - else `vendor/bin/phpunit` exists → `./vendor/bin/phpunit`
-- else if `composer.json` defines a `test` script → `composer test`
 - else: **no test suite found**. Do not silently continue — a release must be tested. Stop, warn the user that no tests were found, and require an explicit confirmation before proceeding. Without that confirmation, abort the release.
 
-The full suite must be green. Any failing test aborts the release.
+Everything must be green. A failing test, a lint or formatting error, a **skipped** browser test
+and an **incomplete** test all abort the release. Never pass `--exclude-group`, `--filter` or any
+other flag that narrows the run, and never mark a test skipped to get past the gate.
+
+Browser tests (Pest's browser plugin) need Playwright. When they fail with a message that the
+browser is missing, run `npx playwright install chromium` once and rerun the gate; do not skip
+them.
+
+This local gate is the only full test run. The vm06 deploy hook runs just the `deploy` group
+against production content and does not block a deploy, so nothing that is red here may reach
+`main`.
 
 ### 4f. vm06 hostname check (non-blocking)
 
@@ -191,13 +204,13 @@ Only once the gate is fully green and any updates are committed may the workflow
 
 Report to the user:
 - The new version number
-- A short summary of the quality gate result (dependencies updated, build OK, tests green)
+- A short summary of the quality gate result (dependencies updated, build OK, which gate ran - e.g. `composer ci:check` - and that it was fully green)
 - Confirmation that the release was pushed successfully
 - Note that proper merge commits were created for branch visualization
 
 ## Important notes
 
-- The **Step 4 quality gate is non-negotiable**: dependencies updated within constraints, build green, tests green. If it fails, the release never reaches main and nothing is committed.
+- The **Step 4 quality gate is non-negotiable**: dependencies updated within constraints, build green, the full gate (`composer ci:check` when defined) green with nothing skipped. If it fails, the release never reaches main and nothing is committed.
 - Dependency updates stay **within existing constraints** — never auto-bump majors or rewrite `composer.json` / `package.json` constraints.
 - Always use `--no-ff` for merges to create merge commits (this creates the visible branching)
 - Always use semantic versioning (MAJOR.MINOR.PATCH)
