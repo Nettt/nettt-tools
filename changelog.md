@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-09-24
+
+- De skill `nettt-release` draait voortaan de volledige kwaliteitscontrole van het project (`composer ci:check`, inclusief browsertests) en laat een release alleen door als alles groen is en er niets is overgeslagen
+
 ## 2026-09-17
 
 - vm06-sites
