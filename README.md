@@ -193,6 +193,10 @@ default and **only sends in `production` and `staging`** (in `local` only when
 - A callback is registered on Laravel's exception handler (`reportable()`); each
   reported exception is sanitised (sensitive keys redacted, only safe headers kept)
   and sent to `https://errors.nettt.nl/api/errors`.
+- The callback is attached to **every** handler instance the container resolves
+  (`afterResolving`), not only to the one that exists at boot. Laravel Nova rebinds
+  the exception handler while serving a Nova request, so exceptions from Nova
+  actions and resources are reported as well.
 - For normal requests the HTTP call runs **after the response** (`afterResponse`),
   so it never delays the page.
 - A **shutdown handler** additionally catches fatal, process-terminating errors

@@ -100,12 +100,30 @@ final class NetttToolsServiceProvider extends ServiceProvider
         $this->registerQueryListener();
         $this->registerRuntimeListeners();
 
-        try {
-            $handler = $this->app->make(ExceptionHandler::class);
-        } catch (Throwable) {
-            return;
+        $this->app->afterResolving(ExceptionHandler::class, function (object $handler): void {
+            $this->attachReporterTo($handler);
+        });
+
+        if ($this->app->resolved(ExceptionHandler::class)) {
+            try {
+                $this->attachReporterTo($this->app->make(ExceptionHandler::class));
+            } catch (Throwable) {
+                // never let the reporter break boot
+            }
         }
 
+        if (config('nettt-tools.error_reporter.fatal_handler')) {
+            $this->registerFatalHandler();
+        }
+    }
+
+    /**
+     * Packages such as Nova rebind the exception handler per request, so the
+     * callback is attached to every handler instance the container hands out
+     * rather than to the one that happened to exist at boot.
+     */
+    private function attachReporterTo(object $handler): void
+    {
         if (! method_exists($handler, 'reportable')) {
             return;
         }
@@ -116,10 +134,6 @@ final class NetttToolsServiceProvider extends ServiceProvider
 
         if (config('nettt-tools.error_reporter.report_http_exceptions') && method_exists($handler, 'stopIgnoring')) {
             $handler->stopIgnoring(HttpException::class);
-        }
-
-        if (config('nettt-tools.error_reporter.fatal_handler')) {
-            $this->registerFatalHandler();
         }
     }
 
