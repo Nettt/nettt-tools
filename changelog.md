@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-10-04
+
+- Deployments installeren de frontend-pakketten met `npm ci` als het project een `package-lock.json` heeft, zodat op de server precies dezelfde versies draaien als lokaal getest; zonder lockfile blijft `npm install` werken zoals voorheen
+
 ## 2026-09-17
 
 - vm06-sites

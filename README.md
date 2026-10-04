@@ -125,14 +125,14 @@ Handles deployment tasks based on project type:
 - Links shared directories (content, assets, forms, users)
 - Fixes permissions
 - Ensures public symlink
-- Runs npm install and build
+- Runs `npm ci` (when the release contains `package-lock.json`, otherwise `npm install`) and `npm run build`
 - Runs deployment tests
 
 **Laravel:**
 - Links shared directories (storage/app/public)
 - Fixes permissions
 - Runs database migrations
-- Runs npm install and build
+- Runs `npm ci` (when the release contains `package-lock.json`, otherwise `npm install`) and `npm run build`
 - Runs deployment tests
 
 ### Optimization (Production Only)
