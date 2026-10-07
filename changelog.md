@@ -5,6 +5,7 @@
 - AI-skills
     - Skill `nettt-documentation` vernieuwd: zet klantdocumentatie op in de CMS van een project, met vaste hoofdstukken, manifest, automatische screenshots, een documentatiepagina in de CMS en een pagina "Wat is er nieuw", plus voorbeeldimplementaties voor Statamic, Nova en Filament
     - Skill `nettt-commit` linkt changelogregels voortaan naar de bijbehorende pagina in de klantdocumentatie
+    - Elk project krijgt via de AI-richtlijnen de regel dat de klantdocumentatie altijd moet kloppen met de website
 
 ## 2026-10-07
 
