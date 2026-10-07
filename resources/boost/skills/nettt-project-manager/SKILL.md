@@ -50,9 +50,10 @@ Run this once when the skill starts, before accepting tasks.
 1. Find the project in Solo and the available agent tools for Claude Code and Codex. Use the strongest available model on both harnesses.
 2. Check the repository: you are on `develop`, the working tree is clean, and develop is up to date with the remote. If not, stop and tell the user what is wrong.
 3. Check that both `CLAUDE.md` and `AGENTS.md` exist and read them. They contain the project rules every agent must follow. If one is missing, tell the user and do not continue until it is resolved.
-4. Look for an existing PM state scratchpad (see "State and resume"). If there is one with open work, resume from it instead of starting fresh, and tell the user what you picked up.
-5. Otherwise create the state scratchpad and start the logbook (see "Logbook").
-6. Report to the user in a few lines that you are ready, then wait for tasks.
+4. Check that Codex can use the Nettt skills: `.agents/skills/nettt-commit/SKILL.md` must exist. If it does not, tell the user to run `php artisan boost:install` and select Codex, and do not continue until it is resolved.
+5. Look for an existing PM state scratchpad (see "State and resume"). If there is one with open work, resume from it instead of starting fresh, and tell the user what you picked up.
+6. Otherwise create the state scratchpad and start the logbook (see "Logbook").
+7. Report to the user in a few lines that you are ready, then wait for tasks.
 
 ## 2. Intake
 
@@ -70,7 +71,7 @@ The user works in one of two ways. Handle both.
 
 **Overlap.** Every builder gets its own worktree and its own branch from the current `develop`. Tasks that touch the same files or modules do not run in parallel: the second one starts after the first is merged, so it builds on that work and merge conflicts are avoided.
 
-**Worktree and branch.** Create the worktree outside the main checkout, with a branch named `feature/<short-slug>` or `fix/<short-slug>`. Link the worktree to the project in Solo so todos and scratchpads are shared. Spawn the builder in that worktree with a clear name, for example "Claude - invoice export".
+**Worktree and branch.** Create the worktree outside the main checkout, with a branch named `feature/<short-slug>` or `fix/<short-slug>`. Prepare it before the builder starts: copy `.env` from the main checkout, run `composer install`, and when there is a `package.json` run `npm ci` (or `npm install` without a `package-lock.json`). If a step fails, do not spawn the builder: report the error and keep the task in the queue. Link the worktree to the project in Solo so todos and scratchpads are shared. Spawn the builder in that worktree with a clear name, for example "Claude - invoice export".
 
 **Builder briefing.** Every builder gets a briefing with:
 
@@ -78,7 +79,8 @@ The user works in one of two ways. Handle both.
 - The worktree path and branch name.
 - "Read CLAUDE.md and AGENTS.md first and follow them."
 - What to test: write or update tests for the change, run the relevant tests and the code style check for the touched files.
-- "Commit your work with the nettt-commit skill when it is finished and tested. Skip its final push step: the PM merges your branch locally."
+- "Commit your work with the nettt-commit skill when it is finished and tested. Skip its changelog step and its final push step: the PM writes the changelog entry and merges your branch locally."
+- "End your report with a one-line changelog entry in Dutch, written for the client, following the nettt-commit guidelines."
 - How to report: a short summary of what changed, which tests ran with their result, and anything you were unsure about.
 - The worker rules:
   - Work only inside your own worktree.
@@ -123,6 +125,7 @@ Merge only when the review is approved and the tests are green.
 - Merges happen one at a time. Use a Solo lock so two merges never overlap.
 - Merge the task branch into `develop` from the main checkout.
 - If there is a conflict that is not trivial, do not resolve it yourself. Send the task back to its builder to bring the branch up to date with develop, then review the result again.
+- After the merge, add the builder's changelog entry to `changelog.md` on develop and commit it with nettt-commit. Group it with related entries of the same day as nettt-commit describes.
 - After the merge, mark the todo as done and release any tasks that depended on it.
 
 ## 8. Cleanup
