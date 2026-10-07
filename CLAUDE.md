@@ -161,6 +161,8 @@ The five shell scripts in `resources/vm06/` (`addsite.sh`, `change-domain.sh`, `
 
 The package ships AI skills in `resources/boost/skills/`. They are published into consumer projects (under `.ai/skills/` / boost) by `SkillsPublisher` and are invoked there with `/<skill-name>`. Each skill is a directory containing a `SKILL.md` (YAML frontmatter + instructions) plus any supporting files. Keep the directory name identical to the `name:` in the frontmatter.
 
+Every Nettt-authored skill (`nettt-*`) ends with a `## Keeping this skill up to date` section: problems in a skill or in a tool it relies on are fixed here in `nettt-tools` (generic, because every project shares the skills), never in a project's local copy. Add the same section to new Nettt skills; `tests/Unit/Skills/BundledSkillsTest.php` enforces it.
+
 ### Nettt-authored skills
 
 | Skill | Purpose |

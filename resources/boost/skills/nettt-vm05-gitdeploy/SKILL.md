@@ -80,3 +80,9 @@ This skill bundles the `gitdeploy.sh` script and uses it to collect all changes 
 - Always run the script from the project root, not from a subdirectory.
 - Prevent the `deploy/` directory from accidentally being committed — that's why step 4 (`.gitignore`) is required.
 - The script applies a hard-coded exclude list to keep AI/editor/tooling files (e.g. `.ai/`, `.claude/`, `.gemini/`, `.cursor/`, `.idea/`, `.vscode/`, `prompts/`, `tests/`, `boost.json`, `.mcp.json`, `repomix.*`, `phpunit.xml`, `pint.json`) out of the deploy bundle, even if they are tracked in git. AI context files in the project root (`CLAUDE.md`, `GEMINI.md`, `AGENTS.md`) are also excluded — but only at the root. Markdown documentation inside subdirectories (e.g. `documentation/*.md`, `changelog.md`) is always included. The full exclude list lives at the top of `scripts/gitdeploy.sh` (`EXCLUDE_DIRS`, `EXCLUDE_FILES`).
+
+## Keeping this skill up to date
+
+This skill ships with the `nettt/nettt-tools` package and is shared by every Nettt project. If something in it is wrong, outdated or missing, do not edit the copy in this project (`.ai/skills/`, `.claude/skills/`, `.agents/skills/`): the next package update overwrites it. Tell the user what is wrong and advise fixing it in the `nettt-tools` repository, followed by a release and `composer update nettt/nettt-tools` in the projects. Keep the proposed fix generic, so it works for every project that uses this skill and not only this one.
+
+The same applies to the tools the skill relies on, such as `nettt:*` artisan commands, the vm06 scripts or MCP tools. If one of them is missing, fails or behaves differently than described here, first check whether this project runs an older `nettt/nettt-tools` version and advise updating it. If the latest version has the same problem, advise upgrading the tool in its own repository. Do not work around it with a project-specific fix.

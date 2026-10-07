@@ -5,6 +5,7 @@
 - AI-skills
     - Nieuwe skill `nettt-project-manager`: een projectmanager in Solo die taken verdeelt over Claude Code en Codex, elkaars werk laat controleren, samenvoegt in develop en een release voorbereidt
     - Nieuwe skill `nettt-add-ticket`: maakt in één keer een compleet ticket aan in het ticketsysteem, met urenschatting en altijd na bevestiging
+    - Alle Nettt-skills geven voortaan aan dat een fout in een skill of tool in het nettt-tools-pakket wordt opgelost en niet in een los project, omdat alle projecten dezelfde skills gebruiken
 
 ## 2026-10-04
 
