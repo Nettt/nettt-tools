@@ -17,6 +17,92 @@ function runDeploymentNpmBuild(DeploymentService $service): bool
     return $method->invoke($service);
 }
 
+function deploymentServiceForRelease(string $releasePath): DeploymentService
+{
+    $service = new DeploymentService;
+    (new ReflectionProperty($service, 'releasePath'))->setValue($service, $releasePath);
+
+    return $service;
+}
+
+function makeReleaseDirectory(bool $withLockfile): string
+{
+    $releasePath = sys_get_temp_dir().'/nettt-tools-release-'.bin2hex(random_bytes(6));
+    mkdir($releasePath);
+
+    if ($withLockfile) {
+        file_put_contents($releasePath.'/package-lock.json', '{}');
+    }
+
+    return $releasePath;
+}
+
+function removeReleaseDirectory(string $releasePath): void
+{
+    if (is_file($releasePath.'/package-lock.json')) {
+        unlink($releasePath.'/package-lock.json');
+    }
+
+    rmdir($releasePath);
+}
+
+it('runs npm ci when the release contains a package-lock.json', function (): void {
+    config()->set('nettt-tools.deployment.npm_install_timeout', 1_200);
+    $releasePath = makeReleaseDirectory(withLockfile: true);
+
+    Prompt::fake();
+    Process::fake();
+
+    try {
+        expect(runDeploymentNpmBuild(deploymentServiceForRelease($releasePath)))->toBeTrue();
+    } finally {
+        removeReleaseDirectory($releasePath);
+    }
+
+    Process::assertRan(fn (PendingProcess $process): bool => $process->command === 'npm ci'
+        && $process->path === $releasePath
+        && $process->timeout === 1_200);
+    Process::assertDidntRun('npm install');
+    Process::assertRan('npm run build');
+});
+
+it('keeps npm install when the release has no package-lock.json', function (): void {
+    $releasePath = makeReleaseDirectory(withLockfile: false);
+
+    Prompt::fake();
+    Process::fake();
+
+    try {
+        expect(runDeploymentNpmBuild(deploymentServiceForRelease($releasePath)))->toBeTrue();
+    } finally {
+        removeReleaseDirectory($releasePath);
+    }
+
+    Process::assertRan(fn (PendingProcess $process): bool => $process->command === 'npm install'
+        && $process->path === $releasePath);
+    Process::assertDidntRun('npm ci');
+});
+
+it('stops before chmod and build when npm ci fails', function (): void {
+    $releasePath = makeReleaseDirectory(withLockfile: true);
+
+    Prompt::fake();
+    Process::preventStrayProcesses();
+    Process::fake([
+        'npm ci' => Process::result(errorOutput: 'package-lock.json is out of sync', exitCode: 1),
+    ]);
+
+    try {
+        expect(runDeploymentNpmBuild(deploymentServiceForRelease($releasePath)))->toBeFalse();
+    } finally {
+        removeReleaseDirectory($releasePath);
+    }
+
+    Process::assertRan('npm ci');
+    Process::assertDidntRun('chmod +x node_modules/.bin/*');
+    Process::assertDidntRun('npm run build');
+});
+
 it('uses separately configured timeouts for npm install and build', function (): void {
     config()->set('nettt-tools.deployment.npm_install_timeout', 1_200);
     config()->set('nettt-tools.deployment.npm_build_timeout', 1_800);

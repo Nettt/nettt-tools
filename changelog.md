@@ -1,5 +1,15 @@
 # Changelog
 
+## 2026-10-07
+
+- AI-skills
+    - Nieuwe skill `nettt-project-manager`: een projectmanager in Solo die taken verdeelt over Claude Code en Codex, elkaars werk laat controleren, samenvoegt in develop en een release voorbereidt
+    - Nieuwe skill `nettt-add-ticket`: maakt in één keer een compleet ticket aan in het ticketsysteem, met urenschatting en altijd na bevestiging
+    - Alle Nettt-skills geven voortaan aan dat een fout in een skill of tool in het nettt-tools-pakket wordt opgelost en niet in een los project, omdat alle projecten dezelfde skills gebruiken
+
+## 2026-10-04
+
+- Deployments installeren de frontend-pakketten met `npm ci` als het project een `package-lock.json` heeft, zodat op de server precies dezelfde versies draaien als lokaal getest; zonder lockfile blijft `npm install` werken zoals voorheen
 ## 2026-09-28
 
 - Fouten uit het Nova-beheer (acties en resources) komen nu ook in de Nettt-foutenmonitor terecht. Nova zet tijdens een beheerverzoek een eigen foutafhandelaar in, en de rapportage haakt voortaan op elke afhandelaar aan in plaats van alleen op de eerste

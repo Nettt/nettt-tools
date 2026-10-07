@@ -275,9 +275,11 @@ final class DeploymentService
 
     private function runNpmBuild(): bool
     {
-        info('Running npm install and build...');
+        $installCommand = $this->npmInstallCommand();
 
-        if (! $this->runNpmCommand('npm install', $this->npmTimeout('nettt-tools.deployment.npm_install_timeout'))) {
+        info(sprintf('Running %s and build...', $installCommand));
+
+        if (! $this->runNpmCommand($installCommand, $this->npmTimeout('nettt-tools.deployment.npm_install_timeout'))) {
             return false;
         }
 
@@ -292,6 +294,14 @@ final class DeploymentService
         info('NPM build completed.');
 
         return true;
+    }
+
+    /**
+     * A committed lockfile means the release must install exactly the locked versions.
+     */
+    private function npmInstallCommand(): string
+    {
+        return is_file($this->releasePath.'/package-lock.json') ? 'npm ci' : 'npm install';
     }
 
     private function runNpmCommand(string $command, int $timeout): bool
