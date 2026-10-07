@@ -180,7 +180,7 @@ Every Nettt-authored skill (`nettt-*`) ends with a `## Keeping this skill up to 
 | `nettt-code-quality-and-security` | Read-only code-quality + security audit. Fans out parallel subagents, runs the full quality gate (Larastan/PHPStan, composer/npm audit, Rector dry-run, Pint, Pest) and writes one bundled Dutch report into `prompts/todo/`. Never changes code. |
 | `nettt-commit` | Commit workflow — add a changelog entry, commit all changes, push to remote. |
 | `nettt-cookie-consent` | Install the Nettt cookie-consent popup (Google Consent Mode v2, per-locale legal defaults, Alpine.js, NL/DE/EN/FR) in Statamic/Laravel/static projects. |
-| `nettt-documentation` | Generate comprehensive developer documentation for a project. Uses multiple agents; client overview + developer detail per module. |
+| `nettt-documentation` | Set up, complete and maintain the client-facing CMS documentation (Statamic, Filament or Nova): docs in `documentation/`, manifest, screenshots, in-CMS viewer, changelog page and the managed agent block in CLAUDE.md and AGENTS.md. |
 | `nettt-fix-errors` | Fetch live errors for the current project from the Nettt Errors MCP, plan fixes as todos, execute chosen fixes with tests, offer to commit/release. |
 | `nettt-fix-writing-style` | Audit/rewrite Dutch (and Limburgs) prose to the Nettt house style and strip AI tells (em-dashes, curly quotes, emoji, AI phrasing). |
 | `nettt-grill-me` | Interview the user relentlessly to harden a plan/design before building. |
