@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-10-07
+
+- AI-skills
+    - Nieuwe skill `nettt-project-manager`: een projectmanager in Solo die taken verdeelt over Claude Code en Codex, elkaars werk laat controleren, samenvoegt in develop en een release voorbereidt
+    - Nieuwe skill `nettt-add-ticket`: maakt in één keer een compleet ticket aan in het ticketsysteem, met urenschatting en altijd na bevestiging
+
 ## 2026-10-04
 
 - Deployments installeren de frontend-pakketten met `npm ci` als het project een `package-lock.json` heeft, zodat op de server precies dezelfde versies draaien als lokaal getest; zonder lockfile blijft `npm install` werken zoals voorheen

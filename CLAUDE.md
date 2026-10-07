@@ -165,6 +165,7 @@ The package ships AI skills in `resources/boost/skills/`. They are published int
 
 | Skill | Purpose |
 |---|---|
+| `nettt-add-ticket` | Create one complete ticket (Dutch title, description, acceptance criteria, hour estimate) in the Nettt ticket system via the Nettt MCP tickets tools, after confirmation. |
 | `nettt-add-todo` | Create a todo for the current project (writes into `prompts/todo/`). |
 | `nettt-code-quality-and-security` | Read-only code-quality + security audit. Fans out parallel subagents, runs the full quality gate (Larastan/PHPStan, composer/npm audit, Rector dry-run, Pint, Pest) and writes one bundled Dutch report into `prompts/todo/`. Never changes code. |
 | `nettt-commit` | Commit workflow — add a changelog entry, commit all changes, push to remote. |
@@ -175,6 +176,7 @@ The package ships AI skills in `resources/boost/skills/`. They are published int
 | `nettt-grill-me` | Interview the user relentlessly to harden a plan/design before building. |
 | `nettt-php-guidelines` | Nettt-specific PHP/Laravel conventions that extend the Spatie guidelines. |
 | `nettt-prepare` | Prepare a local dev environment in one go: pull code/content, update Composer, migrate, build, pull DB/content/assets from production. |
+| `nettt-project-manager` | Run a project-manager session in Solo that delegates tasks to Claude Code and Codex builders in worktrees, cross-reviews, merges to `develop` and prepares releases via `nettt-commit` / `nettt-release`. Never builds features itself. |
 | `nettt-release` | Git-flow style release (major/minor/bugfix) with a mandatory pre-release quality gate and visible merge commits. |
 | `nettt-snippet` | Create, check and publish a self-contained snippet (report/dashboard/explainer) in Nettt house style via the Nettt Snippets MCP, embedded as an iframe on a client's site. |
 | `nettt-sync-to-local` | Bring the local environment fully in sync with production (commit pending work, update + build deps, pull DB/content/files). |
