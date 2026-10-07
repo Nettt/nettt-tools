@@ -36,7 +36,7 @@ There are two starting situations.
 
 1. Derive the client from what the user typed or from the session: client name, project name, domain or repository.
 2. Look it up with `tickets-search-clients-tool`.
-3. Exactly one match: use it. Several matches or none: show what you found and ask the user.
+3. A domain match marked "match: domein, eenduidig": use it. Every other result, also a single match on name or part of a domain, and no match at all: show what you found and ask the user.
 4. If no client is mentioned and none can be derived, ask. Never let a ticket land silently on the internal client Nettt. Only use Nettt when the user says it is internal work.
 
 ## 3. Check for existing tickets
