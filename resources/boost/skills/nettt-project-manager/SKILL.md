@@ -26,6 +26,21 @@ Talk to the user in Dutch, casual and direct. Everything you write to agents, th
 
 Use the Solo MCP for everything: spawning agents, reading process status and output, sending input, todos with dependencies, scratchpads, timers, locks and key-value state. At the start of a session, list the Solo MCP tools and use the exact names you find there. Do not guess tool names or parameters.
 
+Solo MCP tool reference (from the Solo docs, <https://soloterm.com/docs/mcp-tools>). `mcp_tools_summary` returns the catalog that is actually enabled; when a name below is missing there, follow the catalog.
+
+- **Identity and setup:** `whoami`, `identify_session`, `help`, `mcp_tools_summary`.
+- **Projects:** `list_projects`, `select_project`, `get_project`, `get_project_status`, `create_project` (registers a local directory, for example a worktree, as a Solo project).
+- **Agents:** `list_agent_tools` (returns the `agent_tool_id` per harness), `spawn_agent` (takes `agent_tool_id`, `name`, `project_id`, `extra_args`; returns `process_id` and `agent_instructions`). Prepend the returned `agent_instructions` to the briefing and send it with `send_input`.
+- **Processes:** `list_processes`, `get_process_status`, `send_input`, `stop_process`, `close_process` (removes a stopped agent from Solo, use it during cleanup), `rename_process`.
+- **Output:** `get_process_output`, `search_output`.
+- **Todos:** `todo_create`, `todo_list`, `todo_get`, `todo_update`, `todo_complete`, `todo_delete`, `todo_add_blocker`, `todo_remove_blocker`, `todo_set_blockers`, `todo_comment_create`.
+- **Scratchpads:** `scratchpad_list`, `scratchpad_read`, `scratchpad_write`, `scratchpad_append`, `scratchpad_edit`, `scratchpad_delete`. Writes, edits and deletes take the expected revision from `scratchpad_read`.
+- **Timers:** `timer_set` (after `delay_ms`), `timer_fire_when_idle_any` and `timer_fire_when_idle_all` (fire when watched agents go idle, bounded by `max_wait_ms`), `timer_list`, `timer_cancel`. The idle timers are the main tool for the event loop.
+- **Locks:** `lock_acquire`, `lock_status`, `lock_release`.
+- **Key-value:** `kv_set`, `kv_get`, `kv_list`, `kv_delete`. Off by default in Solo's settings; the "PM state" scratchpad does not depend on it.
+
+Todos, scratchpads and locks are project-scoped. Keep them in the main project and pass its `project_id` when you work from a worktree project. The Solo MCP has no notification tool. Solo only raises a notification when an agent's own terminal emits a bell or an OSC notification sequence, so treat the message in the PM conversation as the notification.
+
 Use the `nettt-commit` skill for every commit and the `nettt-release` skill for every release. Do not commit or tag by hand.
 
 ## 1. Initialize
