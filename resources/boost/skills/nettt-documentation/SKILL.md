@@ -1,346 +1,354 @@
 ---
 name: nettt-documentation
-description: Generates comprehensive project documentation for developers. Analyzes the entire codebase and produces a structured documentation folder with separate files per module, API integration, and core topic. Each section starts with a plain-language client overview followed by detailed developer documentation. Uses multiple agents for complex projects.
-user-invocable: true
-argument-hint: [output-directory]
-allowed-tools: Bash, Read, Grep, Glob, Agent, Write, Edit
+description: Set up, complete and maintain the client-facing CMS documentation of a Nettt project (Statamic, Filament or Nova) in the documentation/ folder, including manifest, screenshots, in-CMS viewer, changelog page and the agent rules in CLAUDE.md and AGENTS.md. Use when the user mentions documentation, docs, klantdocumentatie, handleiding, or when a client-visible feature (block, role, taxonomy, module, field, setting) is added, changed or removed.
 ---
 
-# Nettt Documentation Generator
+# nettt-documentation
 
-Generate complete project documentation in English. Output goes into a `documentation/` directory (or the path provided via `$ARGUMENTS`) with separate files and subfolders per module and integration.
+Client-facing documentation for a Nettt project. The reader is the client who edits the site in the CMS, not a developer. One invocation, no modes: every run checks whether everything is complete and current, and fixes what is not.
 
-## Step 1: Detect project type
+## Principles
 
-Read `composer.json` and determine the project type:
+1. Write directly. Never present a proposal first. The git diff is the review.
+2. Complete beats short. Be as extensive as needed, as long as it is complete and correct.
+3. Every doc has screenshots. A doc without screenshots is not finished.
+4. Generate from the code where possible (blocks, roles, permissions, fields). Never let docs depend on memory.
+5. Client language only. No code, no file paths, no artisan or terminal commands, no config keys, no blueprint or class names.
+6. No links to, and no copied text from, the official Statamic, Filament or Nova documentation. You may read those docs as a source to understand standard CMS behaviour, then write it in your own words for this project.
+7. Nothing for superadmins. Nettt-only functions (globals for Nettt, blueprint management, developer tools, utilities) are never documented.
+8. Docs describe this project and this CMS only. No "in Statamic you do X, in Filament Y".
+9. Comments and code in English. Documentation text in the docs language of the project (see "Language").
 
-1. If `statamic/cms` is in `require` → **Statamic** project
-2. If `filament/filament` is in `require` → **Laravel + Filament** project
-3. If `laravel/nova` is in `require` → **Laravel + Nova** project
-4. Otherwise → standard **Laravel** project
-
-Store the detected type for use in all subsequent steps.
-
-## Step 2: Gather project metadata
-
-Read and analyze these files (skip any that don't exist):
-
-- `composer.json` — project name, PHP version, dependencies
-- `package.json` — frontend dependencies
-- `.env.example` — all environment variables (including API credentials)
-- `CLAUDE.md` — existing project documentation (primary source of truth for custom features and exceptions)
-- `changelog.md` — version history
-- Run `git describe --tags --abbrev=0 2>/dev/null` for current version
-- Run `git log --oneline -20` for recent history
-
-## Step 3: Discover modules
-
-Detect all functional modules in the project. A "module" is a logical feature area of the application (e.g., webshop, portfolio, news, events, users).
-
-### For Statamic projects:
-
-- List collections in `content/collections/` — each collection is a potential module
-- Read blueprints in `resources/blueprints/collections/` for structure
-- List fieldsets in `resources/fieldsets/` for shared components
-- Check `content/navigation/` for site structure
-- Check `content/globals/` for global settings
-- Check `content/taxonomies/` for taxonomy definitions
-- Scan `app/Tags/` for custom Antlers tags (group with related modules)
-- Scan `app/Services/` for business logic (group with related modules)
-
-### For Laravel + Filament projects:
-
-- List Resources in `app/Filament/Resources/` — each resource maps to a module
-- List Models in `app/Models/` — group related models into modules
-- Scan `app/Livewire/` for interactive components (group with related modules)
-- Scan `app/Services/` for business logic (group with related modules)
-- Scan `app/Http/Controllers/` for feature groups
-- Read `database/migrations/` for database structure
-
-### For Laravel + Nova projects:
-
-- List Resources in `app/Nova/` — each resource maps to a module
-- Same model/service/controller scanning as Filament
-
-### For all project types:
-
-- Scan `app/Jobs/`, `app/Listeners/`, `app/Console/Commands/` for background processes — assign to relevant modules
-- Check `routes/web.php` and `routes/api.php` for endpoint groups
-
-**Group related items into logical modules.** For example: `Product` model + `ProductResource` + `ProductService` + product views = module "Products". A module may contain sub-modules (e.g., Products module contains: product management, categories, inventory).
-
-## Step 4: Discover API integrations
-
-Scan the codebase for external API connections:
-
-1. Grep for `Http::` / `Guzzle` / `curl_` / `new Client` in `app/`
-2. Grep `.env.example` for keys containing `API`, `TOKEN`, `SECRET`, `KEY`, `ENDPOINT`, `WEBHOOK`
-3. Check config files for external URLs or API configuration
-4. Check `routes/api.php` for webhook endpoints
-
-For each integration found, record:
-- Name and purpose
-- Which Service/class handles it
-- Environment variables (credentials) from `.env.example`
-- Endpoints used
-
-## Step 5: Assess complexity
-
-Score the project (1 point per criterion met):
-
-- [ ] CLAUDE.md exists and has more than 200 lines
-- [ ] More than 3 files in `app/Services/`
-- [ ] More than 5 modules detected in Step 3
-- [ ] More than 50 view files (`.blade.php` or `.antlers.html`)
-- [ ] More than 2 API integrations detected in Step 4
-- [ ] More than 5 Filament/Nova Resources OR more than 5 Statamic collections
-
-**Score >= 3** → use **multi-agent mode** (Step 6b)
-**Score < 3** → use **single-pass mode** (Step 6a)
-
-## Step 6a: Single-pass mode (simple projects)
-
-Write all documentation files sequentially. Follow the output structure defined in Step 7.
-
-For each file:
-1. Start with a `## Client Overview` section (2-3 sentences in plain language, no jargon)
-2. Then write detailed developer documentation
-3. Flag any exceptions, edge cases, or workarounds you find with a note — collect these for `special-cases.md`
-
-Pay special attention to CLAUDE.md — scan it thoroughly for any mentions of workarounds, caveats, edge cases, cache strategies, special behavior, or conditional logic.
-
-After writing all files, proceed to Step 7.
-
-## Step 6b: Multi-agent mode (complex projects)
-
-### Phase 1 — Orchestrator (you)
-
-You are the orchestrator. Based on Steps 2-4, prepare work packages:
-
-1. **Create the chapter plan**: List every file and subfolder that needs to be created
-2. **Assign workers**: Group work into agent tasks:
-   - **Worker "General"**: `README.md`, `architecture.md`, `configuration.md`, `deployment.md`, `development-workflow.md`
-   - **Worker per module** (or group 2-3 small modules per worker): Full module documentation with subfolders
-   - **Worker "API Integrations"**: All files in `api-integrations/`
-   - **Worker "Admin Panel"**: `admin-panel/README.md`
-3. **Prepare file lists**: For each worker, list the exact source files they need to read
-
-### Phase 2 — Spawn worker agents (parallel where possible)
-
-Spawn each worker using the Agent tool. Use this prompt template for each worker:
+## What lives where
 
 ```
-You are documenting [TOPIC] for the [PROJECT-NAME] project ([PROJECT-TYPE]).
-
-## Your task
-Write the documentation files listed below. Each file must start with a "## Client Overview" section (2-3 sentences in plain language for non-technical clients), followed by detailed developer documentation.
-
-## Source files to read
-[EXACT LIST OF FILES AND DIRECTORIES TO READ]
-
-## Context from CLAUDE.md
-[RELEVANT EXCERPTS FROM CLAUDE.md FOR THIS TOPIC]
-
-## Files to create
-[LIST OF OUTPUT FILES WITH PATHS RELATIVE TO documentation/]
-
-## File format
-Use markdown. Include code examples where helpful. Reference file paths relative to the project root.
-
-## Important
-- Flag any exceptions, edge cases, workarounds, or non-obvious behavior with "**Special Case:**" markers
-- Do NOT create the files — return ALL content as a single response with clear `--- FILE: path/to/file.md ---` separators between files
-- Be thorough but concise — document what IS, not what could be
-```
-
-**Important worker instructions:**
-- Workers must NOT write files themselves — they return content that you (the orchestrator) will write
-- Spawn independent workers in parallel using multiple Agent tool calls in one message
-- Each worker should use the `sonnet` model for speed, unless the module is particularly complex
-
-### Phase 3 — Spawn reviewer agent
-
-After ALL workers complete, spawn a single reviewer agent:
-
-```
-You are reviewing project documentation for [PROJECT-NAME].
-
-## Your task
-Review the following documentation for quality and completeness.
-
-## All documentation content
-[CONCATENATED OUTPUT FROM ALL WORKERS]
-
-## Original CLAUDE.md content
-[FULL CLAUDE.md CONTENT]
-
-## Checklist
-1. Check that every Service, Model, Tag, Listener, Resource, and Command mentioned in CLAUDE.md appears somewhere in the documentation
-2. Collect ALL items marked with "**Special Case:**" and compile them into a single `special-cases.md` file
-3. Check for duplicate content across files — flag any
-4. Check that cross-references between files are consistent
-5. Verify the README.md table of contents matches the actual files
-6. Flag any modules or integrations from CLAUDE.md that are NOT documented
-
-## Output format
-Return:
-1. A list of issues found (if any), with the file path and what to fix
-2. The complete content for `special-cases.md`
-3. An updated `README.md` with correct table of contents and links
-```
-
-After the reviewer completes, apply fixes and write all files.
-
-## Step 7: Write the documentation
-
-Create the output directory structure. Default path: `documentation/` in the project root (or `$ARGUMENTS` if provided).
-
-### Required structure:
-
-```
+CHANGELOG.md                     client-facing changelog, read by the viewer from the project root
+CLAUDE.md, AGENTS.md             contain the managed nettt-documentation block
 documentation/
-├── README.md                          # Project overview + table of contents with links
-├── architecture.md                    # Tech stack, framework versions, packages, high-level structure
-├── configuration.md                   # .env variables, config files, feature flags
-├── deployment.md                      # Deployment process, server requirements, caching
-├── development-workflow.md            # Dev commands, testing, code quality, git workflow
-├── special-cases.md                   # ALL collected exceptions, edge cases, workarounds
-│
-├── api-integrations/                  # Only if integrations exist
-│   ├── README.md                      # Overview of all integrations
-│   └── [integration-name].md          # One file per integration
-│
-├── admin-panel/                       # Filament/Nova/Statamic CP
-│   └── README.md                      # Panel configuration, customizations, permissions
-│
-└── [module-name]/                     # One folder per module
-    ├── README.md                      # Module overview + links to sub-docs
-    └── [sub-module].md                # One file per sub-component
+  manifest.json                  inventory of everything documented, plus project settings
+  01-introductie/
+  02-paginas/
+  03-pagebuilder-en-blokken/
+    blokken/                     one doc per block
+  04-menus-en-navigatie/
+  05-media/
+  06-modules/
+  07-vindbaarheid/
+  08-vertalingen/
+  09-gebruikers-en-rollen/
+  10-stappenplannen/
+  11-hulp/
+  screenshots/                   mirrors the folder structure above
+  tools/                         screenshot script and its config
 ```
 
-### README.md format:
+Folder and file names are Dutch slugs and identical across all Nettt projects, so a topic is always found at the same path. Folder numbers define order only. The viewer calculates the visible chapter numbers after filtering on feature and role, so numbering closes up when a chapter is hidden.
+
+## Chapter structure
+
+This structure is fixed. Add pages inside chapters freely, do not add or rename chapters.
+
+```
+1. Introductie
+   1.1 Over deze documentatie     what is where, a list of all chapters with one line each, how to search
+   1.2 Wat is er nieuw            not a file: the viewer renders CHANGELOG.md from the project root here
+   1.3 Inloggen en je account
+   1.4 Bewerken vanaf de website  the frontend edit button
+2. Pagina's
+   2.1 Pagina toevoegen
+   2.2 Pagina bewerken
+   2.3 Publiceren, concept en verwijderen
+   2.4 Pagina aan het menu toevoegen
+3. Pagebuilder en blokken
+   3.1 Hoe de pagebuilder werkt
+   3.2 Welk blok kies ik?         decision aid: "I want to show X" leads to a block
+   3.3 Blokkenoverzicht           one page per block
+4. Menu's en navigatie
+5. Media
+   5.1 Uploaden en mappen
+   5.2 Focal point
+   5.3 Alt-teksten
+   5.4 Formaten en bestandsgrootte
+6. Modules                        only what this site has: nieuws, events, formulieren, project modules
+7. Vindbaarheid (SEO en GEO)
+8. Vertalingen                    only for multilingual sites, including AI translation if present
+9. Gebruikers en rollen           visible to administrators only
+   9.1 Gebruikers beheren
+   9.2 Rollen en wat elke rol mag
+10. Stappenplannen                complete walkthroughs for recurring tasks of this client
+11. Hulp nodig?                   contact with Nettt
+```
+
+Walkthroughs in chapter 10 are also linked from the topic pages they belong to.
+
+## Doc format
+
+Every doc starts with frontmatter:
+
+```yaml
+---
+title: Pagina aan het menu toevoegen
+order: 4
+feature: null            # or a feature key from manifest.features, doc is hidden when the feature is off
+roles: [beheerder, redacteur]   # role handles from manifest.roles, never superadmin
+source: null             # internal note, e.g. "statamic 6 / navigation", never shown to the client
+---
+```
+
+Titles are phrased as the task or question of the client ("Een pagina aan het menu toevoegen"), not as a system term ("Navigatiebeheer").
+
+Fixed body for task docs:
+
+1. One or two sentences: what you achieve with this.
+2. Fastest route first if there is one (usually the frontend edit button).
+3. Numbered steps, each step one action, with a screenshot wherever the screen changes.
+4. Tips and common mistakes.
+5. Related pages (internal links only).
+
+Fixed body for block docs (`03-pagebuilder-en-blokken/blokken/{handle}.md`):
+
+1. What the block is for, and when not to use it.
+2. Screenshot of the result on the website.
+3. Screenshot of the block in the pagebuilder.
+4. Every field: client-facing name, what to enter, limits and a good example (e.g. heading max 6 words, one button).
+5. Every variant: what changes, with its own screenshot of the result on the website.
+6. Every setting (background, spacing, alignment, visibility and so on): what it does, with a screenshot of the settings panel and, where the effect is visual, of the result.
+7. Tips for good text and images, common mistakes.
+8. Blocks that combine well with this one, and alternatives.
+
+Links between docs are relative markdown links to the `.md` file. The viewer rewrites them. Never link outside the documentation, except to the client's own website.
+
+## Manifest
+
+`documentation/manifest.json` is the inventory. It is the fast check, the code scan is the verification. Both run on every invocation.
+
+```json
+{
+  "version": 1,
+  "cms": "statamic",
+  "language": "nl",
+  "live": false,
+  "sync_command": null,
+  "features": { "news": true, "events": false, "forms": true, "translations": false, "ai_translation": false },
+  "blocks": [
+    {
+      "handle": "hero",
+      "name": "Hero",
+      "origin": "starter",
+      "variants": ["standaard", "met-video"],
+      "settings": ["achtergrond", "uitlijning"],
+      "doc": "03-pagebuilder-en-blokken/blokken/hero.md",
+      "screenshots": ["hero--resultaat.png", "hero--pagebuilder.png", "hero--variant-met-video.png", "hero--instellingen.png"],
+      "source_hash": "..."
+    }
+  ],
+  "roles": [],
+  "permissions": [],
+  "taxonomies": [],
+  "collections": [],
+  "forms": [],
+  "navigations": [],
+  "sites": [],
+  "other_functions": []
+}
+```
+
+- `origin` is `starter` for everything the starter ships and `project` for everything added in the project. The difference between the two is what makes this project deviate from the standard.
+- `source_hash` is a hash of the source definition (blueprint, block class, policy). A changed hash means the doc and its screenshots must be rechecked.
+- `other_functions` holds every client-visible function that fits no other list (dashboard widgets, imports and exports, integrations the client notices, emails and notifications, redirects, search, cookie banner, shop parts).
+- Each permission gets a Dutch client-facing label. Raw permission names are never shown.
+
+## What to scan
+
+Statamic: collections, blueprints and fieldsets (replicator and bard sets are the blocks, including their `instructions`), taxonomies, navigations, forms, asset containers, sites, roles and permissions, global sets that editors may edit, CP navigation customisations, addons that add client-visible screens.
+
+Filament: resources, pages, widgets, Builder blocks, relation managers, navigation groups, policies and the permission setup in use (for example Shield or spatie/laravel-permission), panels, locale setup.
+
+Nova: resources, flexible content layouts, tools, dashboards and cards, actions, filters, lenses, policies and `canSee` rules.
+
+All: routes and features for logged-in users on the frontend (frontend edit button), translation and AI translation, SEO and GEO fields, media handling, mail and notifications, feature flags and config that switch client-visible functions on or off.
+
+Also scan existing content to learn how the client really uses the site: which blocks and variants are used where, which recurring tasks exist. That feeds the block advice and chapter 10.
+
+## Run
+
+Do all steps on every invocation. Skip nothing because it "probably" is fine.
+
+1. Detect the CMS and read `documentation/manifest.json` if it exists.
+2. Scan the project (see "What to scan").
+3. Compare three things: the scan, the manifest, and the docs and screenshots on disk.
+   - In scan, not in manifest or without doc: new. Write the doc, add to manifest, make screenshots.
+   - In manifest, hash changed: changed. Update the doc and remake the affected screenshots.
+   - In manifest or docs, not in scan: removed. Handle as described under "Removed items".
+   - Doc exists but is incomplete against the doc format, or misses screenshots: complete it.
+4. Check and update features in the manifest. Docs of a disabled feature stay out of the viewer.
+5. Enrich. For every block and function add what the code does not say: purpose, when not to use it, content advice, common mistakes, combinations. Then derive the walkthroughs for chapter 10 from the modules and the real content of this client (for example "Een nieuw event plaatsen, inclusief menu en SEO").
+6. Regenerate "1.1 Over deze documentatie", "3.2 Welk blok kies ik?", "3.3 Blokkenoverzicht" index and "9.2 Rollen en wat elke rol mag" from the manifest.
+7. Check the viewer (see "Viewer implementation"). Build or update it if it is missing or does not match this skill.
+8. Check the screenshot script (see "Screenshots"). Build it if missing. Make every missing or outdated screenshot.
+9. Check `CHANGELOG.md` in the root (see "Changelog"). Create it if missing. Repair broken links to docs.
+10. Write or update the managed block in `CLAUDE.md` and `AGENTS.md` (see "Agent rules"). This step is mandatory.
+11. Validate: every internal link resolves, every referenced screenshot exists, no orphan screenshots, no doc contains code blocks, terminal commands, file paths or external CMS documentation links, every role in frontmatter exists in the manifest.
+12. Report briefly: what was added, changed and removed, and what could not be done (for example screenshots without a working local environment).
+
+## Language
+
+Dutch is the default. Use another language only when the user asks for it for this project. Record the docs language in `manifest.language` and in the managed block of `CLAUDE.md` and `AGENTS.md`, so every later agent writes in the same language. Folder and file names stay Dutch in every language, so paths are identical across projects.
+
+Dutch style: informal business tone ("je"), clear and direct, short sentences. No em dashes or en dashes, straight quotes only, no emoji.
+
+## Roles
+
+- `roles` in frontmatter decides who sees a doc in the viewer. It is relevance, not security. Real access control stays in the CMS.
+- Chapter 9 is for administrators only.
+- "9.2 Rollen en wat elke rol mag" is a generated matrix of roles against capabilities, using the Dutch permission labels from the manifest. It is project specific and regenerated on every run.
+- When a function is not available to a role, the docs for that role say who can do it instead of showing the steps.
+
+## Frontend edit button
+
+Every Nettt CMS has a frontend edit button. Document it in "1.4 Bewerken vanaf de website": log in, open the page on the website, click the button, land on the right page in the CMS. Include when the button is not shown (not logged in, no rights, page type that cannot be edited). Mention it as the fastest route at the top of every doc about editing existing content.
+
+## Screenshots
+
+Screenshots are made automatically by a Playwright script in the project, in `documentation/tools/`. Add an npm script `docs:screenshots` that accepts a filter, so a single part can be captured:
+
+```
+npm run docs:screenshots                      # everything missing or outdated
+npm run docs:screenshots -- --only=blokken/hero
+```
+
+Requirements:
+
+- Run against the local environment only. Never against production.
+- No debug bars or developer overlays in any screenshot: Laravel Debugbar, Telescope or Clockwork toolbars, Vite or Livewire error overlays, the Statamic or Ray dev indicators. Disable them through the environment for the run and assert in the script that none is present before capturing.
+- Real looking content with real images. No lorem ipsum, no placeholder images, no obvious test content.
+  - If `manifest.live` is true: first sync the online data and images to the local environment with the command in `manifest.sync_command`, then capture from that data. The sync runs through the Nettt tools and pulls from the Nettt servers. If `sync_command` is null, do not guess a command: report it as an open point and capture with the data that is present locally.
+  - If the site is not live: use the demo content of the starter.
+- For every block: the result on the website, the block in the pagebuilder, one result screenshot per variant, and the settings panel. Find a real page where the block or variant is used. If it is used nowhere, add it to a hidden example page (not in menu, not in sitemap, noindex) filled with real text and media of the project, and capture it there.
+- No personal data in screenshots. Screens that list users, form submissions, orders or customers are captured with fictitious records, not with synced client data.
+- Fixed desktop viewport, CMS in the docs language, crop to the relevant part of the screen, highlight the control a step refers to where that helps.
+- File names: `{doc-slug}--{what}.png`, stored under `documentation/screenshots/` in the same folder structure as the doc.
+- Log in with a dedicated local user per role, credentials from the local environment file, never committed.
+
+## Changelog
+
+`CHANGELOG.md` in the project root is written for the client: in the docs language, plain language, only what the client notices (new block, new function, solved problem). No technical changes, no ticket or commit references.
+
+Format:
 
 ```markdown
-# [Project Name] — Project Documentation
+# Wat is er nieuw
 
-> Generated on [date] | Version [git tag] | Type: [Statamic/Laravel+Filament/Laravel+Nova]
+## 7 oktober 2026
 
-## Client Overview
-[3-5 sentences: what this application does, who it's for, key features]
-
-## Table of Contents
-
-### General
-- [Architecture](architecture.md)
-- [Configuration](configuration.md)
-- [Deployment](deployment.md)
-- [Development Workflow](development-workflow.md)
-- [Special Cases & Exceptions](special-cases.md)
-
-### Modules
-- [Module Name](module-name/README.md) — short description
-- ...
-
-### API Integrations
-- [Integration Name](api-integrations/integration-name.md) — short description
-- ...
-
-### Admin Panel
-- [Admin Panel](admin-panel/README.md)
+- Nieuw blok "Team" om medewerkers met foto en functie te tonen. [Meer info](documentation/03-pagebuilder-en-blokken/blokken/team.md)
+- Je kunt nu een focal point instellen bij afbeeldingen in nieuwsberichten. [Meer info](documentation/05-media/focal-point.md)
 ```
 
-### API integration file format:
+- Newest date on top.
+- Every entry about something that has a doc links to that exact doc with a relative path from the project root. The viewer rewrites those links to its own pages.
+- The viewer reads this file straight from the root on every request (or with a cache that is cleared on deploy). It is never copied into `documentation/`.
+- The changelog is updated at commit time by the nettt-commit skill, not by this skill. This skill only creates the file when missing, keeps the format valid and repairs links. The exception is removals handled by this skill (see "Removed items").
+
+## Removed items
+
+When a block, role, module or other function no longer exists: delete the doc, its screenshots and the manifest entry immediately. Repair or remove every link to it in other docs and in generated pages. If the client notices the removal, add a changelog entry. No archive folder.
+
+## Agent rules in CLAUDE.md and AGENTS.md
+
+Both files get the same managed block. Only touch the text between the markers, leave everything else in those files alone. Create the file if it does not exist. Fill in the docs language.
 
 ```markdown
-# [Integration Name]
+<!-- nettt-documentation:start -->
+## Client documentation (mandatory)
 
-## Client Overview
-[What this integration does for the client, in plain language]
+This project has client-facing documentation in `documentation/`, shown inside the CMS. It must always match the project. Docs language: {language}.
 
-## Credentials
+Whenever you add, change or remove anything the client notices in the CMS or on the website, you update the documentation in the same piece of work, before you consider the task done. This applies to every new or changed function, including but not limited to: blocks, block variants and settings, roles and permissions, taxonomies, collections and content types, modules, forms and form fields, menus and navigation, fields the client sees, features switched on or off, languages and sites, SEO and GEO fields, media handling, dashboard widgets, emails and notifications, integrations, imports and exports, shop functions, and the frontend edit button.
 
-| Variable | Description | Example |
-|----------|-------------|---------|
-| `VARIABLE_NAME` | What it's for | `example-value` |
+For each such change:
+1. Follow `.claude/skills/nettt-documentation/SKILL.md` for structure, doc format and style.
+2. Write or update the doc, or delete it when the function is removed.
+3. Update `documentation/manifest.json`.
+4. Run the screenshot script for the affected part only (`npm run docs:screenshots -- --only=...`) and include the screenshots.
+5. Update generated pages that depend on it (chapter overview, "Welk blok kies ik?", block overview, role matrix) and repair links.
 
-## Endpoints
+Purely technical changes (refactoring, dependency updates, performance) need no docs update.
 
-| Method | URL | Purpose |
-|--------|-----|---------|
-| GET | `/api/...` | ... |
-
-## Implementation
-- **Service:** `app/Services/ExampleService.php`
-- **Config:** `config/services.php` → `example` key
-
-[Technical details: how data flows, error handling, retry logic]
-
-## Special Cases
-[Rate limits, known issues, workarounds]
+`CHANGELOG.md` in the project root is client-facing and shown in the docs. It is updated at commit time by the nettt-commit skill: one plain-language entry per client-visible change, in the docs language, with a link to the matching page in `documentation/`. Never put technical changes in it.
+<!-- nettt-documentation:end -->
 ```
 
-### Module README.md format:
+## Viewer implementation
 
-```markdown
-# [Module Name]
+The viewer is written directly into the project, no package. A working base already exists in the Nettt projects Craith Lab, Sokkertantes and Desaer. Use the one with the same CMS as the reference for structure, styling and conventions, and build this project's viewer the same way, with these differences: the chapter structure of this skill, the changelog page, and filtering on feature and role.
 
-## Client Overview
-[What this module does for the end user, in plain language]
+Requirements for every CMS:
 
-## Overview
-| Component | Path |
-|-----------|------|
-| Model | `app/Models/Example.php` |
-| Resource | `app/Filament/Resources/ExampleResource.php` |
-| Service | `app/Services/ExampleService.php` |
-| Views | `resources/views/example/` |
+- Menu item "Documentatie" in the CMS for every logged-in CMS user.
+- Sidebar navigation built from the folder structure and frontmatter `order`, filtered on `feature` (manifest) and `roles` (the logged-in user), with chapter numbers calculated after filtering.
+- "1.2 Wat is er nieuw" is a fixed navigation item directly under "Over deze documentatie" that renders `CHANGELOG.md` from the project root.
+- Markdown rendered to HTML with relative `.md` links (in docs and in the changelog) rewritten to viewer routes, and relative image paths rewritten to an authenticated route that serves from `documentation/screenshots/`.
+- Docs and screenshots are only reachable when logged in to the CMS. Nothing under `documentation/` is publicly served.
+- Simple search over title and text of the docs the user may see.
+- Frontmatter field `source` is never rendered.
+- External links in rendered docs are stripped, except links to the client's own domain.
+- UI strings Dutch and translatable. Business logic in single-purpose Actions (for example `GetDocumentationNavigation`, `RenderDocumentationPage`, `RenderChangelog`, `SearchDocumentation`), thin controllers.
+- Keep the docs structured so they can later be indexed for an AI assistant: stable paths, one topic per doc, headings per section.
 
-## Sub-components
-- [Sub-component](sub-component.md) — short description
-- ...
+Statamic: add a CP nav item through the CP navigation API in a service provider, register CP routes behind the CP auth middleware, render in a view that extends the CP layout. Roles come from the Statamic user's roles. Never show the item or docs for super-only functions.
 
-## Special Cases
-[Module-wide exceptions, if any]
-```
+Filament: add a custom Page in the panel with its own navigation item, routes inside the panel so panel auth applies. Roles come from the permission setup the project uses. Use a slug parameter for the doc path.
 
-### Module sub-component file format:
+Nova: add a Nova Tool with a menu item. Do not build a second frontend in Vue for the content: serve the rendered docs from a Blade route behind Nova's auth middleware and show it inside the tool, the same way the reference implementation does. Roles come from the project's policies and role setup.
 
-```markdown
-# [Sub-component Name]
+## Reference implementations
 
-## Client Overview
-[Brief explanation for the client]
+Read the reference for the CMS of the project before building or changing its viewer. Copy the structure, then apply the requirements above.
 
-## Technical Structure
-[Models, relationships, database structure, blueprints]
+### Statamic: Nettt statamicstarter (complete reference)
 
-## Functionality
-[What it does, how it works, code examples]
+Repository `nettt/statamicstarter`. Everything in this skill is implemented there and is the baseline every Statamic project inherits.
 
-## Configuration
-[Relevant config/env variables]
+- `app/Support/Documentation/DocumentationLibrary.php`: reads `documentation/`, frontmatter, manifest features, role filtering (super users see everything), numbering after filtering, nesting of a sub folder under the sibling doc with the same name (`blokken/` under `blokken.md`), the fixed "Wat is er nieuw" item, path-jailed screenshot lookup, changelog lookup (`CHANGELOG.md` or `changelog.md`).
+- `app/Support/Documentation/DocumentationMarkdownRenderer.php`: Markdown to HTML, relative `.md` links to viewer routes, images to the authenticated screenshot route with a cache-busting version, external links stripped except the own domain, captions from the image title, heading ids for the "Op deze pagina" list.
+- `app/Actions/Documentation/{GetDocumentationNavigation,RenderDocumentationPage,RenderChangelog,SearchDocumentation}.php`: single-purpose actions. `RenderChangelog` shows `## 2026-10-07` as "7 oktober 2026" and rewrites `documentation/...` links.
+- `app/Http/Controllers/Cp/DocumentationController.php`: thin controller (index, show, changelog, search, screenshot).
+- `app/Providers/AppServiceProvider.php` (`registerDocumentation`): CP routes via `Statamic::pushCpRoutes` under `/cp/documentatie`, nav item through `Nav::extend` in the Top Level section with `can('access cp')`, `resources/css/cp.css` loaded with `Statamic::vite`.
+- `resources/views/cp/documentation/*.blade.php`: views extending `statamic::layout`. Statamic 6 compiles Blade CP pages as a Vue template: wrap rendered content in `v-pre`, and never pass a variable called `$page` to the view (the layout uses it for the Inertia page data).
+- `app/Widgets/Documentation.php` and `config/statamic/cp.php`: dashboard widget with links to the docs and the changelog.
+- `lang/nl/documentation.php`: all UI strings and the chapter titles per folder key.
+- `app/Console/Commands/PrepareDocumentationUsers.php` (`php artisan nettt:docs-users`): one local user per manifest role (`docs-{role}@nettt.test`, fictitious display name, password from `DOCS_USER_PASSWORD`), ignored by git through `/users/docs-*.yaml`.
+- `documentation/tools/screenshots.mjs` and `documentation/tools/shots.mjs`: the Playwright runner and the shot list. The runner refuses non-local environments, switches the debug bar off in `.env` for the run, asserts no debug overlay is visible, logs in per role with a direct POST, presets the cookie consent cookie, publishes the hidden example page only during the run (restoring content and file time), writes fictitious form submissions and removes them afterwards, and only retakes shots that are missing or older than their `sources`. Shots crop to elements (`element`), can open dropdowns after scrolling (`openAfterScroll`), mark controls (`mark`, `markText`) and blur personal data (`blur`).
+- `content/collections/pages/onze-werkwijze.md`: hidden draft example page with every block and variant and realistic text, used for the block screenshots.
+- `tests/Feature/DocumentationViewerTest.php`: auth, role and feature filtering, numbering, link and image rewriting, changelog, search, screenshot path jail, and the step 11 validation run against the real `documentation/` folder.
 
-## Special Cases
-[Edge cases, workarounds, exceptions]
-```
+### Nova: Craith Lab
 
-## Step 8: Report completion
+Repository `craithlab`, branch `main`.
 
-Tell the user:
-- The full directory tree of generated documentation
-- Number of modules documented
-- Number of API integrations documented
-- Whether multi-agent or single-pass mode was used
-- Any warnings (missing CLAUDE.md, empty modules, undocumented items found by reviewer)
+- `app/Nova/Dashboards/AdminManual.php`: an empty Nova dashboard that only adds the menu item (`MenuItem::externalLink(...)`), registered in `NovaServiceProvider::dashboards()` for users who may access the admin.
+- `app/Http/Controllers/Admin/DocumentationController.php` with routes in `routes/web.php` (`admin/manual/{slug?}`, `admin/manual/assets/{path}`) behind the admin auth middleware plus an explicit authorization check, assets served with a `realpath` jail.
+- `resources/views/admin/documentation.blade.php`: the rendered docs as a Blade page with sidebar, search, table of contents and image lightbox. This is the "Blade route shown inside the tool" approach the skill asks for.
+- `tests/Feature/Admin/DocumentationControllerTest.php` and `tests/Feature/ChangelogDocumentationLinksTest.php`: viewer behaviour and a test that every changelog link points to an existing doc.
+- Gaps compared to this skill: no role filtering, no frontmatter or manifest, relative `.md` links are not rewritten, no screenshot tooling. Add those when you build from it.
 
-## Important notes
+### Filament: Desaer and Sokkertantes
 
-- CLAUDE.md is the **primary source of truth** for custom features, exceptions, and architecture decisions. Always read it first and cross-reference findings against actual code.
-- When documenting API credentials, use values from `.env.example` — NEVER read or expose actual `.env` values.
-- Do not document standard Laravel/Statamic/Filament/Nova behavior — focus on what is **custom or project-specific**.
-- Every "Special Case" found anywhere should be duplicated into `special-cases.md` with a reference to where it applies.
-- If the `documentation/` directory already exists, read existing files first and update them rather than overwriting blindly. Preserve any manually added content.
-- Create directories with `mkdir -p` before writing files.
+There is no complete Filament reference yet. Combine these two and add the rest from this skill:
+
+- Desaer, `app/Filament/Pages/Documentation.php` with `resources/views/filament/pages/documentation.blade.php` and `lang/*/filament.php`: a panel page with a `#[Url]` property for the doc path, relative `.md` link rewriting and a `realpath` jail. It has no screenshot route, search, roles, numbering or tests.
+- Sokkertantes, `app/Filament/Pages/Changelog.php` with `resources/views/filament/pages/changelog.blade.php`, `lang/nl/changelog.php` and `tests/Feature/ChangelogPageTest.php`: the changelog page, with the path from config, the H1 stripped and `## YYYY-MM-DD` shown as a readable Dutch date.
+- Port the library, renderer, actions, screenshot runner and tests from the Statamic reference. Only the panel page, its route and the role source differ.
+
+## Definition of done
+
+- Every client-visible function found in the scan has a doc, a manifest entry and screenshots.
+- Every block doc covers every field, variant and setting, each with screenshots.
+- The chapter structure matches this skill, hidden chapters aside.
+- The viewer works in this CMS with changelog page, role and feature filtering and search.
+- `CLAUDE.md` and `AGENTS.md` contain the current managed block.
+- Validation in step 11 passes.
 
 ## Keeping this skill up to date
 
