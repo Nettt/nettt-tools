@@ -9,6 +9,13 @@
 ## 2026-10-04
 
 - Deployments installeren de frontend-pakketten met `npm ci` als het project een `package-lock.json` heeft, zodat op de server precies dezelfde versies draaien als lokaal getest; zonder lockfile blijft `npm install` werken zoals voorheen
+## 2026-09-28
+
+- Fouten uit het Nova-beheer (acties en resources) komen nu ook in de Nettt-foutenmonitor terecht. Nova zet tijdens een beheerverzoek een eigen foutafhandelaar in, en de rapportage haakt voortaan op elke afhandelaar aan in plaats van alleen op de eerste
+
+## 2026-09-24
+
+- De skill `nettt-release` draait voortaan de volledige kwaliteitscontrole van het project (`composer ci:check`, inclusief browsertests) en laat een release alleen door als alles groen is en er niets is overgeslagen
 
 ## 2026-09-17
 
