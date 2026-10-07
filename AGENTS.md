@@ -53,6 +53,14 @@ tests/
 - **Tags:** No `v` prefix (e.g., `1.16.0`, not `v1.16.0`)
 - **Commits:** **Always English, never Dutch.** This applies to commit messages, branch names, PR titles and PR descriptions. Dutch is reserved for changelog entries in `changelog.md` (including example entries in skill documentation that illustrate the changelog format).
 
+### Release announcement
+
+After every release of this package, send one release mail without asking, directly (no draft), via the Nettt MCP (`email-send-mail-tool`) to the whole team: Cas, Kevin, Chantal and Marc. Look up their addresses with `tickets-list-employees-tool` (currently `cas@nettt.nl`, `kevin@nettt.nl`, `chantal@nettt.nl`, `marc@nettt.nl`).
+
+- Write in Dutch, simple and clear, in the Nettt writing style (no em-dashes, no emoji, straight quotes).
+- Subject: `Nettt Tools <version>: <short summary>`.
+- Content: how to get the update (`composer update nettt/nettt-tools`, plus `php artisan boost:install` with Codex when a project needs Codex), what changed since the previous release (from `changelog.md`) with per change what you can do with it and why, and the full list of available skills grouped by purpose with one simple line each, marking new skills.
+
 ## Testing
 
 ```bash
@@ -156,6 +164,51 @@ The five shell scripts in `resources/vm06/` (`addsite.sh`, `change-domain.sh`, `
 - `resources/vm06/` is the only source of truth. The scripts no longer live in `prompts/`.
 - The publish command uses a hardcoded `vm06.nettt.nl` / port `22222` / user `nettt` — not `NETTT_REMOTE_*` — so it works regardless of the host project's remote config.
 - Run the publish command after **every** package update that bumps any of the five scripts. If you forget, the artisan vm06 commands will keep executing the older version that's still on the server.
+
+## Bundled Skills
+
+The package ships AI skills in `resources/boost/skills/`. They are published into consumer projects (under `.ai/skills/` / boost) by `SkillsPublisher` and are invoked there with `/<skill-name>`. Each skill is a directory containing a `SKILL.md` (YAML frontmatter + instructions) plus any supporting files. Keep the directory name identical to the `name:` in the frontmatter.
+
+Every Nettt-authored skill (`nettt-*`) ends with a `## Keeping this skill up to date` section: problems in a skill or in a tool it relies on are fixed here in `nettt-tools` (generic, because every project shares the skills), never in a project's local copy. Add the same section to new Nettt skills; `tests/Unit/Skills/BundledSkillsTest.php` enforces it.
+
+### Nettt-authored skills
+
+| Skill | Purpose |
+|---|---|
+| `nettt-add-ticket` | Create one complete ticket (Dutch title, description, acceptance criteria, hour estimate) in the Nettt ticket system via the Nettt MCP tickets tools, after confirmation. |
+| `nettt-add-todo` | Create a todo for the current project (writes into `prompts/todo/`). |
+| `nettt-code-quality-and-security` | Read-only code-quality + security audit. Fans out parallel subagents, runs the full quality gate (Larastan/PHPStan, composer/npm audit, Rector dry-run, Pint, Pest) and writes one bundled Dutch report into `prompts/todo/`. Never changes code. |
+| `nettt-commit` | Commit workflow — add a changelog entry, commit all changes, push to remote. |
+| `nettt-cookie-consent` | Install the Nettt cookie-consent popup (Google Consent Mode v2, per-locale legal defaults, Alpine.js, NL/DE/EN/FR) in Statamic/Laravel/static projects. |
+| `nettt-documentation` | Generate comprehensive developer documentation for a project. Uses multiple agents; client overview + developer detail per module. |
+| `nettt-fix-errors` | Fetch live errors for the current project from the Nettt Errors MCP, plan fixes as todos, execute chosen fixes with tests, offer to commit/release. |
+| `nettt-fix-writing-style` | Audit/rewrite Dutch (and Limburgs) prose to the Nettt house style and strip AI tells (em-dashes, curly quotes, emoji, AI phrasing). |
+| `nettt-grill-me` | Interview the user relentlessly to harden a plan/design before building. |
+| `nettt-php-guidelines` | Nettt-specific PHP/Laravel conventions that extend the Spatie guidelines. |
+| `nettt-prepare` | Prepare a local dev environment in one go: pull code/content, update Composer, migrate, build, pull DB/content/assets from production. |
+| `nettt-project-manager` | Run a project-manager session in Solo that delegates tasks to Claude Code and Codex builders in worktrees, cross-reviews, merges to `develop` and prepares releases via `nettt-commit` / `nettt-release`. Never builds features itself. |
+| `nettt-release` | Git-flow style release (major/minor/bugfix) with a mandatory pre-release quality gate and visible merge commits. |
+| `nettt-snippet` | Create, check and publish a self-contained snippet (report/dashboard/explainer) in Nettt house style via the Nettt Snippets MCP, embedded as an iframe on a client's site. |
+| `nettt-sync-to-local` | Bring the local environment fully in sync with production (commit pending work, update + build deps, pull DB/content/files). |
+| `nettt-upgrade-to-laravel-13` | Phased, validated Laravel 12 → 13 upgrade with rollback. |
+| `nettt-upgrade-to-statamic-6` | Phased, validated Statamic 5 → 6 upgrade with rollback. |
+| `nettt-vm05-gitdeploy` | Collect all changes since the latest release into a `/deploy` directory for FTP upload. |
+| `nettt-vm06-change-domain` | Change the domain of a vm06 site (go-live) via `nettt:vm06-change-domain`, following the vm06 hostname rule (www for apex, aliases never www). |
+| `nettt-vm06-new-site` | Set up a new vm06 site with Envoyer via `nettt:vm06-new-site`, following the vm06 hostname rule. |
+| `nettt-vm06-repair-hostnames` | Dry-run first, then repair existing vm06 nginx configs per site via `nettt:vm06-repair-hostnames`. |
+| `nettt-wcag21-aa` | Install WCAG 2.1 AA accessibility techniques (contrast/font toggles, skip-link, focus styles, ARIA) on Alpine.js, plus a static contrast-checker and manual checklist. |
+| `nettt-xd-to-md` | Turn an Adobe XD developer/spec link into a complete Markdown style document and archive all source assets. |
+
+### Externally-sourced skills
+
+These mirror upstream repositories — edit upstream, then re-sync (see *Updating Bundled Skills from Upstream*). Do not hand-edit them locally except to keep the `name:` in sync with the directory.
+
+| Skill | Source |
+|---|---|
+| `agent-browser` | `vercel-labs/agent-browser` |
+| `frontend-design` | `anthropics/skills` |
+| `spatie-laravel-php-standards` | `spatie/boost-spatie-guidelines` |
+| `nettt-grill-me` | Based on [`mattpocock/skills` — productivity/grilling](https://github.com/mattpocock/skills/blob/main/skills/productivity/grilling/SKILL.md); adapted as a Nettt skill (kept in this repo, not auto-synced). |
 
 ## Updating Bundled Skills from Upstream
 

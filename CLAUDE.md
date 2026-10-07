@@ -53,6 +53,14 @@ tests/
 - **Tags:** No `v` prefix (e.g., `1.16.0`, not `v1.16.0`)
 - **Commits:** **Always English, never Dutch.** This applies to commit messages, branch names, PR titles and PR descriptions. Dutch is reserved for changelog entries in `changelog.md` (including example entries in skill documentation that illustrate the changelog format).
 
+### Release announcement
+
+After every release of this package, send one release mail without asking, directly (no draft), via the Nettt MCP (`email-send-mail-tool`) to the whole team: Cas, Kevin, Chantal and Marc. Look up their addresses with `tickets-list-employees-tool` (currently `cas@nettt.nl`, `kevin@nettt.nl`, `chantal@nettt.nl`, `marc@nettt.nl`).
+
+- Write in Dutch, simple and clear, in the Nettt writing style (no em-dashes, no emoji, straight quotes).
+- Subject: `Nettt Tools <version>: <short summary>`.
+- Content: how to get the update (`composer update nettt/nettt-tools`, plus `php artisan boost:install` with Codex when a project needs Codex), what changed since the previous release (from `changelog.md`) with per change what you can do with it and why, and the full list of available skills grouped by purpose with one simple line each, marking new skills.
+
 ## Testing
 
 ```bash
