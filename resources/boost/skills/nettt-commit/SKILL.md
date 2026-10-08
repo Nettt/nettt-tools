@@ -72,14 +72,6 @@ Rules:
 - When in doubt whether two entries really share a subject → keep them as flat bullets. False grouping is worse than no grouping.
 - Restructuring earlier entries from **today** (promoting a flat bullet to a group) is allowed, since they were all added today. Entries under previous dates are never touched.
 
-### Links to the client documentation
-
-If the project has client documentation (a `documentation/manifest.json` exists, see the `nettt-documentation` skill), the changelog is shown inside the CMS as "Wat is er nieuw". Then:
-
-- Every entry about something that has a doc ends with a link to that exact doc, with a relative path from the project root: `- Nieuw blok "Team" voor medewerkers met foto en functie. [Meer info](documentation/03-pagebuilder-en-blokken/blokken/team.md)`
-- Check that the linked file exists. If the change is client-visible but has no doc yet, write or update the doc first (nettt-documentation skill), then link it.
-- Never link to anything outside `documentation/`.
-
 ### Guidelines for changelog entries
 
 - Write in **Dutch**
