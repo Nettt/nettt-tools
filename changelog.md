@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-10-09
+
+- Nieuwe skill `nettt-mail`: stelt een mail aan een klant op in de vaste Nettt-opmaak en in simpele taal zonder vakjargon, haalt de tekst door de schrijfstijl-skill en zet hem als concept in Outlook. De skill verstuurt nooit zelf
+
 ## 2026-10-08
 
 - AI-skills
