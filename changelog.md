@@ -2,7 +2,9 @@
 
 ## 2026-10-09
 
-- Nieuwe skill `nettt-mail`: stelt een mail aan een klant op in de vaste Nettt-opmaak en in simpele taal zonder vakjargon, haalt de tekst door de schrijfstijl-skill en zet hem als concept in Outlook. De skill verstuurt nooit zelf
+- AI-skills
+    - Nieuwe skill `nettt-mail`: stelt een mail aan een klant op in de vaste Nettt-opmaak en in simpele taal zonder vakjargon, haalt de tekst door de schrijfstijl-skill en zet hem als concept in Outlook. De skill verstuurt nooit zelf
+    - Skill `nettt-project-manager` start agents voortaan binnen het eigen project in Solo in plaats van voor elke worktree een nieuw project aan te maken, legt taken vast als todo's via `nettt-add-todo` en bewaart de voortgang en het logboek in de map `prompts` van het project
 
 ## 2026-10-08
 
