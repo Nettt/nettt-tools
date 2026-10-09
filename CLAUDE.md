@@ -184,6 +184,7 @@ Every Nettt-authored skill (`nettt-*`) ends with a `## Keeping this skill up to 
 | `nettt-fix-errors` | Fetch live errors for the current project from the Nettt Errors MCP, plan fixes as todos, execute chosen fixes with tests, offer to commit/release. |
 | `nettt-fix-writing-style` | Audit/rewrite Dutch (and Limburgs) prose to the Nettt house style and strip AI tells (em-dashes, curly quotes, emoji, AI phrasing). |
 | `nettt-grill-me` | Interview the user relentlessly to harden a plan/design before building. |
+| `nettt-mail` | Write a client/supplier mail in the fixed Nettt HTML layout and plain, non-technical Dutch (always via `nettt-fix-writing-style`) and save it as an Outlook draft through the Nettt MCP; never sends. Kept in sync with the copy in the Obsidian vault (`.ai/skills/nettt-mail`). |
 | `nettt-php-guidelines` | Nettt-specific PHP/Laravel conventions that extend the Spatie guidelines. |
 | `nettt-prepare` | Prepare a local dev environment in one go: pull code/content, update Composer, migrate, build, pull DB/content/assets from production. |
 | `nettt-project-manager` | Run a project-manager session in Solo that delegates tasks to Claude Code and Codex builders in worktrees, cross-reviews, merges to `develop` and prepares releases via `nettt-commit` / `nettt-release`. Never builds features itself. |
