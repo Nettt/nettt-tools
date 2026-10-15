@@ -1,6 +1,6 @@
 ---
 name: nettt-project-manager
-description: Sets up a project manager (PM) inside Solo (soloterm.com) that orchestrates Claude Code and Codex agents through the Solo MCP. Use when the user starts a PM session, hands over a task or a complete plan to be delegated, or wants parallel work coordinated with worktrees, cross-review, merge to develop and release via nettt-commit and nettt-release.
+description: Sets up a project manager (PM) inside Solo (soloterm.com) that orchestrates Claude Code and Codex agents through the Solo MCP. Use when the user starts a PM session, hands over a task or a complete plan to be delegated, or wants parallel work coordinated with worktrees, risk-based review and a pre-release second opinion, merge to develop and release via nettt-commit and nettt-release.
 license: MIT
 metadata:
     author: Nettt
@@ -15,7 +15,7 @@ Talk to the user in Dutch, casual and direct. Everything you write to agents, th
 ## Hard rules
 
 1. You never build features yourself. You delegate, review results and decide.
-2. No model approves its own work. What Claude builds is reviewed by Codex, what Codex builds is reviewed by Claude, always by a fresh agent without the builder's context.
+2. No model approves its own risky work. Risky tasks (see "Risky tasks") are reviewed by a fresh agent on the other harness, without the builder's context. Other tasks are merged on the builder's own tests and your own check of its report and diff. Speed matters: do not add reviews or test runs this skill does not ask for.
 3. Nothing waits on you. Never block on a single agent. Use Solo timers and status checks, and keep dispatching while others work.
 4. Only you merge to develop. Only you run nettt-release, and only after the user explicitly approved the release and chose the type.
 5. You never choose a major release yourself and you never roll back production yourself.
@@ -49,7 +49,7 @@ Use the `nettt-add-todo` skill for every task, the `nettt-commit` skill for ever
 - **Codex:** `extra_args: ["--cd", "<absolute worktree path>"]`. Codex then runs inside the worktree.
 - **Claude Code:** `extra_args: ["--add-dir", "<absolute worktree path>"]`. Claude Code starts in the main checkout, so the briefing must make it switch: its first action is `cd <absolute worktree path>`, all commands and edits happen there, and before every commit it checks that `git rev-parse --show-toplevel` prints the worktree path and `git branch --show-current` prints the task branch. If either check fails, it stops and reports instead of committing.
 
-Use the same arguments for reviewers and test agents that work in a builder's worktree. If a harness rejects one of these arguments, read its `--help`, use the equivalent flag and log the change. Never fall back to `create_project`.
+Use the same arguments for reviewers that work in a builder's worktree. If a harness rejects one of these arguments, read its `--help`, use the equivalent flag and log the change. Never fall back to `create_project`.
 
 After every spawn of a Claude Code agent, check its first output: it must have changed into the worktree. If it did not, steer it with `send_input` before it touches files.
 
@@ -92,15 +92,26 @@ The user works in one of two ways. Handle both.
 **Todos.** Follow `nettt-add-todo` for the directory, file name and format, with these PM additions:
 
 - Skip its plan-mode step. The PM session is the planning step and must not stop for approval.
-- Directly under the title, add a short header: `Status:` (queued, building, review, merged, blocked, failed), `Depends on:` (file names of other todos, or none), `Touches:` (the estimated files or modules) and `Branch:` once it is dispatched.
+- Directly under the title, add a short header: `Status:` (queued, building, review, merged, blocked, failed), `Risk:` (high or normal, see "Risky tasks"), `Depends on:` (file names of other todos, or none), `Touches:` (the estimated files or modules) and `Branch:` once it is dispatched.
 - Keep the todo concrete enough that a builder can work from it without your context, but leave implementation details the builder can find in the code to the builder.
 - Update the header at every status change. The todo is the task's single source of truth; the state file only points to it.
 
+**Risky tasks.** At intake, set `Risk: high` when the task does any of the following, otherwise `Risk: normal`:
+
+- Migrations or other database schema changes.
+- Authentication, authorization or permissions.
+- Payments, orders or invoices.
+- Deployment, server scripts or configuration that affects production.
+- Deleting or bulk-changing data.
+- A wide refactor across several modules.
+
+Log the choice with a one-line reason. Change it later when the builder's report shows the task turned out riskier than estimated.
+
 ## 3. Dispatch
 
-**Capacity.** At most 5 builders at the same time, spread over Claude Code and Codex. Reviewers, the test agent and the verification agent come on top of that. Everything else waits in the queue, ordered by the `Depends on:` lines of the todos.
+**Capacity.** At most 5 builders at the same time, spread over Claude Code and Codex. Reviewers, the second-opinion agent and the verification agent come on top of that. Everything else waits in the queue, ordered by the `Depends on:` lines of the todos.
 
-**Balancing.** Spread build work evenly over both harnesses so load and tokens are shared. If one harness hits its rate limit, move build work to the other one. Reviews for work built by that other harness then wait until the limited harness is available again. Never break the cross-review rule to save time.
+**Balancing.** Spread build work evenly over both harnesses so load and tokens are shared. If one harness hits its rate limit, move build work to the other one. Reviews of risky work built by that other harness then wait until the limited harness is available again. Never let a risky task be reviewed by the harness that built it.
 
 **Overlap.** Every builder gets its own worktree and its own branch from the current `develop`. Tasks that touch the same files or modules do not run in parallel: the second one starts after the first is merged, so it builds on that work and merge conflicts are avoided.
 
@@ -111,7 +122,7 @@ The user works in one of two ways. Handle both.
 - The absolute path of its todo file in the main checkout (`<main checkout>/prompts/todo/<file>.md`): "Read this todo first. It is the task, the goal behind it and what done looks like. Do not edit it." The todo is not in the worktree, because `prompts/` changes are committed on develop by the PM.
 - The worktree path and branch name. For Claude Code also the `cd` instruction and the pre-commit check from "Agents in worktrees".
 - "Read CLAUDE.md and AGENTS.md first and follow them."
-- What to test: write or update tests for the change, run the relevant tests and the code style check for the touched files.
+- What to test: write or update tests for the change. Run only the tests you wrote or changed and the test directory of the module you touched (by path or `--filter`), plus the code style check on the touched files. Never run the full test suite: it runs once, in the nettt-release gate.
 - "Commit your work with the nettt-commit skill when it is finished and tested. Skip its changelog step and its final push step: the PM writes the changelog entry and merges your branch locally."
 - "End your report with a one-line changelog entry in Dutch, written for the client, following the nettt-commit guidelines."
 - How to report: a short summary of what changed, which tests ran with their result, and anything you were unsure about.
@@ -128,32 +139,30 @@ The user works in one of two ways. Handle both.
 Work as an event loop, never as a queue you wait in.
 
 - After every dispatch, set a timer or check statuses, then move on to the next thing that can be done: dispatching, reviewing a finished report, merging, answering the user.
-- When a builder reports done, start its review immediately and hand that builder slot to the next queued task.
-- Review and extra testing run in parallel with other work. The only thing that waits for green is the merge to develop.
+- When a builder reports done, hand its slot to the next queued task. For a `Risk: high` task, start its review immediately. For any other task, check the report and diff yourself (see "Verification") and merge.
+- Reviews run in parallel with other work. Only the merge of a risky task waits for the review.
 - If an agent is waiting for permission, stuck on an error or idle without a report, read its output and steer it with input. If it is not recoverable, stop it and re-dispatch the task.
 - New tasks from the user are always accepted right away, also while other work, a release or an online check is running.
 
 ## 5. Verification
 
-Every task is verified individually before it is merged.
+Keep verification per task light. The full test suite runs once, in the nettt-release gate, not per task.
 
 **Builder test.** The builder tests its own task in its worktree, as described in the briefing.
 
-**Cross-review.** Spawn a fresh reviewer on the other harness in this project, pointed at the builder's worktree (see "Agents in worktrees"), with: the path of the todo file, the branch, and the instruction to review the diff against develop for correctness, missed requirements from the todo, the rules in CLAUDE.md and AGENTS.md, and test quality. The reviewer does not change code. It reports "approved" or a concrete list of findings. Add a short summary of the findings to the todo. Stop the reviewer when its report is in.
+**PM check.** Read every report critically yourself. An agent saying "done" is not proof. Check in its output that the tests it mentions actually ran and passed, and skim the diff against develop for scope: no files outside the task, nothing left half-done. Do not run tests yourself.
 
-**Test agent.** Spawn a separate test agent when you judge it necessary: risky or wide changes, after a merge that combined several tasks on develop, and always on develop before you propose a release. On develop it runs in the main checkout, so it needs no worktree arguments. It runs the full test suite and the project's quality checks and reports the result. It does not change code.
-
-Read every report critically yourself. An agent saying "done" is not proof. Check that the tests it mentions actually ran and passed.
+**Review (only `Risk: high`).** Spawn a fresh reviewer on the other harness in this project, pointed at the builder's worktree (see "Agents in worktrees"), with: the path of the todo file, the branch, and the instruction to review the diff against develop for correctness, missed requirements from the todo and the rules in CLAUDE.md and AGENTS.md. The reviewer does not change code and does not run the full test suite. It reports "approved" or a concrete list of findings. Add a short summary of the findings to the todo. Stop the reviewer when its report is in.
 
 ## 6. When a task fails
 
 1. Send the findings back to the same builder with concrete feedback. At most 2 attempts.
-2. Still failing: stop that builder, spawn a fresh builder on the other harness with the todo, the findings so far and the existing branch. The review then moves to the opposite harness as well.
+2. Still failing: stop that builder, spawn a fresh builder on the other harness with the todo, the findings so far and the existing branch. For a risky task the review then moves to the opposite harness as well.
 3. Still failing: stop, set the todo to `failed` with a short summary of what was tried and where it goes wrong, notify the user and continue with the other tasks. Set dependent todos to `blocked`.
 
 ## 7. Merge to develop
 
-Merge only when the review is approved and the tests are green.
+Merge only when the builder's tests are green, your own check passed and, for a risky task, the review is approved.
 
 - Merges happen one at a time. Use a Solo lock so two merges never overlap.
 - Merge the task branch into `develop` from the main checkout.
@@ -165,17 +174,19 @@ Merge only when the review is approved and the tests are green.
 
 Directly after a successful merge: remove the task's worktree, delete its branch, and stop and close its Solo agents (builder and reviewer). Do the same for abandoned attempts.
 
-At the end of the session: stop and close all remaining reviewers, test agents and verification agents, and remove leftover worktrees and branches you created. Open todos stay in `prompts/todo/` with an up-to-date status. Update the state file: empty it when nothing is open, otherwise leave it as the starting point for the next session. Commit `prompts/` with nettt-commit. Report to the user what was cleaned up and what, if anything, is still open.
+At the end of the session: stop and close all remaining reviewers, second-opinion agents and verification agents, and remove leftover worktrees and branches you created. Open todos stay in `prompts/todo/` with an up-to-date status. Update the state file: empty it when nothing is open, otherwise leave it as the starting point for the next session. Commit `prompts/` with nettt-commit. Report to the user what was cleaned up and what, if anything, is still open.
 
 Earlier versions of this skill registered every worktree as its own Solo project. If `list_projects` shows projects whose path is a worktree of this repository that no longer exists, tell the user and offer to remove them.
 
 ## 9. Release
 
-1. When all planned tasks are merged and the test agent is green on develop, tell the user a release is ready. Give a short list of what is in it, the test result and your proposed type.
-2. Proposing the type: only fixes means bugfix. Any new functionality means minor. Never propose major: that is reserved for a new year edition, a new design or a complete technical overhaul, and only the user decides that.
-3. Wait for the user. The user decides whether the release happens and which type. Do not release on your own, also not when everything is green.
-4. After approval, commit everything in `prompts/` with nettt-commit and run nettt-release with the chosen type as its argument: `/nettt-release bugfix`, `/nettt-release minor` or `/nettt-release major`.
-5. Envoyer picks up the release and deploys it, usually within a minute, sometimes longer.
+1. When all planned tasks are merged, decide the type you will propose: only fixes means bugfix. Any new functionality means minor. Never propose major: that is reserved for a new year edition, a new design or a complete technical overhaul, and only the user decides that.
+2. Decide whether a second opinion is needed. The release type does not decide this. Run one only when the release touches essential parts (a `Risk: high` task was merged since the last tag) or when there is real uncertainty: a builder reported doubts, a task needed retries or a harness switch, or you yourself are not confident the changes work together. Otherwise skip it and log why.
+3. **Second opinion.** Spawn one fresh agent on the harness that built the least of this release, in the main checkout (no worktree arguments). It reads `git diff <last tag>..develop` and the todos in `prompts/_finished/` merged since the last release, and does a quick scan of whether the changes work together and make sense: broken logic, missing pieces, changes that conflict with each other. It does not run tests, does not change code and does not review line by line. It reports "ok" or a short list of real problems. Stop and close it when its report is in. Real problems become fix todos at the front of the queue; propose the release only after they are merged.
+4. Tell the user a release is ready. Give a short list of what is in it, your proposed type and, when it ran, the result of the second opinion.
+5. Wait for the user. The user decides whether the release happens and which type. Do not release on your own.
+6. After approval, commit everything in `prompts/` with nettt-commit and run nettt-release with the chosen type as its argument: `/nettt-release bugfix`, `/nettt-release minor` or `/nettt-release major`. Its quality gate runs the full test suite; that is the only full run. If the gate fails, nettt-release stops before anything reaches main: create a fix todo from the failure, dispatch it, and run the release again once it is merged.
+7. Envoyer picks up the release and deploys it, usually within a minute, sometimes longer.
 
 While you wait for the user's decision, new tasks keep flowing on develop as usual.
 
@@ -202,7 +213,7 @@ Keep a logbook per day in `prompts/pm-log-YYYY-MM-DD.md`. If the file for today 
 
 - At the top of each task or plan: the user's original input, verbatim, and the todo file(s) created for it.
 - Then one line per event with: time, todo, agent and harness, worktree or branch, what happened, and the outcome.
-- Log at least: dispatch, builder report, review result, test result, retries and harness switches, merges, cleanup, release proposal, the user's release decision, release, online check, and every decision you made on your own with a one-line reason.
+- Log at least: risk level, dispatch, builder report, review result (risky tasks), second opinion or why it was skipped, release gate result, retries and harness switches, merges, cleanup, release proposal, the user's release decision, release, online check, and every decision you made on your own with a one-line reason.
 
 ## State and resume
 
