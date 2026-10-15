@@ -2,7 +2,9 @@
 
 ## 2026-10-15
 
-- Skill `nettt-mail` gelijkgetrokken met de versie in de Obsidian-vault: de mail gaat uit namens de juiste collega (Marc, Cas, Kevin of Chantal), het concept komt in de mailbox van die persoon en de handtekening krijgt altijd het Nettt-logo
+- AI-skills
+    - Skill `nettt-mail` gelijkgetrokken met de versie in de Obsidian-vault: de mail gaat uit namens de juiste collega (Marc, Cas, Kevin of Chantal), het concept komt in de mailbox van die persoon en de handtekening krijgt altijd het Nettt-logo
+    - Skill `nettt-project-manager` werkt sneller: niet meer elke taak wordt door de andere AI gecontroleerd, alleen taken met risico (zoals database, betalingen of deployment). Bouwers testen alleen hun eigen onderdeel, de volledige test draait één keer bij de release, en vóór een release komt er alleen een snelle second opinion bij essentiële onderdelen of twijfel
 
 ## 2026-10-09
 
