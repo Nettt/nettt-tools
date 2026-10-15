@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-10-15
+
+- Skill `nettt-mail` gelijkgetrokken met de versie in de Obsidian-vault: de mail gaat uit namens de juiste collega (Marc, Cas, Kevin of Chantal), het concept komt in de mailbox van die persoon en de handtekening krijgt altijd het Nettt-logo
+
 ## 2026-10-09
 
 - AI-skills

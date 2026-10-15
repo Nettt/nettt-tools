@@ -45,11 +45,13 @@ Een punt zonder kop mag ook in vorm B: `<div>Alleen tekst.</div>` binnen de `<li
 
 ## Handtekening
 
-Vervang `{NAAM}` en `{EMAIL}`. Telefoonnummer en adres zijn voor iedereen gelijk. Geen logo.
+Vervang `{NAAM}` en `{EMAIL}` met de gegevens van de afzender (zie "Afzender" in `SKILL.md`). Telefoonnummer, adres en logo zijn voor iedereen gelijk. Het logo verwijst naar `cid:nettt-logo`: dat is de inline bijlage die je na het aanmaken van het concept toevoegt.
 
 ```html
 <div style="font-family: Arial, Helvetica, sans-serif; font-size: 11pt; color: rgb(33, 33, 33); margin: 0cm;">Met vriendelijke groet,</div>
 <div style="font-family: Arial, Helvetica, sans-serif; font-size: 11pt; color: rgb(33, 33, 33); margin: 0cm 0cm 12pt;">{NAAM}</div>
+<div style="font-family: Arial, Helvetica, sans-serif; font-size: 11pt; color: rgb(33, 33, 33); margin: 0cm;"><img src="cid:nettt-logo" alt="Nettt Interactieve Media" width="117" height="52" style="width: 117px; height: 52px;"></div>
+<div style="font-family: Arial, Helvetica, sans-serif; font-size: 9pt; margin: 0cm;">&nbsp;</div>
 <div style="font-family: Arial, Helvetica, sans-serif; font-size: 9pt; margin: 0cm;"><span style="color: black;"><b>Nettt Interactieve Media</b><br>Stationsweg 84<br>6075 CD Herkenbosch<br>&nbsp;<br>T. </span><a href="tel:+31475358905" style="color: rgb(0, 120, 215);">+31 (0)475 35 89 05</a><span style="color: black;"><br>E. </span><a href="mailto:{EMAIL}" style="color: rgb(41, 141, 190);">{EMAIL}</a></div>
 <div style="font-family: Arial, Helvetica, sans-serif; font-size: 9pt; margin: 0cm;"><br><a href="https://www.nettt.nl/" style="color: rgb(41, 141, 190);">www.nettt.nl</a></div>
 <div style="font-family: Arial, Helvetica, sans-serif; font-size: 9pt; margin: 0cm;">&nbsp;</div>
@@ -81,6 +83,8 @@ Vervang `{NAAM}` en `{EMAIL}`. Telefoonnummer en adres zijn voor iedereen gelijk
 <div style="font-family: Arial, Helvetica, sans-serif; font-size: 11pt; color: rgb(0, 0, 0);"><br></div>
 <div style="font-family: Arial, Helvetica, sans-serif; font-size: 11pt; color: rgb(33, 33, 33); margin: 0cm;">Met vriendelijke groet,</div>
 <div style="font-family: Arial, Helvetica, sans-serif; font-size: 11pt; color: rgb(33, 33, 33); margin: 0cm 0cm 12pt;">Marc Hensen</div>
+<div style="font-family: Arial, Helvetica, sans-serif; font-size: 11pt; color: rgb(33, 33, 33); margin: 0cm;"><img src="cid:nettt-logo" alt="Nettt Interactieve Media" width="117" height="52" style="width: 117px; height: 52px;"></div>
+<div style="font-family: Arial, Helvetica, sans-serif; font-size: 9pt; margin: 0cm;">&nbsp;</div>
 <div style="font-family: Arial, Helvetica, sans-serif; font-size: 9pt; margin: 0cm;"><span style="color: black;"><b>Nettt Interactieve Media</b><br>Stationsweg 84<br>6075 CD Herkenbosch<br>&nbsp;<br>T. </span><a href="tel:+31475358905" style="color: rgb(0, 120, 215);">+31 (0)475 35 89 05</a><span style="color: black;"><br>E. </span><a href="mailto:marc@nettt.nl" style="color: rgb(41, 141, 190);">marc@nettt.nl</a></div>
 <div style="font-family: Arial, Helvetica, sans-serif; font-size: 9pt; margin: 0cm;"><br><a href="https://www.nettt.nl/" style="color: rgb(41, 141, 190);">www.nettt.nl</a></div>
 <div style="font-family: Arial, Helvetica, sans-serif; font-size: 9pt; margin: 0cm;">&nbsp;</div>

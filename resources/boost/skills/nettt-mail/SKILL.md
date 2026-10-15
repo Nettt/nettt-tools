@@ -15,15 +15,36 @@ Drie dingen maken een Nettt-mail:
 
 ## Werkwijze
 
-1. **Context verzamelen.**
-   - Antwoord op een mail: lees de mail en de thread met `email-get-mail-tool`. Kijk hoe de klant schrijft (aanhef, je/u, toon).
+1. **Afzender bepalen.** Zie "Afzender" hieronder. Twijfel je wie de mail stuurt, vraag het voordat je iets schrijft.
+2. **Context verzamelen.**
+   - Antwoord op een mail: zoek de mail op in de mailbox van de afzender en lees de mail en de thread met `email-get-mail-tool`. Kijk hoe de klant schrijft (aanhef, je/u, toon).
    - Update over werk: verzamel wat er gedaan is. In een project kijk je in `changelog.md`, `git log` of het ticket. In de vault in de klantmap.
    - Ontbreekt iets wezenlijks (aan wie, wat moet de klant weten of doen), stel dan een gerichte vraag. Niet gokken.
-2. **Schrijf de tekst** volgens de regels hieronder.
-3. **Haal de tekst door `nettt-fix-writing-style`.** Altijd, ook bij korte mails. Roep de skill aan en verwerk de uitkomst.
-4. **Zet de tekst in de HTML-bouwstenen** uit `references/html.md`, inclusief handtekening.
-5. **Maak een concept in Outlook** (zie "Concept maken"). Nooit versturen.
-6. **Laat in de chat zien:** onderwerp, ontvangers (aan/cc), de mailtekst als platte tekst en de Outlook-link.
+3. **Schrijf de tekst** volgens de regels hieronder.
+4. **Haal de tekst door `nettt-fix-writing-style`.** Altijd, ook bij korte mails. Roep de skill aan en verwerk de uitkomst.
+5. **Zet de tekst in de HTML-bouwstenen** uit `references/html.md`, inclusief handtekening met logo.
+6. **Maak een concept in de mailbox van de afzender** en voeg het logo toe (zie "Concept maken"). Nooit versturen.
+7. **Laat in de chat zien:** afzender, onderwerp, ontvangers (aan/cc), de mailtekst als platte tekst en de Outlook-link.
+
+## Afzender
+
+De mail gaat uit namens een van deze collega's. De afzender bepaalt de naam in de handtekening, het e-mailadres in de handtekening en de mailbox waarin het concept komt.
+
+| Afzender | Naam in handtekening | Mailbox en e-mailadres |
+|---|---|---|
+| Marc | Marc Hensen | `marc@nettt.nl` |
+| Cas | Cas Heynen | `cas@nettt.nl` |
+| Kevin | Kevin Janssen | `kevin@nettt.nl` |
+| Chantal | Chantal Hensen | `chantal@nettt.nl` |
+
+Zo bepaal je wie het is:
+
+1. **Genoemd in de vraag.** "Mail namens Cas", "Kevin wil de klant laten weten dat ...", "antwoord vanuit Chantal": dan is dat de afzender.
+2. **Een antwoord op een mail.** De afzender is degene aan wie de mail gericht was, als dat een van de collega's uit de tabel is.
+3. **Niets genoemd.** Dan is het de gebruiker van deze sessie. Haal die uit `git config user.email` of het profiel van de gebruiker en zoek die op in de tabel.
+4. **Twijfel, of een afzender die niet in de tabel staat.** Vraag het. Gok nooit, want het concept komt in de mailbox van die persoon terecht.
+
+Schrijf de mail ook in de stem van de afzender: met `ik` bedoel je de afzender zelf, niet de gebruiker die de vraag stelt.
 
 ## Schrijven voor een niet-techneut
 
@@ -94,18 +115,27 @@ De opmaak is essentieel. Gebruik **alleen** de bouwstenen uit `references/html.m
 
 Altijd de volledige Nettt-handtekening uit `references/html.md`, ook bij antwoorden. Vul in:
 
-- **Naam:** de afzender. Haal die uit `git config user.name`, uit het profiel van de gebruiker, of vraag het.
-- **E-mailadres:** de mailbox waaruit het concept wordt gemaakt.
+- **Naam:** de naam van de afzender uit de tabel onder "Afzender".
+- **E-mailadres:** de mailbox van de afzender, dezelfde als waarin het concept komt.
 
-Geen logo en geen placeholder voor een logo. Dat zet de afzender er zelf bij als het nodig is.
+Het Nettt-logo hoort altijd in de handtekening, onder de naam. In de HTML staat het als `<img src="cid:nettt-logo">`; het bestand zelf voeg je na het aanmaken van het concept toe als inline bijlage (zie "Concept maken"). Zonder die bijlage ziet de ontvanger een kapotte afbeelding.
 
 ## Concept maken
 
-Gebruikt de mailtools van de Nettt MCP (`nettt-mcp-tools`):
+Gebruikt de mailtools van de Nettt MCP (`nettt-mcp-tools`). Geef bij elke call `mailbox` mee met de mailbox van de afzender, ook als dat de standaardmailbox is. Het concept komt dan in de map Concepten van de afzender, die het zelf vanuit Outlook verstuurt.
 
-- **Nieuwe mail:** `email-create-draft-tool` met `to`, `cc`, `subject` en de HTML als `body`.
-- **Antwoord:** `email-create-reply-draft-tool` met het `id` van de mail waarop je antwoordt. Zet `reply_all` aan als er in de thread meer mensen meelezen die het antwoord moeten krijgen. Twijfel je, vraag het.
-- **Aanpassen:** `email-update-draft-tool`. De `body` vervangt de hele tekst, dus stuur altijd de complete HTML inclusief handtekening.
+- **Nieuwe mail:** `email-create-draft-tool` met `mailbox`, `to`, `cc`, `subject` en de HTML als `body`.
+- **Antwoord:** `email-create-reply-draft-tool` met het `id` van de mail waarop je antwoordt. Dat `id` hoort bij de mailbox: zoek de mail op in de mailbox van de afzender (`email-search-mails-tool` of `email-recent-mails-tool` met `mailbox`), niet in die van de gebruiker. Zet `reply_all` aan als er in de thread meer mensen meelezen die het antwoord moeten krijgen. Twijfel je, vraag het.
+- **Logo toevoegen:** direct na het aanmaken `email-add-draft-attachment-tool` met:
+  - `draft_id`: het id van het nieuwe concept
+  - `mailbox`: de mailbox van de afzender
+  - `source`: `vault`
+  - `path`: `02 - Nettt (Zakelijk)/09 Resources/Afbeeldingen/nettt-logo-mailhandtekening.jpg`
+  - `inline`: `true`
+  - `content_id`: `nettt-logo`
+
+  Het antwoord van de tool moet "inline als cid:nettt-logo" noemen. Zo niet, meld dat in de chat in plaats van het concept zonder logo achter te laten.
+- **Aanpassen:** `email-update-draft-tool`. De `body` vervangt de hele tekst, dus stuur altijd de complete HTML inclusief handtekening en logo-verwijzing. Het logo blijft als bijlage staan, voeg het niet opnieuw toe.
 - **Nooit** `email-send-draft-tool` of `email-send-mail-tool` gebruiken, tenzij de gebruiker in dit gesprek uitdrukkelijk vraagt om te versturen.
 
 Zijn de mailtools niet beschikbaar, geef de mail dan als platte tekst in de chat met dezelfde opbouw, zodat de gebruiker hem zelf in Outlook kan zetten.
@@ -120,7 +150,8 @@ Loop dit langs voordat het concept wordt aangemaakt:
 - Past de aanhef bij hoe de klant schrijft, en is je/u consequent?
 - Is de tekst door `nettt-fix-writing-style` gegaan (geen em-dashes, rechte aanhalingstekens, geen AI-frasen)?
 - Alleen de HTML-bouwstenen uit `references/html.md`, met witregels op de juiste plekken?
-- Volledige handtekening met de juiste naam en het juiste e-mailadres?
+- Klopt de afzender, en staan naam, e-mailadres en mailbox van die afzender in de handtekening en de tool-calls?
+- Staat het logo als inline bijlage in het concept?
 - Concept, niet verstuurd?
 
 ## Keeping this skill up to date
