@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-10-19
+
+- Deployment: de automatische controles na een deploy breken de deploy niet meer af als ze langer dan een minuut duren. Ze krijgen standaard 15 minuten (in te stellen met `NETTT_DEPLOY_TESTS_TIMEOUT`) en geven bij een time-out alleen een waarschuwing
+
 ## 2026-10-15
 
 - AI-skills

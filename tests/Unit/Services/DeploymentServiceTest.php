@@ -162,3 +162,47 @@ it('stops cleanly when npm install times out', function (): void {
     Process::assertDidntRun('chmod +x node_modules/.bin/*');
     Process::assertDidntRun('npm run build');
 });
+
+function runDeploymentTests(DeploymentService $service): void
+{
+    $method = new ReflectionMethod($service, 'runTests');
+    $method->setAccessible(true);
+    $method->invoke($service);
+}
+
+it('runs the deployment tests with the configured timeout', function (): void {
+    config()->set('nettt-tools.deployment.tests_timeout', 1_500);
+
+    Prompt::fake();
+    Process::fake();
+
+    runDeploymentTests(new DeploymentService);
+
+    Process::assertRan(fn (PendingProcess $process): bool => $process->command === 'php artisan test --group=deploy --stop-on-failure'
+        && $process->timeout === 1_500);
+});
+
+it('falls back to a safe timeout for the deployment tests', function (): void {
+    config()->set('nettt-tools.deployment.tests_timeout', 0);
+
+    Prompt::fake();
+    Process::fake();
+
+    runDeploymentTests(new DeploymentService);
+
+    Process::assertRan(fn (PendingProcess $process): bool => $process->command === 'php artisan test --group=deploy --stop-on-failure'
+        && $process->timeout === 900);
+});
+
+it('keeps deploying when the deployment tests time out', function (): void {
+    Prompt::fake();
+    Process::preventStrayProcesses();
+    Process::fake([
+        'php artisan test --group=deploy --stop-on-failure' => new SymfonyProcessTimedOutException(
+            new SymfonyProcess(['php', 'artisan', 'test'], timeout: 900),
+            SymfonyProcessTimedOutException::TYPE_GENERAL,
+        ),
+    ]);
+
+    expect(fn () => runDeploymentTests(new DeploymentService))->not->toThrow(Throwable::class);
+});

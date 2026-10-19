@@ -87,6 +87,7 @@ return [
     'deployment' => [
         'npm_install_timeout' => env('NETTT_DEPLOY_NPM_INSTALL_TIMEOUT', 900),
         'npm_build_timeout' => env('NETTT_DEPLOY_NPM_BUILD_TIMEOUT', 900),
+        'tests_timeout' => env('NETTT_DEPLOY_TESTS_TIMEOUT', 900),
     ],
 
     /*
