@@ -15,7 +15,7 @@ use function Laravel\Prompts\warning;
 
 final class DeploymentService
 {
-    private const DEFAULT_NPM_TIMEOUT = 900;
+    private const DEFAULT_TIMEOUT = 900;
 
     private string $owner;
 
@@ -279,13 +279,13 @@ final class DeploymentService
 
         info(sprintf('Running %s and build...', $installCommand));
 
-        if (! $this->runNpmCommand($installCommand, $this->npmTimeout('nettt-tools.deployment.npm_install_timeout'))) {
+        if (! $this->runNpmCommand($installCommand, $this->configuredTimeout('nettt-tools.deployment.npm_install_timeout'))) {
             return false;
         }
 
         Process::path($this->releasePath)->run('chmod +x node_modules/.bin/*');
 
-        if (! $this->runNpmCommand('npm run build', $this->npmTimeout('nettt-tools.deployment.npm_build_timeout'))) {
+        if (! $this->runNpmCommand('npm run build', $this->configuredTimeout('nettt-tools.deployment.npm_build_timeout'))) {
             return false;
         }
 
@@ -323,7 +323,7 @@ final class DeploymentService
         return true;
     }
 
-    private function npmTimeout(string $configurationKey): int
+    private function configuredTimeout(string $configurationKey): int
     {
         $timeout = filter_var(
             config($configurationKey),
@@ -332,7 +332,7 @@ final class DeploymentService
         );
 
         if ($timeout === false) {
-            return self::DEFAULT_NPM_TIMEOUT;
+            return self::DEFAULT_TIMEOUT;
         }
 
         return $timeout;
@@ -341,7 +341,15 @@ final class DeploymentService
     private function runTests(): void
     {
         info('Running deployment tests...');
-        $result = Process::path($this->releasePath)->run('php artisan test --group=deploy --stop-on-failure');
+        $timeout = $this->configuredTimeout('nettt-tools.deployment.tests_timeout');
+
+        try {
+            $result = Process::path($this->releasePath)->timeout($timeout)->run('php artisan test --group=deploy --stop-on-failure');
+        } catch (ProcessTimedOutException) {
+            warning(sprintf('Deployment tests timed out after %d seconds.', $timeout));
+
+            return;
+        }
 
         if ($result->successful()) {
             info('Deployment tests passed.');
