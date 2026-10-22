@@ -68,21 +68,11 @@ final class DeploymentService
             info('Removed Statamic static cache...');
         }
 
-        if (! $this->runArtisanCommand('php artisan optimize:clear')) {
-            return 1;
-        }
-
-        if (! $this->runArtisanCommand('php artisan optimize')) {
+        if (! $this->cachesWereBuiltBeforeActivation() && ! $this->rebuildApplicationCaches($type)) {
             return 1;
         }
 
         if ($type->isStatamic()) {
-            $this->ensureStatamicStorageWritable();
-
-            if (! $this->runArtisanCommand('php please stache:warm')) {
-                return 1;
-            }
-
             if ($this->hasFullStaticCaching()) {
                 $this->warmStaticCache();
                 info('Warm static cache');
@@ -92,6 +82,37 @@ final class DeploymentService
         info('Optimization complete.');
 
         return 0;
+    }
+
+    /**
+     * The deploy hook runs before Envoyer activates the release and the optimize hook after it. Clearing and warming
+     * in the optimize hook made the live site serve a deleted route cache and a cold Stache in the shared storage.
+     */
+    private function rebuildApplicationCaches(ProjectType $type): bool
+    {
+        if (! $this->runArtisanCommand('php artisan optimize:clear')) {
+            return false;
+        }
+
+        if (! $this->runArtisanCommand('php artisan optimize')) {
+            return false;
+        }
+
+        if ($type->isLaravel()) {
+            return true;
+        }
+
+        $this->ensureStatamicStorageWritable();
+
+        return $this->runArtisanCommand('php please stache:warm');
+    }
+
+    /**
+     * Sites whose Envoyer project has no deploy hook still get their caches from the optimize hook.
+     */
+    private function cachesWereBuiltBeforeActivation(): bool
+    {
+        return is_file($this->releasePath.'/bootstrap/cache/config.php');
     }
 
     private function deployStatamic(): int
@@ -106,6 +127,11 @@ final class DeploymentService
         }
 
         $this->runTests();
+
+        if (! $this->rebuildApplicationCaches(ProjectType::Statamic)) {
+            return 1;
+        }
+
         $this->fixFinalPermissions();
 
         info('Statamic deployment complete.');
@@ -129,6 +155,11 @@ final class DeploymentService
         }
 
         $this->runTests();
+
+        if (! $this->rebuildApplicationCaches(ProjectType::Laravel)) {
+            return 1;
+        }
+
         $this->fixFinalPermissions();
 
         info('Laravel deployment complete.');
@@ -436,7 +467,8 @@ final class DeploymentService
 
     private function runArtisanCommand(string $command): bool
     {
-        $result = Process::path($this->releasePath)->run($command);
+        $timeout = $this->configuredTimeout('nettt-tools.deployment.artisan_timeout');
+        $result = Process::path($this->releasePath)->timeout($timeout)->run($command);
 
         if (! $result->successful()) {
             error(sprintf('%s failed: %s', $command, $result->errorOutput()));
