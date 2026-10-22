@@ -127,6 +127,10 @@ Handles deployment tasks based on project type:
 - Ensures public symlink
 - Runs `npm ci` (when the release contains `package-lock.json`, otherwise `npm install`) and `npm run build`
 - Runs deployment tests
+- Rebuilds the application caches and warms the Stache before Envoyer activates the release
+- Keeps the Stache of every Envoyer release in `<release>/bootstrap/cache/stache` instead of the shared
+  `storage/`, so warming a new release never changes the cache of the release that is still live. Skipped when
+  the project sets `statamic.stache.cache_store` itself; switch off with `NETTT_PER_RELEASE_STACHE=false`
 
 **Laravel:**
 - Links shared directories (storage/app/public)
