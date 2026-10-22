@@ -3,6 +3,7 @@
 ## 2026-10-22
 
 - Deployment: na een deploy op vm06 geeft een Statamic-site geen foutmeldingen meer over ontbrekende menu's of pagina's. De caches worden nu klaargezet voordat de nieuwe versie live gaat in plaats van erna, en het opwarmen krijgt standaard 15 minuten (in te stellen met `NETTT_DEPLOY_ARTISAN_TIMEOUT`) in plaats van één minuut
+- Deployment: elke versie van een Statamic-site op vm06 krijgt nu een eigen Stache, zodat er direct na het live gaan geen foutmeldingen meer komen over ontbrekende menu's of pagina's. Uit te zetten met `NETTT_PER_RELEASE_STACHE=false`
 
 ## 2026-10-19
 

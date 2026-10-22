@@ -33,7 +33,9 @@ use Nettt\NetttTools\Services\SyncService;
 use Nettt\NetttTools\Strategies\Sync\SelfHostedSyncStrategy;
 use Nettt\NetttTools\Strategies\Sync\SyncStrategy;
 use Nettt\NetttTools\Support\ComposerScripts;
+use Nettt\NetttTools\Support\ReleaseStacheCache;
 use Nettt\NetttTools\Support\RemoteConnection;
+use Statamic\Statamic;
 use Symfony\Component\Console\Output\ConsoleOutput;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 use Throwable;
@@ -44,6 +46,7 @@ final class NetttToolsServiceProvider extends ServiceProvider
     {
         $this->mergeConfigFrom(__DIR__.'/../config/nettt-tools.php', 'nettt-tools');
 
+        $this->configureReleaseStacheCache();
         $this->registerRemoteConnection();
         $this->registerSyncStrategy();
         $this->registerEnvoyerService();
@@ -212,6 +215,15 @@ final class NetttToolsServiceProvider extends ServiceProvider
 
         self::$installing = true;
         Artisan::call('nettt:install', ['--force' => true], new ConsoleOutput);
+    }
+
+    private function configureReleaseStacheCache(): void
+    {
+        ReleaseStacheCache::configure(
+            $this->app['config'],
+            $this->app->basePath(),
+            class_exists(Statamic::class),
+        );
     }
 
     private function registerRemoteConnection(): void

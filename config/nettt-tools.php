@@ -89,6 +89,12 @@ return [
         'npm_build_timeout' => env('NETTT_DEPLOY_NPM_BUILD_TIMEOUT', 900),
         'tests_timeout' => env('NETTT_DEPLOY_TESTS_TIMEOUT', 900),
         'artisan_timeout' => env('NETTT_DEPLOY_ARTISAN_TIMEOUT', 900),
+
+        // Statamic sites deployed as an Envoyer release keep their Stache in
+        // <release>/bootstrap/cache/stache instead of the storage/ directory all
+        // releases share, so warming a new release never touches the live one.
+        // Ignored when statamic.stache.cache_store is set by the project.
+        'per_release_stache' => env('NETTT_PER_RELEASE_STACHE', true),
     ],
 
     /*

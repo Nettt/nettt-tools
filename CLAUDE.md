@@ -14,7 +14,7 @@ src/
   Strategies/
     Install/         # InstallStrategy interface + Statamic/Laravel implementations
     Sync/            # SyncStrategy interface + SelfHostedSyncStrategy
-  Support/           # RemoteConnection, SharedPaths, ComposerScripts, Vm06Hostnames, Vm06NginxConfig, NginxServerBlock, EnvFile
+  Support/           # RemoteConnection, SharedPaths, ComposerScripts, Vm06Hostnames, Vm06NginxConfig, NginxServerBlock, EnvFile, ReleaseStacheCache
   NetttToolsServiceProvider.php
 tests/
   Feature/           # Command tests
@@ -78,6 +78,7 @@ Architecture tests enforce: strict types, final classes, correct inheritance, no
 - Deployment targets are self-hosted only (vm06) — Laravel Cloud support was removed
 - Push and pull (assets + database) works for both Statamic and Laravel projects
 - Database sync uses `mysqldump`/`mysql` via SSH (remote uses `sudo`, reads DB name from `.env`)
+- A Statamic site running from an Envoyer release (`.../releases/<timestamp>`) keeps its Stache in `<release>/bootstrap/cache/stache` (`ReleaseStacheCache`, applied in the service provider and baked into the config cache). The Stache caches absolute release paths under release-independent keys, so one Stache in the shared `storage/` made the live and the new release overwrite each other (`Navigation [x] not found` after activation). Never point it back at shared storage
 
 ## Error Reporting
 
