@@ -3,8 +3,10 @@
 declare(strict_types=1);
 
 use Illuminate\Process\PendingProcess;
+use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Process;
 use Laravel\Prompts\Prompt;
+use Nettt\NetttTools\Enums\ProjectType;
 use Nettt\NetttTools\Services\DeploymentService;
 use Symfony\Component\Process\Exception\ProcessTimedOutException as SymfonyProcessTimedOutException;
 use Symfony\Component\Process\Process as SymfonyProcess;
@@ -205,4 +207,90 @@ it('keeps deploying when the deployment tests time out', function (): void {
     ]);
 
     expect(fn () => runDeploymentTests(new DeploymentService))->not->toThrow(Throwable::class);
+});
+
+function rebuildDeploymentCaches(DeploymentService $service, ProjectType $type): bool
+{
+    $method = new ReflectionMethod($service, 'rebuildApplicationCaches');
+
+    return $method->invoke($service, $type);
+}
+
+it('runs artisan commands with the configured timeout instead of the 60 second process default', function (): void {
+    config()->set('nettt-tools.deployment.artisan_timeout', 1_800);
+
+    Prompt::fake();
+    Process::fake();
+
+    rebuildDeploymentCaches(new DeploymentService, ProjectType::Statamic);
+
+    Process::assertRan(fn (PendingProcess $process): bool => $process->command === 'php please stache:warm'
+        && $process->timeout === 1_800);
+});
+
+it('rebuilds the application caches and warms the stache of a Statamic release in that order', function (): void {
+    $artisanCommands = [];
+
+    Prompt::fake();
+    Process::fake(function (PendingProcess $process) use (&$artisanCommands) {
+        if (str_starts_with((string) $process->command, 'php ')) {
+            $artisanCommands[] = $process->command;
+        }
+
+        return Process::result();
+    });
+
+    expect(rebuildDeploymentCaches(new DeploymentService, ProjectType::Statamic))->toBeTrue()
+        ->and($artisanCommands)->toBe(['php artisan optimize:clear', 'php artisan optimize', 'php please stache:warm']);
+});
+
+it('does not warm a stache for a Laravel release', function (): void {
+    Prompt::fake();
+    Process::fake();
+
+    rebuildDeploymentCaches(new DeploymentService, ProjectType::Laravel);
+
+    Process::assertRan('php artisan optimize');
+    Process::assertDidntRun('php please stache:warm');
+});
+
+it('rebuilds the caches in the deploy hook, before Envoyer activates the release', function (string $deployMethod): void {
+    $siteDirectory = sys_get_temp_dir().'/nettt-tools-site-'.bin2hex(random_bytes(6));
+    $releasePath = $siteDirectory.'/releases/20261022120000';
+    mkdir($releasePath.'/public', recursive: true);
+    mkdir($siteDirectory.'/shared');
+    $service = deploymentServiceForRelease($releasePath);
+    (new ReflectionProperty($service, 'baseDir'))->setValue($service, $siteDirectory);
+    (new ReflectionProperty($service, 'sharedDir'))->setValue($service, $siteDirectory.'/shared');
+
+    Prompt::fake();
+    Process::fake();
+
+    try {
+        expect((new ReflectionMethod($service, $deployMethod))->invoke($service))->toBe(0);
+    } finally {
+        File::deleteDirectory($siteDirectory);
+    }
+
+    Process::assertRan('php artisan optimize');
+})->with(['deployStatamic', 'deployLaravel']);
+
+it('leaves the caches of a release in place when the deploy hook already built them', function (): void {
+    $releasePath = sys_get_temp_dir().'/nettt-tools-release-'.bin2hex(random_bytes(6));
+    mkdir($releasePath.'/bootstrap/cache', recursive: true);
+    $service = deploymentServiceForRelease($releasePath);
+    $cachesWereBuilt = new ReflectionMethod($service, 'cachesWereBuiltBeforeActivation');
+
+    try {
+        expect($cachesWereBuilt->invoke($service))->toBeFalse();
+
+        file_put_contents($releasePath.'/bootstrap/cache/config.php', '<?php return [];');
+
+        expect($cachesWereBuilt->invoke($service))->toBeTrue();
+    } finally {
+        @unlink($releasePath.'/bootstrap/cache/config.php');
+        rmdir($releasePath.'/bootstrap/cache');
+        rmdir($releasePath.'/bootstrap');
+        rmdir($releasePath);
+    }
 });
