@@ -192,6 +192,7 @@ Every Nettt-authored skill (`nettt-*`) ends with a `## Keeping this skill up to 
 | `nettt-release` | Git-flow style release (major/minor/bugfix) with a mandatory pre-release quality gate and visible merge commits. |
 | `nettt-snippet` | Create, check and publish a self-contained snippet (report/dashboard/explainer) in Nettt house style via the Nettt Snippets MCP, embedded as an iframe on a client's site. |
 | `nettt-sync-to-local` | Bring the local environment fully in sync with production (commit pending work, update + build deps, pull DB/content/files). |
+| `nettt-test-development` | Quality round over a site in its local `.test` environment (not staging or live): plan van aanpak, technical crawl, design per breakpoint, WCAG 2.2 AA, screenshots, docs, SEO/GEO, plus full-page static caching switched on temporarily to prove forms and scripts work and every page with a form is in "Uitsluiten uit cache". Writes one Dutch GO/NO-GO report into `prompts/todo/` and fixes clear defects with tests. |
 | `nettt-upgrade-to-laravel-13` | Phased, validated Laravel 12 → 13 upgrade with rollback. |
 | `nettt-upgrade-to-statamic-6` | Phased, validated Statamic 5 → 6 upgrade with rollback. |
 | `nettt-vm05-gitdeploy` | Collect all changes since the latest release into a `/deploy` directory for FTP upload. |

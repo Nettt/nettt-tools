@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-10-27
+
+- AI-skills
+    - Nieuwe skill `nettt-test-development`: loopt een website in de lokale ontwikkelomgeving (`.test`) helemaal na voordat de klant meekijkt. De skill vergelijkt de site met het plan van aanpak en het ontwerp, controleert techniek, toegankelijkheid (WCAG 2.2 AA), documentatie en vindbaarheid, en maakt screenshots per schermbreedte. Daarna zet hij tijdelijk de volledige paginacache aan, zoals op een live site, en controleert hij of formulieren en scripts blijven werken en of elke pagina met een formulier in "Uitsluiten uit cache" staat. Fouten die vaak pas bij de livegang opvallen, komen zo al tijdens de ontwikkeling boven. Voor staging en live komt een aparte skill
+
 ## 2026-10-22
 
 - Deployment: na een deploy op vm06 geeft een Statamic-site geen foutmeldingen meer over ontbrekende menu's of pagina's. De caches worden nu klaargezet voordat de nieuwe versie live gaat in plaats van erna, en het opwarmen krijgt standaard 15 minuten (in te stellen met `NETTT_DEPLOY_ARTISAN_TIMEOUT`) in plaats van één minuut
