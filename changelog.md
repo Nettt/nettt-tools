@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-10-29
+
+- Deployment: bij een nieuwe site op vm06 wordt de repository nu zonder `.git` aan Envoyer doorgegeven. Daardoor kan Envoyer de koppeling met Bitbucket aanmaken en wordt de site weer automatisch bijgewerkt zodra er code wordt gepusht
+
 ## 2026-10-27
 
 - AI-skills

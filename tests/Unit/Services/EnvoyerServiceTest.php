@@ -39,7 +39,7 @@ it('creates a project with correct parameters', function () {
         return $request->url() === 'https://envoyer.io/api/projects'
             && $request['name'] === 'my-project'
             && $request['provider'] === 'bitbucket'
-            && $request['repository'] === 'nettt/my-project.git'
+            && $request['repository'] === 'nettt/my-project'
             && $request['branch'] === 'main'
             && $request['type'] === 'laravel-5';
     });
@@ -207,7 +207,39 @@ it('finds project by repository', function () {
     $result = $this->service->findProjectByRepository('nettt/test.git');
 
     expect($result)->not->toBeNull()
-        ->and($result['id'])->toBe(1);
+        ->and($result['id'])->toBe(1)
+        ->and($this->service->findProjectByRepository('nettt/test')['id'])->toBe(1);
+});
+
+it('strips a trailing .git from the repository name', function (string $input, string $expected) {
+    expect(EnvoyerService::normalizeRepository($input))->toBe($expected);
+})->with([
+    ['nettt/ols-2027.git', 'nettt/ols-2027'],
+    ['nettt/ols-2027', 'nettt/ols-2027'],
+    [' nettt/ols-2027.git ', 'nettt/ols-2027'],
+    ['nettt/my.github-site', 'nettt/my.github-site'],
+    ['git@bitbucket.org:nettt/ols-2027.git', 'nettt/ols-2027'],
+    ['https://bitbucket.org/nettt/ols-2027.git', 'nettt/ols-2027'],
+    ['https://user@bitbucket.org/nettt/ols-2027', 'nettt/ols-2027'],
+]);
+
+it('falls back to the ssh repository when plain_repository is missing', function () {
+    Http::fake([
+        'envoyer.io/api/projects/42' => Http::response(['project' => [
+            'id' => 42,
+            'provider' => 'bitbucket',
+            'repository' => 'git@bitbucket.org:nettt/example.git',
+            'branch' => 'main',
+        ]]),
+        'envoyer.io/api/projects/42/source' => Http::response([]),
+        'envoyer.io/api/projects/42/deployment-hook' => Http::response([]),
+    ]);
+
+    $this->service->enablePushToDeploy(42);
+
+    Http::assertSent(fn ($request) => $request->method() === 'PUT'
+        && str_ends_with($request->url(), '/projects/42/source')
+        && $request['repository'] === 'nettt/example');
 });
 
 it('enables push to deploy', function () {
@@ -228,7 +260,7 @@ it('enables push to deploy', function () {
         return $request->method() === 'PUT'
             && str_ends_with($request->url(), '/projects/42/source')
             && $request['push_to_deploy'] === true
-            && $request['repository'] === 'nettt/example.git';
+            && $request['repository'] === 'nettt/example';
     });
 
     Http::assertSent(function ($request) {
