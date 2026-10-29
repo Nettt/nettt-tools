@@ -32,7 +32,7 @@ Beide gebruiken `window.dispatchEvent(new CustomEvent(...))`. Luisteren met `@ev
 
 Het GTM head-snippet draait deze sequentie:
 
-1. `gtag('consent', 'default', deniedDefaults)` — met de juiste locale-defaults. Bijvoorbeeld NL heeft `analytics_storage: granted` (Telecommunicatiewet), DE/FR hebben `analytics_storage: denied` (TTDSG/CNIL).
+1. `gtag('consent', 'default', deniedDefaults)` — met de juiste locale-defaults. `analytics_storage` is in elke taal `denied`, zodat statistiek pas start als de bezoeker de categorie Statistiek aanzet. Let op: een CMP-tag in GTM (bijvoorbeeld een oude Cookiebot-template) zet zijn eigen `default` en overschrijft deze. Verwijder zo'n tag bij de installatie.
 2. `gtag('set', 'ads_data_redaction', true)`.
 3. Bestaande cookie lezen — als de gebruiker eerder al toestemming heeft gegeven, direct `gtag('consent', 'update', signals)` voordat GTM laadt. Hierdoor fire'n GTM-tags meteen met de juiste consent-state, zonder flash van blokkering.
 4. GTM-script laden.

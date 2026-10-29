@@ -137,7 +137,7 @@ assets/
 ## Belangrijke aandachtspunten
 
 - **Niets project-specifieks** in de skill — geen nettt-pink hardcoding (gaat via `--cc-accent`), geen verwijzingen naar `n3ttt.nl` of bedrijfs-routes.
-- **Per-locale juridiek**: NL gebruikt soepele defaults (Telecommunicatiewet staat anonieme analytics toe), DE/FR krijgen strikte defaults (TTDSG / CNIL). Pas dit aan voor andere landen via `denied_defaults` in de config.
+- **Statistiek pas na toestemming**: `analytics_storage` staat in elke taal standaard op `denied`. De Nederlandse uitzondering voor analytische cookies geldt alleen bij een strikt privacyvriendelijke inrichting (geen gegevens delen, geen koppeling met Google Ads of andere diensten), en daar voldoet een gewone GA4-installatie die aan Ads hangt niet aan. Een bezoeker die weigert, moet ook echt niets krijgen. Zet het alleen op `granted` als de klant aantoonbaar zo'n privacyvriendelijke inrichting heeft, en haal dan de schakelaar Statistiek weg.
 - **Geen `location.reload()`** na accept/deny. Embeds reageren via het `consent-changed` window event.
 - **Footer-link is verplicht** bij elke install. De gebruiker moet later zijn cookie-keuze kunnen wijzigen.
 - **GTM is optioneel**: als de gebruiker geen GTM-id heeft, sla de gtm-head snippet volledig over. De popup werkt zelfstandig.

@@ -16,7 +16,7 @@ return [
 
     // Category: necessary
     'necessary_title' => 'Noodzakelijk',
-    'necessary_description' => 'Noodzakelijke cookies helpen een website bruikbaar te maken door basisfuncties als paginanavigatie en toegang tot beveiligde gedeelten mogelijk te maken. Anonieme statistieken vallen hier ook onder. Zonder deze cookies kan de website niet goed functioneren.',
+    'necessary_description' => 'Noodzakelijke cookies helpen een website bruikbaar te maken door basisfuncties als paginanavigatie en toegang tot beveiligde gedeelten mogelijk te maken. Zonder deze cookies kan de website niet goed functioneren.',
 
     // Category: statistics
     'statistics_title' => 'Statistiek',

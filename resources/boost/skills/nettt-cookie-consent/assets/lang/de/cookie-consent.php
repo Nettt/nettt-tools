@@ -16,7 +16,7 @@ return [
 
     // Category: necessary
     'necessary_title' => 'Notwendig',
-    'necessary_description' => 'Notwendige Cookies ermöglichen grundlegende Funktionen wie Seitennavigation und Zugriff auf sichere Bereiche der Website. Anonyme Statistiken sind ebenfalls enthalten. Ohne diese Cookies kann die Website nicht richtig funktionieren.',
+    'necessary_description' => 'Notwendige Cookies ermöglichen grundlegende Funktionen wie Seitennavigation und Zugriff auf sichere Bereiche der Website. Ohne diese Cookies kann die Website nicht richtig funktionieren.',
 
     // Category: statistics
     'statistics_title' => 'Statistik',

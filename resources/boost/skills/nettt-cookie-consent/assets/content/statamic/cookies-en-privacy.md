@@ -32,7 +32,7 @@ richtext:
     content:
       -
         type: text
-        text: 'Noodzakelijke cookies helpen een website bruikbaar te maken door basisfuncties als paginanavigatie en toegang tot beveiligde gedeelten mogelijk te maken. Hieronder vallen ook anonieme statistieken. Zonder deze cookies kan de website niet goed functioneren.'
+        text: 'Noodzakelijke cookies helpen een website bruikbaar te maken door basisfuncties als paginanavigatie en toegang tot beveiligde gedeelten mogelijk te maken. Zonder deze cookies kan de website niet goed functioneren.'
   -
     type: paragraph
     content:
@@ -50,7 +50,7 @@ richtext:
         text: 'Voorbeelden:'
       -
         type: text
-        text: ' cookie-instellingen onthouden, sessie-informatie, beveiliging tegen spam (reCAPTCHA), anonieme bezoekersstatistieken.'
+        text: ' cookie-instellingen onthouden, sessie-informatie, beveiliging tegen spam (reCAPTCHA).'
   -
     type: heading
     attrs:

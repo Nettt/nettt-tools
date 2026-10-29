@@ -6,11 +6,11 @@ You can change your cookie preferences at any time via the cookie banner at the 
 
 ### Necessary cookies
 
-Necessary cookies help make a website usable by enabling basic functions like page navigation and access to secure areas of the website. Anonymous statistics are also included. The website cannot function properly without these cookies.
+Necessary cookies help make a website usable by enabling basic functions like page navigation and access to secure areas of the website. The website cannot function properly without these cookies.
 
 These cookies are always placed and do not require consent.
 
-**Examples:** remembering cookie settings, session information, spam protection (reCAPTCHA), anonymous visitor statistics.
+**Examples:** remembering cookie settings, session information, spam protection (reCAPTCHA).
 
 ### Statistics cookies
 

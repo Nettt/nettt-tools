@@ -19,10 +19,10 @@ Voeg een nieuwe key toe? Dan moet je hem in **alle** talen toevoegen.
 
 | Locale | analytics_storage default | Reden |
 |---|---|---|
-| `*` (NL fallback) | `granted` | NL Telecommunicatiewet staat anonieme/geaggregeerde analytics toe zonder expliciete consent. |
+| `*` (NL fallback) | `denied` | De NL-uitzondering voor analytische cookies geldt alleen bij een strikt privacyvriendelijke inrichting. Een GA4-installatie die aan Google Ads hangt valt daar niet onder, dus statistiek pas na toestemming. |
 | `de` | `denied` | DE TTDSG/GDPR vereist expliciete opt-in voor élke niet-essentiële cookie, ook analytics. |
 | `fr` | `denied` | FR CNIL-richtlijnen analoog aan TTDSG. |
-| `en` (valt onder `*`) | `granted` | Bewuste keuze — verander naar `denied` voor EN-VK/EN-EU als je strikter wilt zijn. |
+| `en` (valt onder `*`) | `denied` | Valt onder de fallback. |
 
 Pas dit aan in `config/cookie-consent.php` (Laravel/Statamic) of `config.js` (vanilla) onder `denied_defaults`.
 
@@ -31,7 +31,7 @@ Pas dit aan in `config/cookie-consent.php` (Laravel/Statamic) of `config.js` (va
 ### Laravel / Statamic
 
 1. Maak `lang/it/cookie-consent.php` aan. Kopieer een bestaand bestand en vertaal alle keys.
-2. Voeg `it` toe aan `denied_defaults` en `locale_defaults` in `config/cookie-consent.php`. Beslis of `analytics_storage` `granted` of `denied` is (op basis van de juridische situatie van het land).
+2. Voeg `it` toe aan `denied_defaults` en `locale_defaults` in `config/cookie-consent.php`. Zet `analytics_storage` op `denied`, tenzij de klant aantoonbaar een strikt privacyvriendelijke analytics-inrichting heeft die in dat land zonder toestemming mag.
 3. Geen template-wijzigingen nodig — de popup haalt de actieve taal uit `app()->getLocale()` (Laravel) of `site:short_locale` (Statamic) en kiest de juiste defaults.
 4. Test door `app()->setLocale('it')` of door de site-locale in Statamic op `it` te zetten.
 

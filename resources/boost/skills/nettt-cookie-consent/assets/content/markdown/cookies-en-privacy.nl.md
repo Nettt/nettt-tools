@@ -6,11 +6,11 @@ U kunt uw cookievoorkeuren op elk moment wijzigen via de cookiebanner onderaan d
 
 ### Noodzakelijke cookies
 
-Noodzakelijke cookies helpen een website bruikbaar te maken door basisfuncties als paginanavigatie en toegang tot beveiligde gedeelten mogelijk te maken. Hieronder vallen ook anonieme statistieken. Zonder deze cookies kan de website niet goed functioneren.
+Noodzakelijke cookies helpen een website bruikbaar te maken door basisfuncties als paginanavigatie en toegang tot beveiligde gedeelten mogelijk te maken. Zonder deze cookies kan de website niet goed functioneren.
 
 Deze cookies worden altijd geplaatst en vereisen geen toestemming.
 
-**Voorbeelden:** cookie-instellingen onthouden, sessie-informatie, beveiliging tegen spam (reCAPTCHA), anonieme bezoekersstatistieken.
+**Voorbeelden:** cookie-instellingen onthouden, sessie-informatie, beveiliging tegen spam (reCAPTCHA).
 
 ### Statistiek cookies
 

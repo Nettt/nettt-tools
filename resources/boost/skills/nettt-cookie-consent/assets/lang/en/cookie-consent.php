@@ -16,7 +16,7 @@ return [
 
     // Category: necessary
     'necessary_title' => 'Necessary',
-    'necessary_description' => 'Necessary cookies help make a website usable by enabling basic functions like page navigation and access to secure areas of the website. Anonymous statistics are also included. The website cannot function properly without these cookies.',
+    'necessary_description' => 'Necessary cookies help make a website usable by enabling basic functions like page navigation and access to secure areas of the website. The website cannot function properly without these cookies.',
 
     // Category: statistics
     'statistics_title' => 'Statistics',

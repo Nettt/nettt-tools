@@ -4,6 +4,7 @@
 
 - Deployment: bij een nieuwe site op vm06 wordt de repository nu zonder `.git` aan Envoyer doorgegeven. Daardoor kan Envoyer de koppeling met Bitbucket aanmaken en wordt de site weer automatisch bijgewerkt zodra er code wordt gepusht
 - Mail-skill: het Nettt-logo in de handtekening wordt niet meer los aan een concept toegevoegd, maar gaat via de MCP direct mee bij het aanmaken. Daardoor kan het logo niet meer wegvallen als de mail in Outlook al openstond
+- Cookiemelding-skill: statistiek (Google Analytics) start nu pas als de bezoeker daar toestemming voor geeft. Tot nu toe stond statistiek in het Nederlands standaard aan, ook als een bezoeker op "Weigeren" klikte, en stond in de melding dat anonieme statistieken onder noodzakelijke cookies vallen. Dat klopt niet zodra Google Analytics aan Google Ads gekoppeld is. Bestaande projecten krijgen dit niet vanzelf: zet daar `analytics_storage` in de standaardinstellingen voor `*` op `denied` en haal de zin over anonieme statistieken uit de teksten
 
 ## 2026-10-27
 

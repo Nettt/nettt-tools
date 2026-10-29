@@ -6,11 +6,11 @@ Sie können Ihre Cookie-Einstellungen jederzeit über das Cookie-Banner am unter
 
 ### Notwendige Cookies
 
-Notwendige Cookies ermöglichen grundlegende Funktionen wie Seitennavigation und Zugriff auf sichere Bereiche der Website. Anonyme Statistiken sind ebenfalls enthalten. Ohne diese Cookies kann die Website nicht richtig funktionieren.
+Notwendige Cookies ermöglichen grundlegende Funktionen wie Seitennavigation und Zugriff auf sichere Bereiche der Website. Ohne diese Cookies kann die Website nicht richtig funktionieren.
 
 Diese Cookies werden immer gesetzt und erfordern keine Einwilligung.
 
-**Beispiele:** Speicherung von Cookie-Einstellungen, Sitzungsinformationen, Spam-Schutz (reCAPTCHA), anonyme Besucherstatistiken.
+**Beispiele:** Speicherung von Cookie-Einstellungen, Sitzungsinformationen, Spam-Schutz (reCAPTCHA).
 
 ### Statistik-Cookies
 

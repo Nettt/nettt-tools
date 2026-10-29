@@ -37,14 +37,14 @@ window.CC_CONFIG = {
     },
 
     // Base consent state per locale. '*' = fallback.
-    // NL: analytics_storage granted by default (Telecommunicatiewet).
-    // DE/FR: analytics_storage denied (TTDSG / CNIL).
+    // analytics_storage is denied everywhere: statistics only run after the visitor
+    // turns on the statistics category (see config/cookie-consent.php for the reasoning).
     deniedDefaults: {
         '*': {
             ad_storage: 'denied',
             ad_user_data: 'denied',
             ad_personalization: 'denied',
-            analytics_storage: 'granted',
+            analytics_storage: 'denied',
             enhanced_analytics_storage: 'denied',
             functionality_storage: 'granted',
             security_storage: 'granted',
