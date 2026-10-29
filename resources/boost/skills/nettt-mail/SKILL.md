@@ -23,7 +23,7 @@ Drie dingen maken een Nettt-mail:
 3. **Schrijf de tekst** volgens de regels hieronder.
 4. **Haal de tekst door `nettt-fix-writing-style`.** Altijd, ook bij korte mails. Roep de skill aan en verwerk de uitkomst.
 5. **Zet de tekst in de HTML-bouwstenen** uit `references/html.md`, inclusief handtekening met logo.
-6. **Maak een concept in de mailbox van de afzender** en voeg het logo toe (zie "Concept maken"). Nooit versturen.
+6. **Maak een concept in de mailbox van de afzender** (zie "Concept maken"). Het logo gaat automatisch mee. Nooit versturen.
 7. **Laat in de chat zien:** afzender, onderwerp, ontvangers (aan/cc), de mailtekst als platte tekst en de Outlook-link.
 
 ## Afzender
@@ -118,7 +118,7 @@ Altijd de volledige Nettt-handtekening uit `references/html.md`, ook bij antwoor
 - **Naam:** de naam van de afzender uit de tabel onder "Afzender".
 - **E-mailadres:** de mailbox van de afzender, dezelfde als waarin het concept komt.
 
-Het Nettt-logo hoort altijd in de handtekening, onder de naam. In de HTML staat het als `<img src="cid:nettt-logo">`; het bestand zelf voeg je na het aanmaken van het concept toe als inline bijlage (zie "Concept maken"). Zonder die bijlage ziet de ontvanger een kapotte afbeelding.
+Het Nettt-logo hoort altijd in de handtekening, onder de naam. In de HTML staat het als `<img src="cid:nettt-logo">`. Het bestand zelf stuurt de MCP automatisch mee zodra de body naar `cid:nettt-logo` verwijst (zie "Concept maken").
 
 ## Concept maken
 
@@ -126,16 +126,8 @@ Gebruikt de mailtools van de Nettt MCP (`nettt-mcp-tools`). Geef bij elke call `
 
 - **Nieuwe mail:** `email-create-draft-tool` met `mailbox`, `to`, `cc`, `subject` en de HTML als `body`.
 - **Antwoord:** `email-create-reply-draft-tool` met het `id` van de mail waarop je antwoordt. Dat `id` hoort bij de mailbox: zoek de mail op in de mailbox van de afzender (`email-search-mails-tool` of `email-recent-mails-tool` met `mailbox`), niet in die van de gebruiker. Zet `reply_all` aan als er in de thread meer mensen meelezen die het antwoord moeten krijgen. Twijfel je, vraag het.
-- **Logo toevoegen:** direct na het aanmaken `email-add-draft-attachment-tool` met:
-  - `draft_id`: het id van het nieuwe concept
-  - `mailbox`: de mailbox van de afzender
-  - `source`: `vault`
-  - `path`: `02 - Nettt (Zakelijk)/09 Resources/Afbeeldingen/nettt-logo-mailhandtekening.jpg`
-  - `inline`: `true`
-  - `content_id`: `nettt-logo`
-
-  Het antwoord van de tool moet "inline als cid:nettt-logo" noemen. Zo niet, meld dat in de chat in plaats van het concept zonder logo achter te laten.
-- **Aanpassen:** `email-update-draft-tool`. De `body` vervangt de hele tekst, dus stuur altijd de complete HTML inclusief handtekening en logo-verwijzing. Het logo blijft als bijlage staan, voeg het niet opnieuw toe.
+- **Logo:** gaat vanzelf mee. Staat `<img src="cid:nettt-logo">` in de body, dan stuurt de MCP het logo mee in dezelfde call die het concept aanmaakt. Voeg het **niet** los toe met `email-add-draft-attachment-tool`: een concept dat ook maar even zonder logo bestaat, kan vanuit een al geopende Outlook zonder logo verstuurd worden. Kan de MCP het logo niet vinden, dan maakt hij geen concept aan en zegt hij waarom; geef die melding door.
+- **Aanpassen:** `email-update-draft-tool`. De `body` vervangt de hele tekst, dus stuur altijd de complete HTML inclusief handtekening en logo-verwijzing. Het logo blijft staan; is het toch weg, dan zet de tool het terug.
 - **Nooit** `email-send-draft-tool` of `email-send-mail-tool` gebruiken, tenzij de gebruiker in dit gesprek uitdrukkelijk vraagt om te versturen.
 
 Zijn de mailtools niet beschikbaar, geef de mail dan als platte tekst in de chat met dezelfde opbouw, zodat de gebruiker hem zelf in Outlook kan zetten.
@@ -151,7 +143,7 @@ Loop dit langs voordat het concept wordt aangemaakt:
 - Is de tekst door `nettt-fix-writing-style` gegaan (geen em-dashes, rechte aanhalingstekens, geen AI-frasen)?
 - Alleen de HTML-bouwstenen uit `references/html.md`, met witregels op de juiste plekken?
 - Klopt de afzender, en staan naam, e-mailadres en mailbox van die afzender in de handtekening en de tool-calls?
-- Staat het logo als inline bijlage in het concept?
+- Staat `<img src="cid:nettt-logo" ...>` in de handtekening, en is het logo niet los toegevoegd?
 - Concept, niet verstuurd?
 
 ## Keeping this skill up to date

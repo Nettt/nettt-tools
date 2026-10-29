@@ -3,6 +3,7 @@
 ## 2026-10-29
 
 - Deployment: bij een nieuwe site op vm06 wordt de repository nu zonder `.git` aan Envoyer doorgegeven. Daardoor kan Envoyer de koppeling met Bitbucket aanmaken en wordt de site weer automatisch bijgewerkt zodra er code wordt gepusht
+- Mail-skill: het Nettt-logo in de handtekening wordt niet meer los aan een concept toegevoegd, maar gaat via de MCP direct mee bij het aanmaken. Daardoor kan het logo niet meer wegvallen als de mail in Outlook al openstond
 
 ## 2026-10-27
 
