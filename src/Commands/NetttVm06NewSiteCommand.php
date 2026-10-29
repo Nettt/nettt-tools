@@ -105,11 +105,11 @@ final class NetttVm06NewSiteCommand extends Command
             $this->newLine();
         }
 
-        $repository = text(
+        $repository = EnvoyerService::normalizeRepository(text(
             label: 'Bitbucket repository',
-            default: $this->detectGitRepository() ?? "nettt/{$slug}.git",
+            default: $this->detectGitRepository() ?? "nettt/{$slug}",
             required: true,
-        );
+        ));
 
         $branch = select(
             label: 'Git branch',
@@ -242,7 +242,7 @@ final class NetttVm06NewSiteCommand extends Command
         }
 
         if (preg_match('#[:/]([^/:]+/[^/]+?)(?:\.git)?$#', $url, $matches)) {
-            return $matches[1].'.git';
+            return $matches[1];
         }
 
         return null;

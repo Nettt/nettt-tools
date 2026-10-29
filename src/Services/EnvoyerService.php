@@ -41,7 +41,7 @@ final class EnvoyerService
         $payload = [
             'name' => $name,
             'provider' => 'bitbucket',
-            'repository' => $repository,
+            'repository' => self::normalizeRepository($repository),
             'branch' => $branch,
             'type' => 'laravel-5',
             'retain_deployments' => 4,
@@ -238,7 +238,7 @@ final class EnvoyerService
 
         $this->updateProjectSource($projectId, [
             'provider' => $project['provider'] ?? 'bitbucket',
-            'repository' => $project['plain_repository'] ?? $project['repository'] ?? '',
+            'repository' => self::normalizeRepository($project['plain_repository'] ?? $project['repository'] ?? ''),
             'branch' => $project['branch'] ?? 'main',
             'push_to_deploy' => true,
         ]);
@@ -267,15 +267,37 @@ final class EnvoyerService
 
     public function findProjectByRepository(string $repository): ?array
     {
+        $repository = self::normalizeRepository($repository);
         $projects = $this->listProjects();
 
         foreach ($projects as $project) {
-            if ($project['plain_repository'] === $repository) {
+            if (self::normalizeRepository($project['plain_repository'] ?? '') === $repository) {
                 return $project;
             }
         }
 
         return null;
+    }
+
+    /**
+     * Envoyer expects a repository as `owner/name` (see the API docs). A trailing
+     * `.git` is accepted on create, but then the push-to-deploy webhook can't be
+     * registered ("Error updating project webhooks"). SSH/HTTPS remotes, like the
+     * `repository` field Envoyer itself returns, are reduced to `owner/name` too.
+     */
+    public static function normalizeRepository(string $repository): string
+    {
+        $repository = rtrim(trim($repository), '/');
+
+        if (str_contains($repository, '@') || str_contains($repository, '://')) {
+            if (preg_match('#[:/]([^/:]+/[^/:]+)$#', $repository, $matches)) {
+                $repository = $matches[1];
+            }
+        }
+
+        return str_ends_with($repository, '.git')
+            ? substr($repository, 0, -4)
+            : $repository;
     }
 
     private function get(string $endpoint, string $action): array
