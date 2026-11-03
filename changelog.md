@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-11-03
+
+- Toegankelijkheid-skill: de Blade-voorbeelden in `nettt-wcag21-aa` worden bij een update niet meer als echte pagina uitgevoerd. Daardoor veranderde `.agents/skills/nettt-wcag21-aa/examples/blade/layout-snippet.md` (en de `.claude`-kopie) bij elke release en kwam er steeds een losse commit bij. De voorbeelden staan nu als `.blade.php.stub` in de skill en blijven bij elke update gelijk
+
 ## 2026-10-29
 
 - Deployment: bij een nieuwe site op vm06 wordt de repository nu zonder `.git` aan Envoyer doorgegeven. Daardoor kan Envoyer de koppeling met Bitbucket aanmaken en wordt de site weer automatisch bijgewerkt zodra er code wordt gepusht
