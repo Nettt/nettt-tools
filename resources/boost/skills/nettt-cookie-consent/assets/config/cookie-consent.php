@@ -42,17 +42,16 @@ return [
     // Base consent state per locale — all signals NOT granted by a category default to denied.
     // '*' = fallback for locales not explicitly configured.
     //
-    // NL ('*'): analytics_storage is 'granted' by default because Dutch law (Telecommunicatiewet)
-    // allows anonymous/aggregated analytics without explicit consent.
-    //
-    // DE / FR: analytics_storage is 'denied' because German law (TTDSG/GDPR) and French law
-    // (CNIL guidance) require explicit consent for ALL non-essential cookies, including analytics.
+    // analytics_storage is 'denied' everywhere: statistics only run after the visitor turns on
+    // the statistics category. The Dutch exemption for analytics cookies only covers a strictly
+    // privacy-friendly setup (no data sharing, no link to Google Ads or other services), which a
+    // standard GA4 install linked to Ads does not meet. Refusing must also actually refuse.
     'denied_defaults' => [
         '*' => [
             'ad_storage' => 'denied',
             'ad_user_data' => 'denied',
             'ad_personalization' => 'denied',
-            'analytics_storage' => 'granted',
+            'analytics_storage' => 'denied',
             'enhanced_analytics_storage' => 'denied',
             'functionality_storage' => 'granted',
             'security_storage' => 'granted',

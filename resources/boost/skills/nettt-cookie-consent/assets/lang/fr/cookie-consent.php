@@ -16,7 +16,7 @@ return [
 
     // Category: necessary
     'necessary_title' => 'Nécessaires',
-    'necessary_description' => 'Les cookies nécessaires aident à rendre un site web utilisable en activant des fonctions de base comme la navigation entre les pages et l\'accès aux zones sécurisées du site. Les statistiques anonymes sont également incluses. Le site web ne peut pas fonctionner correctement sans ces cookies.',
+    'necessary_description' => 'Les cookies nécessaires aident à rendre un site web utilisable en activant des fonctions de base comme la navigation entre les pages et l\'accès aux zones sécurisées du site. Le site web ne peut pas fonctionner correctement sans ces cookies.',
 
     // Category: statistics
     'statistics_title' => 'Statistiques',

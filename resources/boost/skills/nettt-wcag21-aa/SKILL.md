@@ -98,8 +98,8 @@ Kopieer uit `examples/` naar het doelproject. Concreet:
 | `examples/css/_focus.scss` | `resources/css/components/_focus.scss` | idem |
 | `examples/css/_skip-link.scss` | `resources/css/components/_skip-link.scss` | idem |
 | `examples/tailwind/contrast-variant.cjs` | merge in `tailwind.config.cjs` plugins-array | idem |
-| `examples/blade/layout-snippet.blade.php` | merge in `resources/views/layouts/app.blade.php` | n.v.t. |
-| `examples/blade/accessibility-toggles.blade.php` | `resources/views/components/a11y-toggles.blade.php` | n.v.t. |
+| `examples/blade/layout-snippet.blade.php.stub` | merge in `resources/views/layouts/app.blade.php` | n.v.t. |
+| `examples/blade/accessibility-toggles.blade.php.stub` | `resources/views/components/a11y-toggles.blade.php` | n.v.t. |
 | `examples/antlers/layout-snippet.antlers.html` | n.v.t. | merge in `resources/views/layout.antlers.html` |
 | `examples/antlers/accessibility-toggles.antlers.html` | n.v.t. | `resources/views/partials/a11y-toggles.antlers.html` |
 

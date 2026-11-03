@@ -172,6 +172,8 @@ The package ships AI skills in `resources/boost/skills/`. They are published int
 
 Every Nettt-authored skill (`nettt-*`) ends with a `## Keeping this skill up to date` section: problems in a skill or in a tool it relies on are fixed here in `nettt-tools` (generic, because every project shares the skills), never in a project's local copy. Add the same section to new Nettt skills; `tests/Unit/Skills/BundledSkillsTest.php` enforces it.
 
+Never ship a `*.blade.php` file inside a skill. Boost runs every `.blade.php` in a skill through `Blade::render()` and writes the output as `.md` into `.claude/skills` / `.agents/skills`. Example templates with `@vite`, `@yield`, `__()` or `request()` then render differently per environment (or to an empty file when rendering fails), so every `nettt:update` rewrites them in consumer projects. Ship Blade examples as `*.blade.php.stub`; Boost copies those verbatim. The same test enforces this.
+
 ### Nettt-authored skills
 
 | Skill | Purpose |

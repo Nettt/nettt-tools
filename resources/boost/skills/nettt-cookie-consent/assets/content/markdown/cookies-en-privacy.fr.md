@@ -6,11 +6,11 @@ Vous pouvez modifier vos préférences en matière de cookies à tout moment via
 
 ### Cookies nécessaires
 
-Les cookies nécessaires aident à rendre un site web utilisable en activant des fonctions de base comme la navigation entre les pages et l'accès aux zones sécurisées du site. Les statistiques anonymes sont également incluses. Le site web ne peut pas fonctionner correctement sans ces cookies.
+Les cookies nécessaires aident à rendre un site web utilisable en activant des fonctions de base comme la navigation entre les pages et l'accès aux zones sécurisées du site. Le site web ne peut pas fonctionner correctement sans ces cookies.
 
 Ces cookies sont toujours déposés et ne nécessitent pas de consentement.
 
-**Exemples :** mémorisation des paramètres de cookies, informations de session, protection contre le spam (reCAPTCHA), statistiques anonymes des visiteurs.
+**Exemples :** mémorisation des paramètres de cookies, informations de session, protection contre le spam (reCAPTCHA).
 
 ### Cookies de statistiques
 

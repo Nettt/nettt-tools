@@ -45,7 +45,7 @@ Een punt zonder kop mag ook in vorm B: `<div>Alleen tekst.</div>` binnen de `<li
 
 ## Handtekening
 
-Vervang `{NAAM}` en `{EMAIL}` met de gegevens van de afzender (zie "Afzender" in `SKILL.md`). Telefoonnummer, adres en logo zijn voor iedereen gelijk. Het logo verwijst naar `cid:nettt-logo`: dat is de inline bijlage die je na het aanmaken van het concept toevoegt.
+Vervang `{NAAM}` en `{EMAIL}` met de gegevens van de afzender (zie "Afzender" in `SKILL.md`). Telefoonnummer, adres en logo zijn voor iedereen gelijk. Het logo verwijst naar `cid:nettt-logo`: de MCP stuurt die afbeelding automatisch mee bij het aanmaken van het concept.
 
 ```html
 <div style="font-family: Arial, Helvetica, sans-serif; font-size: 11pt; color: rgb(33, 33, 33); margin: 0cm;">Met vriendelijke groet,</div>
