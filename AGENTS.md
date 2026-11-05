@@ -197,7 +197,7 @@ Every Nettt-authored skill (`nettt-*`) ends with a `## Keeping this skill up to 
 | `nettt-upgrade-to-laravel-13` | Phased, validated Laravel 12 → 13 upgrade with rollback. |
 | `nettt-upgrade-to-statamic-6` | Phased, validated Statamic 5 → 6 upgrade with rollback. |
 | `nettt-vm05-gitdeploy` | Collect all changes since the latest release into a `/deploy` directory for FTP upload. |
-| `nettt-launch-site` | Launch a vm06 site from its staging domain to the client domain and run the final go-live check: DNS, content clean-up (staging links, starter redirects, under construction), domain switch via `nettt-vm06-change-domain`, full-page caching with form pages excluded, Pirsch, and verification of redirects, SSL, sitemap, robots, static cache, forms, CORS and old-URL redirects. |
+| `nettt-launch-site` | Launch a vm06 site from its staging domain to the client domain and run the final go-live check: DNS, content clean-up (staging links, starter redirects, under construction), domain switch via `nettt-vm06-change-domain`, full-page caching with form pages excluded, Pirsch, Oh Dear monitoring, and verification of redirects, SSL, sitemap, robots, static cache, forms, CORS and old-URL redirects. |
 | `nettt-vm06-change-domain` | Change the domain of a vm06 site (go-live) via `nettt:vm06-change-domain`, following the vm06 hostname rule (www for apex, aliases never www). |
 | `nettt-vm06-new-site` | Set up a new vm06 site with Envoyer via `nettt:vm06-new-site`, following the vm06 hostname rule. |
 | `nettt-vm06-repair-hostnames` | Dry-run first, then repair existing vm06 nginx configs per site via `nettt:vm06-repair-hostnames`. |
