@@ -43,7 +43,9 @@ final class NetttStartCommand extends Command
             return $skills->publish();
         }
 
-        if (! $this->option('skip-version-check') && ! $versionChecker->guard($this)) {
+        $runsDeploymentHook = $this->option('deploy') || $this->option('optimize');
+
+        if (! $runsDeploymentHook && ! $this->option('skip-version-check') && ! $versionChecker->guard($this)) {
             return self::FAILURE;
         }
 

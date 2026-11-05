@@ -74,13 +74,13 @@ it('repairs a site that served both www and apex without redirects', function ()
     ]);
 });
 
-it('keeps the application block untouched apart from server_name', function (string $fixture, string $site, array $aliases, array $redirects) {
+it('keeps the application block untouched apart from server_name and the cross-origin asset locations', function (string $fixture, string $site, array $aliases, array $redirects) {
     $original = nginxFixture($fixture);
     $hostnames = Vm06Hostnames::fromInput($site, $aliases, $redirects);
 
     $rebuilt = Vm06NginxConfig::rebuild($original, $hostnames);
 
-    $before = preg_replace('/^\s*server_name[^;]+;/m', '', Vm06NginxConfig::applicationBlock($original)->source);
+    $before = preg_replace('/^\s*server_name[^;]+;/m', '', Vm06NginxConfig::applicationBlock($original)->withCrossOriginAssets()->source);
     $after = preg_replace('/^\s*server_name[^;]+;/m', '', Vm06NginxConfig::applicationBlock($rebuilt)->source);
 
     expect($after)->toBe($before)
@@ -160,3 +160,58 @@ it('refuses configs it cannot rebuild safely', function (string $config, string 
     'unbalanced braces' => ["server {\n    listen 1.2.3.4:443 ssl;\n", 'Unbalanced'],
     'content outside server blocks' => ["upstream app { server 127.0.0.1; }\n", 'only top-level server blocks'],
 ]);
+
+it('serves build assets, fonts and svg files cross-origin on a new site', function () {
+    $config = Vm06NginxConfig::forNewSite(Vm06Hostnames::fromInput('nettt.nl'), 'nettt');
+    $application = Vm06NginxConfig::applicationBlock($config)->source;
+
+    expect($application)->toContain('location ^~ /build/assets/ {')
+        ->and($application)->toContain('location ~* \.(?:woff2?|ttf|otf|eot|svg)$ {')
+        ->and(substr_count($application, 'add_header Access-Control-Allow-Origin "*" always;'))->toBe(2)
+        ->and(strpos($application, 'location ^~ /build/assets/'))->toBeLessThan(strpos($application, 'location / {'));
+});
+
+it('adds the cross-origin asset locations when rebuilding an existing site', function () {
+    $rebuilt = Vm06NginxConfig::rebuild(nginxFixture('www.desaer.be'), Vm06Hostnames::fromInput('desaer.be'));
+
+    expect(Vm06NginxConfig::applicationBlock($rebuilt)->source)->toContain('location ^~ /build/assets/ {');
+});
+
+it('adds the cross-origin asset locations only once', function () {
+    $once = Vm06NginxConfig::rebuild(nginxFixture('www.desaer.be'), Vm06Hostnames::fromInput('desaer.be'));
+    $twice = Vm06NginxConfig::rebuild($once, Vm06Hostnames::fromInput('desaer.be'));
+
+    expect($twice)->toBe($once)
+        ->and(substr_count($twice, 'Access-Control-Allow-Origin'))->toBe(2);
+});
+
+it('keeps a site that already sends its own cross-origin headers as it is', function () {
+    $block = new NginxServerBlock(implode("\n", [
+        'server {',
+        '    listen 78.41.77.212:443 ssl;',
+        '    root /srv/www/sites/www.nettt.nl/public;',
+        '    charset utf-8;',
+        '    location ^~ /build/assets/ {',
+        '        add_header Access-Control-Allow-Origin "*" always;',
+        '    }',
+        '}',
+    ]));
+
+    expect($block->withCrossOriginAssets())->toBe($block);
+});
+
+it('places the cross-origin asset locations before the first location when there is no charset', function () {
+    $block = new NginxServerBlock(implode("\n", [
+        'server {',
+        '    listen 78.41.77.212:443 ssl;',
+        '    root /srv/www/sites/www.nettt.nl/public;',
+        '    location / {',
+        '        try_files $uri /index.php?$args;',
+        '    }',
+        '}',
+    ]));
+
+    $source = $block->withCrossOriginAssets()->source;
+
+    expect(strpos($source, 'location ^~ /build/assets/'))->toBeLessThan(strpos($source, 'location / {'));
+});

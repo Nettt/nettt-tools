@@ -42,7 +42,13 @@ php artisan nettt:vm06-change-domain test.craithlab.com craithlab.com \
   --alias=store.craithlab.com --alias=qr.craithlab.com --dry-run
 ```
 
-Then run the same command without `--dry-run`. Afterwards, verify with curl that `http://craithlab.com`, `https://craithlab.com` and `http://www.craithlab.com` each redirect with a single 301 to `https://www.craithlab.com/`.
+Then run the same command without `--dry-run`. For a run without prompts (an agent cannot answer them), add `--force --envoyer-key=<key>`; ask the user for the Envoyer encryption key when it is not the team default.
+
+Right after the server switch the command sets `APP_URL` and `REMOTE_SITE_FOLDER` in the server `.env` and rebuilds the caches of the live release (config, routes, Stache, static cache). The site therefore works on the new domain immediately, also when the Envoyer deploy fails or takes a while.
+
+For a complete go-live (content, full-page caching, Pirsch, final check) use `nettt-launch-site`, which calls this skill.
+
+Afterwards, verify with curl that `http://craithlab.com`, `https://craithlab.com` and `http://www.craithlab.com` each redirect with a single 301 to `https://www.craithlab.com/`.
 
 ## On failure
 

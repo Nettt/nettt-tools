@@ -32,6 +32,8 @@ final class Vm06SiteState
 
     public const STEP_DOMAIN_CHANGED_ON_SERVER = 'domain_changed_on_server';
 
+    public const STEP_SERVER_APPLICATION_REFRESHED = 'server_application_refreshed';
+
     public const STEP_ENVOYER_PATH_UPDATED = 'envoyer_path_updated';
 
     public const STEP_ENVOYER_MONITOR_UPDATED = 'envoyer_monitor_updated';

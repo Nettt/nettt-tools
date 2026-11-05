@@ -268,3 +268,30 @@ it('enables push to deploy', function () {
             && str_ends_with($request->url(), '/projects/42/deployment-hook');
     });
 });
+
+it('lists the deployments of a project', function () {
+    Http::fake([
+        'envoyer.io/api/projects/7/deployments' => Http::response(['deployments' => [
+            ['id' => 11, 'status' => 'finished'],
+            ['id' => 10, 'status' => 'error'],
+        ]]),
+    ]);
+
+    expect($this->service->listDeployments(7))->toHaveCount(2)
+        ->and($this->service->listDeployments(7)[1]['status'])->toBe('error');
+});
+
+it('gets a deployment with its processes', function () {
+    Http::fake([
+        'envoyer.io/api/projects/7/deployments/11' => Http::response(['deployment' => [
+            'id' => 11,
+            'status' => 'error',
+            'processes' => [['name' => 'Bash deploy', 'status' => 'error']],
+        ]]),
+    ]);
+
+    $deployment = $this->service->getDeployment(7, 11);
+
+    expect($deployment['status'])->toBe('error')
+        ->and($deployment['processes'][0]['name'])->toBe('Bash deploy');
+});

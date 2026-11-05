@@ -35,7 +35,7 @@ final class Vm06NginxConfig
             '{{ certificate_directory }}' => $hostnames->canonical,
             '{{ site_directory }}' => $hostnames->siteDirectory(),
             '{{ php_fpm_pool }}' => $phpFpmPool,
-        ]));
+        ]))->withCrossOriginAssets();
 
         return self::render($hostnames, $application, $hostnames->canonical);
     }
@@ -51,7 +51,8 @@ final class Vm06NginxConfig
     {
         $application = self::applicationBlock($existing)
             ->withReplacements($replacements)
-            ->withServerNames($hostnames->servedHosts());
+            ->withServerNames($hostnames->servedHosts())
+            ->withCrossOriginAssets();
 
         $certificateDirectory = $application->certificateDirectory();
 
