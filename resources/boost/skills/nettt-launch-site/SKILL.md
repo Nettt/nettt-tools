@@ -1,6 +1,6 @@
 ---
 name: nettt-launch-site
-description: Launch a Nettt website on vm06 from its staging domain (*.n3ttt.nl) to the client's own domain, and run the final go-live check. First brings the project fully up to date (nettt-prepare) and proves an Envoyer release deploys cleanly, then checks DNS, cleans the content (staging links, starter demo redirects, under construction), switches the domain via nettt-vm06-change-domain (www + apex redirect + HTTPS), turns on full-page caching with every form page excluded, connects Pirsch, and verifies redirects, SSL, sitemap, robots, noindex, static cache, forms, Google Translate (CORS) and old-URL redirects. Statamic sites get the full flow; Laravel sites get the domain switch and the generic checks. Use for "lanceer de site", "livegang", "go-live", "site live zetten", "launch site", "final check na livegang", or /nettt-launch-site.
+description: Launch a Nettt website on vm06 from its staging domain (*.n3ttt.nl) to the client's own domain, and run the final go-live check. First brings the project fully up to date (nettt-prepare) and proves an Envoyer release deploys cleanly, then checks DNS, cleans the content (staging links, starter demo redirects, under construction), switches the domain via nettt-vm06-change-domain (www + apex redirect + HTTPS), turns on full-page caching with every form page excluded, connects Pirsch and Oh Dear, and verifies redirects, SSL, sitemap, robots, noindex, static cache, forms, Google Translate (CORS) and old-URL redirects. Statamic sites get the full flow; Laravel sites get the domain switch and the generic checks. Use for "lanceer de site", "livegang", "go-live", "site live zetten", "launch site", "final check na livegang", or /nettt-launch-site.
 license: MIT
 metadata:
     author: Nettt
@@ -85,6 +85,12 @@ On the server, in `/srv/www/sites/www.{domain}/shared/content/globals/default/`:
 
 Pirsch: look the site up with the Pirsch MCP tool (`pirsch-list-websites-tool`) or use the code the user gives. No site yet: create it with `pirsch-add-website-tool` for `www.{domain}`.
 
+Oh Dear: search with `ohdear_list_monitors` (search `{domain}` and the staging domain). An existing monitor for the old site or the staging URL gets the new URL via `ohdear_update_monitor`; never add a second monitor for the same site. No monitor yet: create one with `ohdear_create_monitor`:
+
+- `type`: `http`, `url`: `https://www.{domain}/`, `friendly_name`: `{domain}`
+- `group_name`: `Statamic` or `Laravel`, like the other monitors of that kind
+- `checks`: `uptime`, `performance`, `certificate_health`, `broken_links`, `mixed_content`, `dns`, `domain`, `lighthouse`, `sitemap`
+
 Full-page caching goes through the Envoyer environment, otherwise the next deploy reverts it:
 
 ```bash
@@ -121,6 +127,7 @@ Run every check, fix what fails, and repeat until everything passes. `B=https://
 | Google Translate | `curl -sI -H "Origin: https://example.translate.goog" $B/build/assets/<js>` and a font | `access-control-allow-origin: *` |
 | Old URLs | every `url_from` in `redirects.yaml` | `301` to a page that returns `200` |
 | 404 | `$B/bestaat-niet` | `404` |
+| Oh Dear | `ohdear_list_monitors` with the monitor id, a few minutes after creating it | monitor on `https://www.{domain}/`, uptime and certificate green; report broken links and mixed content as findings |
 | Deploy | the deploy the domain switch started, checked as in step 1.3 | `finished`, every process `finished` |
 
 No CORS header: the nginx config predates the cross-origin asset rule. Run `php artisan nettt:vm06-repair-hostnames www.{domain}` (dry-run first).
@@ -131,7 +138,7 @@ Report in Dutch, briefly:
 
 - what is live and verified
 - what you fixed (content links, redirects, settings)
-- open points for the user: demo content, missing redirects, Search Console (add the `https://www.{domain}` property and submit the sitemap), uptime monitoring on the new URL, mail/SPF at the domain manager when the site sends mail
+- open points for the user: demo content, missing redirects, Search Console (add the `https://www.{domain}` property and submit the sitemap), mail/SPF at the domain manager when the site sends mail
 
 ## Keeping this skill up to date
 

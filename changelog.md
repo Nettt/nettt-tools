@@ -9,6 +9,7 @@
 - vm06: heeft een site al een eigen instelling voor de build-bestanden (zoals een lange cachetijd), dan komt de header voor andere domeinen nu in die instelling. Voorheen keurde nginx de nieuwe configuratie af en bleef de oude staan
 - AI-skills
     - Nieuwe skill `nettt-launch-site`: zet een site van het testdomein (`*.n3ttt.nl`) live op het domein van de klant en doet de eindcontrole. De skill werkt eerst het hele project bij (`nettt-prepare`) en controleert of een release via Envoyer goed doorkomt. Daarna controleert hij de DNS, ruimt de content op (links naar het testdomein, voorbeeld-redirects van de starter, "under construction"), wisselt het domein met www, redirect en https, zet de volledige paginacache aan met formulierpagina's uitgesloten, koppelt Pirsch en controleert daarna redirects, SSL, sitemap, robots.txt, paginacache, formulieren, Google Translate en de redirects van oude URL's
+    - Skill `nettt-launch-site` zet de site bij de livegang ook in Oh Dear (uptime, SSL, snelheid, kapotte links, sitemap, DNS en domein). Bestaat er al een monitor voor de oude site of het testdomein, dan krijgt die het nieuwe adres in plaats van een tweede monitor
 
 ## 2026-11-03
 
