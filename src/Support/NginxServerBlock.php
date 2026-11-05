@@ -191,29 +191,43 @@ final readonly class NginxServerBlock
             return $this;
         }
 
+        $source = $this->source;
+        $header = '        add_header Access-Control-Allow-Origin "*" always;';
+        $buildAssets = '/^[ \t]*location\s+(?:\^~\s+|=\s+)?\/build\/assets\/?\s*\{[^\n]*\n/m';
+
+        if (preg_match($buildAssets, $source, $match, PREG_OFFSET_CAPTURE)) {
+            $offset = $match[0][1] + strlen($match[0][0]);
+            $source = substr($source, 0, $offset).$header."\n".substr($source, $offset);
+            $buildAssetsLocation = [];
+        } else {
+            $buildAssetsLocation = [
+                '',
+                '    location ^~ /build/assets/ {',
+                $header,
+                '        try_files $uri =404;',
+                '    }',
+            ];
+        }
+
         $locations = implode("\n", [
-            '',
-            '    location ^~ /build/assets/ {',
-            '        add_header Access-Control-Allow-Origin "*" always;',
-            '        try_files $uri =404;',
-            '    }',
+            ...$buildAssetsLocation,
             '',
             '    location ~* \.(?:woff2?|ttf|otf|eot|svg)$ {',
-            '        add_header Access-Control-Allow-Origin "*" always;',
+            $header,
             '        try_files $uri /index.php?$args;',
             '    }',
         ]);
 
-        if (preg_match('/^[ \t]*charset\s+[^;]+;[^\n]*\n/m', $this->source, $match, PREG_OFFSET_CAPTURE)) {
+        if (preg_match('/^[ \t]*charset\s+[^;]+;[^\n]*\n/m', $source, $match, PREG_OFFSET_CAPTURE)) {
             $offset = $match[0][1] + strlen($match[0][0]);
 
-            return new self(substr($this->source, 0, $offset).$locations."\n".substr($this->source, $offset));
+            return new self(substr($source, 0, $offset).$locations."\n".substr($source, $offset));
         }
 
-        if (preg_match('/^[ \t]*location\s/m', $this->source, $match, PREG_OFFSET_CAPTURE)) {
+        if (preg_match('/^[ \t]*location\s/m', $source, $match, PREG_OFFSET_CAPTURE)) {
             $offset = $match[0][1];
 
-            return new self(substr($this->source, 0, $offset).ltrim($locations, "\n")."\n\n".substr($this->source, $offset));
+            return new self(substr($source, 0, $offset).ltrim($locations, "\n")."\n\n".substr($source, $offset));
         }
 
         throw new RuntimeException('Cannot add the cross-origin asset locations: the application block has no charset or location directive.');

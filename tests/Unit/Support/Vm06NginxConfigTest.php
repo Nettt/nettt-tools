@@ -215,3 +215,30 @@ it('places the cross-origin asset locations before the first location when there
 
     expect(strpos($source, 'location ^~ /build/assets/'))->toBeLessThan(strpos($source, 'location / {'));
 });
+
+it('adds the cross-origin header to an existing build assets location instead of a duplicate one', function () {
+    $block = new NginxServerBlock(implode("\n", [
+        'server {',
+        '    listen 78.41.77.212:443 ssl;',
+        '    root /srv/www/sites/www.limburgsekentekens.nl/public;',
+        '    charset utf-8;',
+        '',
+        '    location ^~ /build/assets/ {',
+        '        include snippets/hsts.conf;',
+        '        add_header Cache-Control "public, max-age=31536000, immutable";',
+        '        try_files $uri =404;',
+        '    }',
+        '',
+        '    location / {',
+        '        try_files $uri /index.php?$args;',
+        '    }',
+        '}',
+    ]));
+
+    $source = $block->withCrossOriginAssets()->source;
+
+    expect(substr_count($source, '/build/assets/'))->toBe(1)
+        ->and($source)->toContain("    location ^~ /build/assets/ {\n        add_header Access-Control-Allow-Origin \"*\" always;\n        include snippets/hsts.conf;")
+        ->and($source)->toContain('add_header Cache-Control "public, max-age=31536000, immutable";')
+        ->and($source)->toContain('location ~* \.(?:woff2?|ttf|otf|eot|svg)$ {');
+});
