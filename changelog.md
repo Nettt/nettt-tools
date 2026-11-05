@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-11-05
+
+- Deployment: een nieuwe release van nettt-tools breekt de deploys van live sites niet meer. De versiecontrole draaide ook in de Envoyer-hooks (`nettt:start --deploy` en `--optimize`), waardoor elke deploy mislukte zodra er een nieuwere nettt-tools uit was dan in het project stond. Lokaal blijft de controle gewoon staan
+- Domein wijzigen (`nettt:vm06-change-domain`): de site werkt nu direct op het nieuwe domein. Na het verplaatsen zet het commando `APP_URL` op de server goed en bouwt het de caches van de live versie opnieuw op (config, routes, Stache en paginacache). Voorheen gaf de site een foutmelding of een lege pagina tot de volgende geslaagde deploy, omdat de caches nog naar de oude map wezen. Met `--force` en `--envoyer-key=` draait het commando zonder vragen, zodat een AI-agent het ook kan uitvoeren
+- Envoyer: de status van een deploy is nu op te vragen, inclusief elke stap (`listDeployments` en `getDeployment`), zodat een AI-agent kan controleren of een release echt goed is gegaan
+- vm06: scripts, lettertypes en SVG's van een site zijn nu ook vanaf een ander domein te laden (`Access-Control-Allow-Origin: *` op `/build/assets/`, fonts en SVG's). Daardoor blijft de site leesbaar als iemand hem via Google Translate opent; tot nu toe bleef de inhoud daar leeg. Nieuwe sites krijgen dit vanzelf, bestaande sites met `php artisan nettt:vm06-repair-hostnames --all` (eerst `--dry-run`)
+- AI-skills
+    - Nieuwe skill `nettt-launch-site`: zet een site van het testdomein (`*.n3ttt.nl`) live op het domein van de klant en doet de eindcontrole. De skill werkt eerst het hele project bij (`nettt-prepare`) en controleert of een release via Envoyer goed doorkomt. Daarna controleert hij de DNS, ruimt de content op (links naar het testdomein, voorbeeld-redirects van de starter, "under construction"), wisselt het domein met www, redirect en https, zet de volledige paginacache aan met formulierpagina's uitgesloten, koppelt Pirsch en controleert daarna redirects, SSL, sitemap, robots.txt, paginacache, formulieren, Google Translate en de redirects van oude URL's
+
 ## 2026-11-03
 
 - Toegankelijkheid-skill: de Blade-voorbeelden in `nettt-wcag21-aa` worden bij een update niet meer als echte pagina uitgevoerd. Daardoor veranderde `.agents/skills/nettt-wcag21-aa/examples/blade/layout-snippet.md` (en de `.claude`-kopie) bij elke release en kwam er steeds een losse commit bij. De voorbeelden staan nu als `.blade.php.stub` in de skill en blijven bij elke update gelijk

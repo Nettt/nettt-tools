@@ -182,6 +182,44 @@ final readonly class NginxServerBlock
     }
 
     /**
+     * Proxies such as Google Translate serve the page from another origin. Without these headers the browser blocks
+     * the Vite module script, fonts and CSS mask SVGs, Alpine never starts and content behind x-cloak stays hidden.
+     */
+    public function withCrossOriginAssets(): self
+    {
+        if (str_contains($this->withoutComments(), 'Access-Control-Allow-Origin')) {
+            return $this;
+        }
+
+        $locations = implode("\n", [
+            '',
+            '    location ^~ /build/assets/ {',
+            '        add_header Access-Control-Allow-Origin "*" always;',
+            '        try_files $uri =404;',
+            '    }',
+            '',
+            '    location ~* \.(?:woff2?|ttf|otf|eot|svg)$ {',
+            '        add_header Access-Control-Allow-Origin "*" always;',
+            '        try_files $uri /index.php?$args;',
+            '    }',
+        ]);
+
+        if (preg_match('/^[ \t]*charset\s+[^;]+;[^\n]*\n/m', $this->source, $match, PREG_OFFSET_CAPTURE)) {
+            $offset = $match[0][1] + strlen($match[0][0]);
+
+            return new self(substr($this->source, 0, $offset).$locations."\n".substr($this->source, $offset));
+        }
+
+        if (preg_match('/^[ \t]*location\s/m', $this->source, $match, PREG_OFFSET_CAPTURE)) {
+            $offset = $match[0][1];
+
+            return new self(substr($this->source, 0, $offset).ltrim($locations, "\n")."\n\n".substr($this->source, $offset));
+        }
+
+        throw new RuntimeException('Cannot add the cross-origin asset locations: the application block has no charset or location directive.');
+    }
+
+    /**
      * @param  array<string, string>  $replacements
      */
     public function withReplacements(array $replacements): self

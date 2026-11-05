@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Process;
+use Nettt\NetttTools\Commands\NetttVm06ChangeDomainCommand;
 
 it('registers the nettt:vm06-change-domain command', function () {
     $commands = Artisan::all();
@@ -70,4 +71,25 @@ it('previews the craithlab go-live with www, apex redirect and aliases', functio
         Process::assertRan(fn ($process) => str_contains((string) $process->command, 'dig +short')
             && str_contains((string) $process->command, $hostname));
     }
+});
+
+it('points APP_URL to the new domain and rebuilds the caches of the live release', function () {
+    $command = NetttVm06ChangeDomainCommand::refreshServerApplicationCommand(
+        'www.vriendzaam.nl',
+        '/srv/www/sites/www.vriendzaam.nl',
+    );
+
+    expect($command)->toStartWith("cd '/srv/www/sites/www.vriendzaam.nl' && ")
+        ->and($command)->toContain("'s#^APP_URL=.*#APP_URL=https://www.vriendzaam.nl#'")
+        ->and($command)->toContain("'s#^REMOTE_SITE_FOLDER=.*#REMOTE_SITE_FOLDER=www.vriendzaam.nl#'")
+        ->and($command)->toContain('rm -rf bootstrap/cache/stache')
+        ->and($command)->toContain('php artisan optimize:clear && php artisan optimize')
+        ->and($command)->toContain('php please stache:warm');
+});
+
+it('can run without prompts', function () {
+    $definition = Artisan::all()['nettt:vm06-change-domain']->getDefinition();
+
+    expect($definition->hasOption('force'))->toBeTrue()
+        ->and($definition->hasOption('envoyer-key'))->toBeTrue();
 });

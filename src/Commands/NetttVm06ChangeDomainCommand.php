@@ -10,6 +10,7 @@ use InvalidArgumentException;
 use Nettt\NetttTools\Exceptions\EnvoyerApiException;
 use Nettt\NetttTools\Services\EnvoyerService;
 use Nettt\NetttTools\Support\EnvFile;
+use Nettt\NetttTools\Support\ReleaseStacheCache;
 use Nettt\NetttTools\Support\RemoteConnection;
 use Nettt\NetttTools\Support\Vm06Hostnames;
 use Nettt\NetttTools\Support\Vm06NginxConfig;
@@ -29,6 +30,8 @@ final class NetttVm06ChangeDomainCommand extends Command
         {new_domain : New domain. An apex domain always becomes www (desaer.be → www.desaer.be); subdomains stay as-is}
         {--alias=* : Extra hostname served by the same app, never www (e.g. --alias=store.craithlab.com)}
         {--dry-run : Show all steps without executing them}
+        {--force : Skip the confirmation prompts (for non-interactive runs)}
+        {--envoyer-key= : Envoyer environment encryption key, so the run does not prompt for it}
         {--force-reset : Discard any local resume state before starting}';
 
     protected $description = 'Change the domain of an existing project on vm06 and in Envoyer';
@@ -143,7 +146,7 @@ final class NetttVm06ChangeDomainCommand extends Command
             ],
         );
 
-        if ($this->state->isFresh() && ! confirm('Are you sure you want to change the domain?')) {
+        if ($this->state->isFresh() && ! $this->option('force') && ! confirm('Are you sure you want to change the domain?')) {
             warning('Domain change cancelled.');
 
             return self::FAILURE;
@@ -154,6 +157,10 @@ final class NetttVm06ChangeDomainCommand extends Command
 
         if (! $this->changeDomainOnServer($remote, $oldDomain, $hostnames, $nginxConfig)) {
             return $this->failureExit('server changes');
+        }
+
+        if (! $this->refreshServerApplication($remote, $newDomain, $newPath)) {
+            return $this->failureExit('refreshing the application on the server');
         }
 
         if ($envoyerProject !== null && $envoyerServer !== null) {
@@ -170,7 +177,7 @@ final class NetttVm06ChangeDomainCommand extends Command
         info('=== Local .env ===');
 
         if (! $this->state->isCompleted(Vm06SiteState::STEP_LOCAL_ENV_UPDATED)
-            && confirm('Update REMOTE_SITE_FOLDER in your local .env and .env.example?', default: true)) {
+            && ($this->option('force') || confirm('Update REMOTE_SITE_FOLDER in your local .env and .env.example?', default: true))) {
             $this->updateLocalEnvFile('REMOTE_SITE_FOLDER', $newDomain);
             $this->state->markCompleted(Vm06SiteState::STEP_LOCAL_ENV_UPDATED);
         }
@@ -429,6 +436,7 @@ final class NetttVm06ChangeDomainCommand extends Command
         info('   Server: '.$this->changeDomainCommand($oldDomain, $hostnames));
         info("   - Directory: {$oldPath} → {$newPath}");
         info('   - Nginx, PHP-FPM, SSL, cron will be updated');
+        info("   - Server .env: APP_URL=https://{$newDomain}, then the caches of the live release are rebuilt");
         if ($envoyerProject !== null && $envoyerServer !== null) {
             info("2. Envoyer: Update deployment path to {$newPath}");
             info("3. Envoyer: Update monitor URL to https://{$newDomain}");
@@ -499,6 +507,55 @@ final class NetttVm06ChangeDomainCommand extends Command
         return true;
     }
 
+    /**
+     * The live release keeps caches with absolute paths below the old site directory (compiled config, the
+     * per-release Stache, the static cache) and APP_URL still points at the old domain, so the site errors until
+     * the next deploy. Fix both in place, so the go-live never depends on Envoyer or a successful deploy.
+     */
+    private function refreshServerApplication(RemoteConnection $remote, string $newDomain, string $newPath): bool
+    {
+        if ($this->state->isCompleted(Vm06SiteState::STEP_SERVER_APPLICATION_REFRESHED)) {
+            $this->line('✓ Application already refreshed on server (resume)');
+
+            return true;
+        }
+
+        info('Pointing APP_URL to the new domain and rebuilding the caches of the live release...');
+
+        $result = $remote->executeLongRunningRemoteCommand(self::refreshServerApplicationCommand($newDomain, $newPath));
+
+        if (! $result->successful()) {
+            error("Failed to refresh the application (exit code {$result->exitCode()}):");
+            $this->line(trim($result->errorOutput()) ?: trim($result->output()));
+
+            return false;
+        }
+
+        $this->state->markCompleted(Vm06SiteState::STEP_SERVER_APPLICATION_REFRESHED);
+        $this->line('✓ APP_URL updated and caches rebuilt on server');
+
+        return true;
+    }
+
+    public static function refreshServerApplicationCommand(string $newDomain, string $newPath): string
+    {
+        $setEnv = sprintf(
+            'if [ -f .env ]; then sed -i -e %s -e %s .env; fi',
+            escapeshellarg("s#^APP_URL=.*#APP_URL=https://{$newDomain}#"),
+            escapeshellarg("s#^REMOTE_SITE_FOLDER=.*#REMOTE_SITE_FOLDER={$newDomain}#"),
+        );
+
+        return implode(' && ', [
+            'cd '.escapeshellarg($newPath),
+            $setEnv,
+            'cd current',
+            'rm -rf '.ReleaseStacheCache::RELATIVE_PATH,
+            'php artisan optimize:clear',
+            'php artisan optimize',
+            'if [ -f please ]; then php please stache:warm || exit 1; php please static:clear; php please static:warm || true; fi',
+        ]);
+    }
+
     private function updateEnvoyer(EnvoyerService $envoyer, array $project, array $server, string $newDomain, string $newPath): void
     {
         if (! $this->state->isCompleted(Vm06SiteState::STEP_ENVOYER_PATH_UPDATED)) {
@@ -542,11 +599,11 @@ final class NetttVm06ChangeDomainCommand extends Command
             return;
         }
 
-        $encryptionKey = text(
+        $encryptionKey = (string) ($this->option('envoyer-key') ?? text(
             label: 'Envoyer environment encryption key',
             default: 'test',
             required: true,
-        );
+        ));
 
         try {
             $current = $envoyer->getEnvironment((int) $project['id'], $encryptionKey);

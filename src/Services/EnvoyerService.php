@@ -232,6 +232,16 @@ final class EnvoyerService
         )['deployment'] ?? [];
     }
 
+    public function listDeployments(int $projectId): array
+    {
+        return $this->get("projects/{$projectId}/deployments", 'list deployments')['deployments'] ?? [];
+    }
+
+    public function getDeployment(int $projectId, int $deploymentId): array
+    {
+        return $this->get("projects/{$projectId}/deployments/{$deploymentId}", 'get deployment')['deployment'] ?? [];
+    }
+
     public function enablePushToDeploy(int $projectId): void
     {
         $project = $this->getProject($projectId);
