@@ -43,6 +43,14 @@ Voor korte punten. Geen witregels tussen de punten. De spatie na de dubbele punt
 
 Een punt zonder kop mag ook in vorm B: `<div>Alleen tekst.</div>` binnen de `<li>`.
 
+## Afbeelding
+
+Voor een screenshot, zie "Afbeeldingen in een mail" in `SKILL.md`. Maximaal 620 pixels breed, met `width` en `height` in de juiste verhouding. Binnen een `<li>` staat de afbeelding in een eigen `<div>`, met een witregel-`<div>` ervoor en erna.
+
+```html
+<div><img src="cid:stap-1" alt="Korte beschrijving van de afbeelding" width="620" height="400" style="width: 620px; height: 400px;"></div>
+```
+
 ## Handtekening
 
 Vervang `{NAAM}` en `{EMAIL}` met de gegevens van de afzender (zie "Afzender" in `SKILL.md`). Telefoonnummer, adres en logo zijn voor iedereen gelijk. Het logo verwijst naar `cid:nettt-logo`: de MCP stuurt die afbeelding automatisch mee bij het aanmaken van het concept.

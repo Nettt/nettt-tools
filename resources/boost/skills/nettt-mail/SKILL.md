@@ -125,12 +125,40 @@ Het Nettt-logo hoort altijd in de handtekening, onder de naam. In de HTML staat 
 Gebruikt de mailtools van de Nettt MCP (`nettt-mcp-tools`). Geef bij elke call `mailbox` mee met de mailbox van de afzender, ook als dat de standaardmailbox is. Het concept komt dan in de map Concepten van de afzender, die het zelf vanuit Outlook verstuurt.
 
 - **Nieuwe mail:** `email-create-draft-tool` met `mailbox`, `to`, `cc`, `subject` en de HTML als `body`.
-- **Antwoord:** `email-create-reply-draft-tool` met het `id` van de mail waarop je antwoordt. Dat `id` hoort bij de mailbox: zoek de mail op in de mailbox van de afzender (`email-search-mails-tool` of `email-recent-mails-tool` met `mailbox`), niet in die van de gebruiker. Zet `reply_all` aan als er in de thread meer mensen meelezen die het antwoord moeten krijgen. Twijfel je, vraag het.
+- **Antwoord:** `email-create-reply-draft-tool` met het `id` van de mail waarop je antwoordt. Dat `id` hoort bij de mailbox: zoek de mail op in de mailbox van de afzender (`email-search-mails-tool` of `email-recent-mails-tool` met `mailbox`), niet in die van de gebruiker. Zet `reply_all` aan als er in de thread meer mensen meelezen die het antwoord moeten krijgen. Twijfel je, vraag het. Moet er iemand in cc die niet in de thread zit, zet die er dan daarna bij met `email-update-draft-tool`, want de reply-tool heeft geen `cc`.
 - **Logo:** gaat vanzelf mee. Staat `<img src="cid:nettt-logo">` in de body, dan stuurt de MCP het logo mee in dezelfde call die het concept aanmaakt. Voeg het **niet** los toe met `email-add-draft-attachment-tool`: een concept dat ook maar even zonder logo bestaat, kan vanuit een al geopende Outlook zonder logo verstuurd worden. Kan de MCP het logo niet vinden, dan maakt hij geen concept aan en zegt hij waarom; geef die melding door.
 - **Aanpassen:** `email-update-draft-tool`. De `body` vervangt de hele tekst, dus stuur altijd de complete HTML inclusief handtekening en logo-verwijzing. Het logo blijft staan; is het toch weg, dan zet de tool het terug.
 - **Nooit** `email-send-draft-tool` of `email-send-mail-tool` gebruiken, tenzij de gebruiker in dit gesprek uitdrukkelijk vraagt om te versturen.
 
 Zijn de mailtools niet beschikbaar, geef de mail dan als platte tekst in de chat met dezelfde opbouw, zodat de gebruiker hem zelf in Outlook kan zetten.
+
+## Afbeeldingen in een mail
+
+Screenshots horen als afbeelding in de tekst, op de plek waar ze uitleg geven. Lever altijd een compleet concept op: geen aanduidingen als `[SCREENSHOT 1]` die de gebruiker zelf moet vervangen.
+
+Typ de inhoud van een afbeelding **nooit** zelf over als base64 in `email-add-draft-attachment-tool`. Een lange reeks komt dan afgekapt binnen zonder foutmelding, en een inline afbeelding is daarna niet meer uit het concept te verwijderen of te controleren. Gebruik de echte bestanden via een tijdelijk bericht in Outlook op de Mac:
+
+1. **Maak het tijdelijke bericht** met AppleScript, met de bestanden als gewone bijlage. Gebruik absolute paden en een onderwerp dat je terug kunt vinden:
+
+   ```applescript
+   tell application "Microsoft Outlook"
+     set m to make new outgoing message with properties {subject:"Tijdelijk: afbeeldingen mail", content:"Wordt verwijderd."}
+     make new attachment at m with properties {file:(POSIX file "/absoluut/pad/stap-1.png")}
+     make new attachment at m with properties {file:(POSIX file "/absoluut/pad/stap-2.png")}
+     open m
+   end tell
+   ```
+
+   `open m` is nodig: daardoor komt het bericht in Concepten. `save m` geeft een fout in de nieuwe Outlook. Werk alleen met de `m` die je net hebt aangemaakt. `last outgoing message` kan een concept van de gebruiker zijn, en dat wil je niet openen of aanpassen.
+2. **Zoek het tijdelijke bericht** met `email-search-mails-tool` op het onderwerp. Het staat er meestal binnen een halve minuut. Controleer met `email-get-mail-tool` of alle bijlagen erbij staan.
+3. **Maak het echte concept** met de volledige HTML, inclusief de bouwsteen "Afbeelding" uit `references/html.md` en een eigen `cid` per afbeelding.
+4. **Zet elke afbeelding in het concept** met `email-add-draft-attachment-tool`: `source` is `mail`, `mail_id` is het tijdelijke bericht, `attachment` is de bestandsnaam, `inline` is `true` en `content_id` is de `cid` uit de HTML.
+5. **Controleer het resultaat.** De grootte in het antwoord van de tool moet gelijk zijn aan het lokale bestand. Met `email-get-mail-tool` (`format` `html`, `find` `cid:`) zie je of elke afbeelding in de tekst staat.
+6. **Ruim op.** Sluit het venster van het tijdelijke bericht (`every window whose name contains` het onderwerp) en verplaats het bericht met `email-move-mail-tool` naar `deleteditems`.
+
+Is een inline afbeelding toch fout, maak dan een nieuw concept en verplaats het oude naar `deleteditems`. `email-remove-draft-attachment-tool` werkt niet op inline afbeeldingen.
+
+Is Outlook op de Mac niet beschikbaar, zeg dat dan en geef de bestandspaden, zodat de gebruiker de afbeeldingen zelf kan toevoegen.
 
 ## Snelle check
 
@@ -144,6 +172,7 @@ Loop dit langs voordat het concept wordt aangemaakt:
 - Alleen de HTML-bouwstenen uit `references/html.md`, met witregels op de juiste plekken?
 - Klopt de afzender, en staan naam, e-mailadres en mailbox van die afzender in de handtekening en de tool-calls?
 - Staat `<img src="cid:nettt-logo" ...>` in de handtekening, en is het logo niet los toegevoegd?
+- Staan screenshots als echte afbeelding in de tekst, zonder aanduidingen om zelf in te vullen?
 - Concept, niet verstuurd?
 
 ## Keeping this skill up to date
