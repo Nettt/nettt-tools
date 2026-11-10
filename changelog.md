@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-11-10
+
+- Skill `nettt-mail`: screenshots komen nu via de echte bestanden als afbeelding in het concept, zodat een mail compleet is en afbeeldingen niet meer beschadigd raken
+
 ## 2026-11-05
 
 - Deployment: een nieuwe release van nettt-tools breekt de deploys van live sites niet meer. De versiecontrole draaide ook in de Envoyer-hooks (`nettt:start --deploy` en `--optimize`), waardoor elke deploy mislukte zodra er een nieuwere nettt-tools uit was dan in het project stond. Lokaal blijft de controle gewoon staan
