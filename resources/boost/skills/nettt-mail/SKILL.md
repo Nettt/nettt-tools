@@ -1,179 +1,181 @@
 ---
 name: nettt-mail
-description: Stel een e-mail van Nettt op (aan een klant, leverancier of collega) in de vaste Nettt-opmaak en schrijfstijl en zet hem als concept in Outlook. Gebruik bij "schrijf een mail", "mail naar [klant]", "beantwoord deze mail", "stuur [klant] een update", "laat [klant] weten dat ...", "maak een concept", of wanneer er na afgerond werk een update naar de klant moet. Schrijft in simpele taal voor niet-technische klanten en past altijd nettt-fix-writing-style toe.
+description: Draft an email from Nettt (to a client, supplier or colleague) in the standard Nettt layout and writing style and save it as a draft in Outlook. Use for "schrijf een mail", "mail naar [klant]", "beantwoord deze mail", "stuur [klant] een update", "laat [klant] weten dat ...", "maak een concept", or whenever a client needs an update after finished work. Writes in plain language for non-technical clients and always applies nettt-fix-writing-style.
 ---
 
 # Nettt Mail
 
-Doel: een mail die klinkt alsof een Nettt-collega hem zelf typte, die een klant zonder technische kennis in een keer snapt, en die er in Outlook precies zo uitziet als onze eigen mails.
+Goal: an email that sounds as if a Nettt colleague typed it, that a client without technical knowledge understands in one read, and that looks in Outlook exactly like our own emails.
 
-Drie dingen maken een Nettt-mail:
+The emails themselves are written in Dutch. Dutch text quoted in this skill is literal email copy and stays Dutch.
 
-1. **Simpele taal.** De meeste klanten zijn niet technisch. Schrijf over wat zij merken, niet over hoe het werkt.
-2. **Onze schrijfstijl.** De skill `nettt-fix-writing-style` hoort bij deze skill en is een vaste stap.
-3. **Onze opmaak.** Vaste HTML-bouwstenen, zie `references/html.md`. Die opmaak is essentieel; wijk er niet van af.
+Three things make a Nettt email:
 
-## Werkwijze
+1. **Plain language.** Most clients are not technical. Write about what they notice, not about how it works.
+2. **Our writing style.** The skill `nettt-fix-writing-style` belongs to this skill and is a fixed step.
+3. **Our layout.** Fixed HTML building blocks, see `references/html.md`. The layout is essential; do not deviate from it.
 
-1. **Afzender bepalen.** Zie "Afzender" hieronder. Twijfel je wie de mail stuurt, vraag het voordat je iets schrijft.
-2. **Context verzamelen.**
-   - Antwoord op een mail: zoek de mail op in de mailbox van de afzender en lees de mail en de thread met `email-get-mail-tool`. Kijk hoe de klant schrijft (aanhef, je/u, toon).
-   - Update over werk: verzamel wat er gedaan is. In een project kijk je in `changelog.md`, `git log` of het ticket. In de vault in de klantmap.
-   - Ontbreekt iets wezenlijks (aan wie, wat moet de klant weten of doen), stel dan een gerichte vraag. Niet gokken.
-3. **Schrijf de tekst** volgens de regels hieronder.
-4. **Haal de tekst door `nettt-fix-writing-style`.** Altijd, ook bij korte mails. Roep de skill aan en verwerk de uitkomst.
-5. **Zet de tekst in de HTML-bouwstenen** uit `references/html.md`, inclusief handtekening met logo.
-6. **Maak een concept in de mailbox van de afzender** (zie "Concept maken"). Het logo gaat automatisch mee. Nooit versturen.
-7. **Laat in de chat zien:** afzender, onderwerp, ontvangers (aan/cc), de mailtekst als platte tekst en de Outlook-link.
+## Workflow
 
-## Afzender
+1. **Determine the sender.** See "Sender" below. If you are unsure who sends the email, ask before you write anything.
+2. **Gather context.**
+   - Reply to an email: find the email in the sender's mailbox and read the email and thread with `email-get-mail-tool`. Note how the client writes (greeting, je/u, tone).
+   - Update about work: collect what was done. In a project, check `changelog.md`, `git log` or the ticket. In the vault, check the client folder.
+   - If something essential is missing (who it goes to, what the client must know or do), ask a targeted question. Do not guess.
+3. **Write the text** following the rules below.
+4. **Run the text through `nettt-fix-writing-style`.** Always, even for short emails. Invoke the skill and apply the result.
+5. **Put the text in the HTML building blocks** from `references/html.md`, including the signature with logo.
+6. **Create a draft in the sender's mailbox** (see "Creating the draft"). The logo is included automatically. Never send.
+7. **Show in the chat:** sender, subject, recipients (to/cc), the email text as plain text and the Outlook link.
 
-De mail gaat uit namens een van deze collega's. De afzender bepaalt de naam in de handtekening, het e-mailadres in de handtekening en de mailbox waarin het concept komt.
+## Sender
 
-| Afzender | Naam in handtekening | Mailbox en e-mailadres |
+The email goes out on behalf of one of these colleagues. The sender determines the name in the signature, the email address in the signature and the mailbox where the draft is created.
+
+| Sender | Name in signature | Mailbox and email address |
 |---|---|---|
 | Marc | Marc Hensen | `marc@nettt.nl` |
 | Cas | Cas Heynen | `cas@nettt.nl` |
 | Kevin | Kevin Janssen | `kevin@nettt.nl` |
 | Chantal | Chantal Hensen | `chantal@nettt.nl` |
 
-Zo bepaal je wie het is:
+How to determine who it is:
 
-1. **Genoemd in de vraag.** "Mail namens Cas", "Kevin wil de klant laten weten dat ...", "antwoord vanuit Chantal": dan is dat de afzender.
-2. **Een antwoord op een mail.** De afzender is degene aan wie de mail gericht was, als dat een van de collega's uit de tabel is.
-3. **Niets genoemd.** Dan is het de gebruiker van deze sessie. Haal die uit `git config user.email` of het profiel van de gebruiker en zoek die op in de tabel.
-4. **Twijfel, of een afzender die niet in de tabel staat.** Vraag het. Gok nooit, want het concept komt in de mailbox van die persoon terecht.
+1. **Named in the request.** "Mail namens Cas", "Kevin wil de klant laten weten dat ...", "antwoord vanuit Chantal": that person is the sender.
+2. **A reply to an email.** The sender is the person the email was addressed to, if that is one of the colleagues in the table.
+3. **Nobody named.** Then it is the user of this session. Get it from `git config user.email` or the user's profile and look it up in the table.
+4. **In doubt, or a sender who is not in the table.** Ask. Never guess, because the draft ends up in that person's mailbox.
 
-Schrijf de mail ook in de stem van de afzender: met `ik` bedoel je de afzender zelf, niet de gebruiker die de vraag stelt.
+Write the email in the sender's voice as well: `ik` means the sender, not the user making the request.
 
-## Schrijven voor een niet-techneut
+## Writing for a non-technical reader
 
-Toets elke zin: snapt de eigenaar van een bakkerij dit zonder te googelen?
+Test every sentence: would the owner of a bakery understand this without googling?
 
-- **Beschrijf het effect, niet de techniek.** Vertel wat de klant ziet of merkt.
-- **Laat pure achtergrondklussen weg.** Updates, opschonen van code, tests en serverwerk noem je niet, tenzij de klant ernaar vroeg of er iets van merkt.
-- **Geen vakjargon en geen afkortingen.** Moet een term echt blijven (bijvoorbeeld omdat de klant hem zelf gebruikte), leg hem dan in een paar woorden uit.
-- **Korte zinnen, een onderwerp per alinea.**
-- **Moet de klant iets doen?** Zeg dat duidelijk en concreet, in een eigen alinea: wat, waar en wanneer.
-- **Pas het niveau aan de ontvanger aan.** Een collega of de IT-partner van een klant mag wel technische termen krijgen. De contactpersoon bij de klant niet.
+- **Describe the effect, not the technology.** Say what the client sees or notices.
+- **Leave out pure background work.** Do not mention updates, code cleanup, tests and server work, unless the client asked about them or notices something.
+- **No jargon and no abbreviations.** If a term really has to stay (for example because the client used it), explain it in a few words.
+- **Short sentences, one topic per paragraph.**
+- **Does the client have to do something?** Say so clearly and concretely, in its own paragraph: what, where and when.
+- **Match the level to the recipient.** A colleague or the client's IT partner may get technical terms. The contact person at the client may not.
 
-| Technisch | Zo schrijf je het |
+| Technical | Write it like this |
 |---|---|
 | cache geleegd | je ziet nu direct de nieuwste versie van de pagina |
 | bug in de checkout gefixt | afrekenen werkt weer zoals het hoort |
 | DNS-records aangepast | je domeinnaam verwijst nu naar de nieuwe website |
 | SSL-certificaat vernieuwd | de website is weer veilig bereikbaar (het slotje in de adresbalk) |
-| Livewire-component / migratie / deploy | weglaten, of beschrijven wat er voor de klant veranderde |
+| Livewire-component / migratie / deploy | leave out, or describe what changed for the client |
 | responsive gemaakt | ziet er nu ook goed uit op de telefoon |
 | in het CMS | in het beheer van je website |
 | redirect ingesteld | de oude link stuurt bezoekers nu door naar de nieuwe pagina |
 
-## Toon
+## Tone
 
-- **Aanhef: volg de toon van de klant.** Schrijft de klant informeel of kennen we elkaar al: `Hey [voornaam],`. Nieuwe klant, eerste contact of een formele afzender: `Beste [naam],`. Twijfel je, kies dan `Beste`. Meerdere ontvangers: `Hey Brecht en Sanne,`.
-- **Je of u:** standaard `je`. Gebruikt de klant `u`, schrijf dan ook `u`, en dan consequent in de hele mail.
-- **We of ik:** werk en afspraken namens Nettt schrijf je met `we` ("we hebben het live gezet"). `Ik` alleen als het echt om de afzender gaat ("ik bel je morgen even").
-- **Vaste afsluiter:** `Mocht je nog vragen of opmerkingen hebben, dan horen we het graag.` Bij een heel kort antwoord van een of twee zinnen laat je die weg ("We pakken het snel op!").
-- **Lengte:** zo kort als kan. Een bevestiging is een zin. Geen herhaling van wat de klant zelf schreef.
+- **Greeting: follow the client's tone.** If the client writes informally or we already know each other: `Hey [voornaam],`. New client, first contact or a formal sender: `Beste [naam],`. If in doubt, use `Beste`. Multiple recipients: `Hey Brecht en Sanne,`.
+- **Je or u:** `je` by default. If the client uses `u`, use `u` as well, consistently throughout the email.
+- **We or ik:** write work and agreements on behalf of Nettt with `we` ("we hebben het live gezet"). Use `ik` only when it is really about the sender ("ik bel je morgen even").
+- **Standard closing line:** `Mocht je nog vragen of opmerkingen hebben, dan horen we het graag.` Leave it out for a very short reply of one or two sentences ("We pakken het snel op!").
+- **Length:** as short as possible. A confirmation is one sentence. Do not repeat what the client wrote.
 
-## Opbouw
+## Structure
 
-1. Aanhef
-2. De kern in de eerste zin: wat is er gebeurd, of wat wil je van de klant
-3. Toelichting in korte alinea's
-4. Opsomming bij meerdere punten of werkzaamheden (zie hieronder)
-5. Wat de klant moet doen, als dat er is
-6. Afsluiter
-7. Handtekening
+1. Greeting
+2. The core in the first sentence: what happened, or what you want from the client
+3. Explanation in short paragraphs
+4. List for multiple items or tasks (see below)
+5. What the client has to do, if anything
+6. Closing line
+7. Signature
 
-Geen kopjes in een mail. Bij twee groepen punten zet je een korte inleidende zin boven elke lijst ("Dit hebben we gedaan:", "Wat we nog van je nodig hebben:"). Geen tabellen; is er echt een lijst met data, stuur die als bijlage mee.
+No headings in an email. For two groups of items, put a short introductory sentence above each list ("Dit hebben we gedaan:", "Wat we nog van je nodig hebben:"). No tables; if there really is a list of data, send it as an attachment.
 
-### Opsommingen
+### Lists
 
-Twee vormen, kies op basis van hoeveel tekst er per punt is:
+Two forms, chosen by how much text each item has:
 
-- **Vorm A, vette kop met uitleg eronder.** Voor werkzaamheden die een zin of meer uitleg nodig hebben. Tussen de punten staat een witregel.
-- **Vorm B, vette kop met dubbele punt en tekst op dezelfde regel.** Voor korte punten. Geen witregels ertussen.
+- **Form A, bold heading with explanation below.** For tasks that need a sentence or more of explanation. A blank line goes between items.
+- **Form B, bold heading with colon and text on the same line.** For short items. No blank lines between them.
 
-De HTML voor beide vormen staat in `references/html.md`.
+The HTML for both forms is in `references/html.md`.
 
-## Onderwerpregel
+## Subject line
 
-Kort en concreet, zodat de klant de mail later terugvindt: `Aanpassingen website 9 oktober`, `Graag controleren: nieuwe producten op de website`. Bij een antwoord blijft het onderwerp van de thread staan.
+Short and concrete, so the client can find the email later: `Aanpassingen website 9 oktober`, `Graag controleren: nieuwe producten op de website`. For a reply, keep the subject of the thread.
 
-## Opmaak
+## Layout
 
-De opmaak is essentieel. Gebruik **alleen** de bouwstenen uit `references/html.md` en neem de stijlen letterlijk over. De belangrijkste regels:
+The layout is essential. Use **only** the building blocks from `references/html.md` and copy the styles literally. The main rules:
 
-- Elke alinea is een eigen `<div>` met Arial 11pt
-- Een witregel is een aparte `<div>` met alleen `<br>`
-- Witregel na de aanhef, tussen alinea's, voor en na een opsomming, en voor de handtekening
-- Nooit `<p>`, `<h1>` t/m `<h6>`, `<table>`, `<hr>` of eigen CSS-klassen
-- Vet (`<b>`) alleen voor de kop van een opsommingspunt, niet midden in lopende tekst
+- Every paragraph is its own `<div>` with Arial 11pt
+- A blank line is a separate `<div>` with only `<br>`
+- Blank line after the greeting, between paragraphs, before and after a list, and before the signature
+- Never `<p>`, `<h1>` to `<h6>`, `<table>`, `<hr>` or custom CSS classes
+- Bold (`<b>`) only for the heading of a list item, not in running text
 
-## Handtekening
+## Signature
 
-Altijd de volledige Nettt-handtekening uit `references/html.md`, ook bij antwoorden. Vul in:
+Always the full Nettt signature from `references/html.md`, also on replies. Fill in:
 
-- **Naam:** de naam van de afzender uit de tabel onder "Afzender".
-- **E-mailadres:** de mailbox van de afzender, dezelfde als waarin het concept komt.
+- **Name:** the sender's name from the table under "Sender".
+- **Email address:** the sender's mailbox, the same one the draft is created in.
 
-Het Nettt-logo hoort altijd in de handtekening, onder de naam. In de HTML staat het als `<img src="cid:nettt-logo">`. Het bestand zelf stuurt de MCP automatisch mee zodra de body naar `cid:nettt-logo` verwijst (zie "Concept maken").
+The Nettt logo always belongs in the signature, below the name. In the HTML it is `<img src="cid:nettt-logo">`. The MCP sends the file itself automatically as soon as the body references `cid:nettt-logo` (see "Creating the draft").
 
-## Concept maken
+## Creating the draft
 
-Gebruikt de mailtools van de Nettt MCP (`nettt-mcp-tools`). Geef bij elke call `mailbox` mee met de mailbox van de afzender, ook als dat de standaardmailbox is. Het concept komt dan in de map Concepten van de afzender, die het zelf vanuit Outlook verstuurt.
+Uses the mail tools of the Nettt MCP (`nettt-mcp-tools`). Pass `mailbox` with the sender's mailbox on every call, even if it is the default mailbox. The draft then lands in the sender's Concepten folder, and the sender sends it from Outlook.
 
-- **Nieuwe mail:** `email-create-draft-tool` met `mailbox`, `to`, `cc`, `subject` en de HTML als `body`.
-- **Antwoord:** `email-create-reply-draft-tool` met het `id` van de mail waarop je antwoordt. Dat `id` hoort bij de mailbox: zoek de mail op in de mailbox van de afzender (`email-search-mails-tool` of `email-recent-mails-tool` met `mailbox`), niet in die van de gebruiker. Zet `reply_all` aan als er in de thread meer mensen meelezen die het antwoord moeten krijgen. Twijfel je, vraag het. Moet er iemand in cc die niet in de thread zit, zet die er dan daarna bij met `email-update-draft-tool`, want de reply-tool heeft geen `cc`.
-- **Logo:** gaat vanzelf mee. Staat `<img src="cid:nettt-logo">` in de body, dan stuurt de MCP het logo mee in dezelfde call die het concept aanmaakt. Voeg het **niet** los toe met `email-add-draft-attachment-tool`: een concept dat ook maar even zonder logo bestaat, kan vanuit een al geopende Outlook zonder logo verstuurd worden. Kan de MCP het logo niet vinden, dan maakt hij geen concept aan en zegt hij waarom; geef die melding door.
-- **Aanpassen:** `email-update-draft-tool`. De `body` vervangt de hele tekst, dus stuur altijd de complete HTML inclusief handtekening en logo-verwijzing. Het logo blijft staan; is het toch weg, dan zet de tool het terug.
-- **Nooit** `email-send-draft-tool` of `email-send-mail-tool` gebruiken, tenzij de gebruiker in dit gesprek uitdrukkelijk vraagt om te versturen.
+- **New email:** `email-create-draft-tool` with `mailbox`, `to`, `cc`, `subject` and the HTML as `body`.
+- **Reply:** `email-create-reply-draft-tool` with the `id` of the email you reply to. That `id` belongs to the mailbox: find the email in the sender's mailbox (`email-search-mails-tool` or `email-recent-mails-tool` with `mailbox`), not in the user's. Set `reply_all` if more people in the thread should get the reply. If in doubt, ask. If someone who is not in the thread must be in cc, add them afterwards with `email-update-draft-tool`, because the reply tool has no `cc`.
+- **Logo:** included automatically. If the body contains `<img src="cid:nettt-logo">`, the MCP sends the logo in the same call that creates the draft. Do **not** add it separately with `email-add-draft-attachment-tool`: a draft that exists without a logo even briefly can be sent without one from an already open Outlook. If the MCP cannot find the logo, it does not create a draft and says why; pass that message on.
+- **Editing:** `email-update-draft-tool`. The `body` replaces the entire text, so always send the complete HTML including signature and logo reference. The logo stays; if it is gone anyway, the tool restores it.
+- **Never** use `email-send-draft-tool` or `email-send-mail-tool`, unless the user explicitly asks to send in this conversation.
 
-Zijn de mailtools niet beschikbaar, geef de mail dan als platte tekst in de chat met dezelfde opbouw, zodat de gebruiker hem zelf in Outlook kan zetten.
+If the mail tools are not available, give the email as plain text in the chat with the same structure, so the user can put it in Outlook themselves.
 
-## Afbeeldingen in een mail
+## Images in an email
 
-Screenshots horen als afbeelding in de tekst, op de plek waar ze uitleg geven. Lever altijd een compleet concept op: geen aanduidingen als `[SCREENSHOT 1]` die de gebruiker zelf moet vervangen.
+Screenshots belong in the text as images, at the point where they explain something. Always deliver a complete draft: no placeholders like `[SCREENSHOT 1]` for the user to replace.
 
-Typ de inhoud van een afbeelding **nooit** zelf over als base64 in `email-add-draft-attachment-tool`. Een lange reeks komt dan afgekapt binnen zonder foutmelding, en een inline afbeelding is daarna niet meer uit het concept te verwijderen of te controleren. Gebruik de echte bestanden via een tijdelijk bericht in Outlook op de Mac:
+**Never** type out the contents of an image as base64 in `email-add-draft-attachment-tool`. A long string arrives truncated without an error, and an inline image cannot be removed from the draft or verified afterwards. Use the real files through a temporary message in Outlook on the Mac:
 
-1. **Maak het tijdelijke bericht** met AppleScript, met de bestanden als gewone bijlage. Gebruik absolute paden en een onderwerp dat je terug kunt vinden:
+1. **Create the temporary message** with AppleScript, with the files as regular attachments. Use absolute paths and a subject you can find again:
 
    ```applescript
    tell application "Microsoft Outlook"
-     set m to make new outgoing message with properties {subject:"Tijdelijk: afbeeldingen mail", content:"Wordt verwijderd."}
-     make new attachment at m with properties {file:(POSIX file "/absoluut/pad/stap-1.png")}
-     make new attachment at m with properties {file:(POSIX file "/absoluut/pad/stap-2.png")}
+     set m to make new outgoing message with properties {subject:"Temporary: email images", content:"Will be deleted."}
+     make new attachment at m with properties {file:(POSIX file "/absolute/path/step-1.png")}
+     make new attachment at m with properties {file:(POSIX file "/absolute/path/step-2.png")}
      open m
    end tell
    ```
 
-   `open m` is nodig: daardoor komt het bericht in Concepten. `save m` geeft een fout in de nieuwe Outlook. Werk alleen met de `m` die je net hebt aangemaakt. `last outgoing message` kan een concept van de gebruiker zijn, en dat wil je niet openen of aanpassen.
-2. **Zoek het tijdelijke bericht** met `email-search-mails-tool` op het onderwerp. Het staat er meestal binnen een halve minuut. Controleer met `email-get-mail-tool` of alle bijlagen erbij staan.
-3. **Maak het echte concept** met de volledige HTML, inclusief de bouwsteen "Afbeelding" uit `references/html.md` en een eigen `cid` per afbeelding.
-4. **Zet elke afbeelding in het concept** met `email-add-draft-attachment-tool`: `source` is `mail`, `mail_id` is het tijdelijke bericht, `attachment` is de bestandsnaam, `inline` is `true` en `content_id` is de `cid` uit de HTML.
-5. **Controleer het resultaat.** De grootte in het antwoord van de tool moet gelijk zijn aan het lokale bestand. Met `email-get-mail-tool` (`format` `html`, `find` `cid:`) zie je of elke afbeelding in de tekst staat.
-6. **Ruim op.** Sluit het venster van het tijdelijke bericht (`every window whose name contains` het onderwerp) en verplaats het bericht met `email-move-mail-tool` naar `deleteditems`.
+   `open m` is required: it puts the message in Concepten. `save m` throws an error in the new Outlook. Only work with the `m` you just created. `last outgoing message` can be one of the user's own drafts, which you must not open or change.
+2. **Find the temporary message** with `email-search-mails-tool` on the subject. It usually appears within half a minute. Use `email-get-mail-tool` to check that all attachments are there.
+3. **Create the real draft** with the complete HTML, including the "Image" building block from `references/html.md` and a separate `cid` per image.
+4. **Add each image to the draft** with `email-add-draft-attachment-tool`: `source` is `mail`, `mail_id` is the temporary message, `attachment` is the file name, `inline` is `true` and `content_id` is the `cid` from the HTML.
+5. **Verify the result.** The size in the tool's response must match the local file. `email-get-mail-tool` (`format` `html`, `find` `cid:`) shows whether every image is in the text.
+6. **Clean up.** Close the window of the temporary message (`every window whose name contains` the subject) and move the message to `deleteditems` with `email-move-mail-tool`.
 
-Is een inline afbeelding toch fout, maak dan een nieuw concept en verplaats het oude naar `deleteditems`. `email-remove-draft-attachment-tool` werkt niet op inline afbeeldingen.
+If an inline image is wrong anyway, create a new draft and move the old one to `deleteditems`. `email-remove-draft-attachment-tool` does not work on inline images.
 
-Is Outlook op de Mac niet beschikbaar, zeg dat dan en geef de bestandspaden, zodat de gebruiker de afbeeldingen zelf kan toevoegen.
+If Outlook on the Mac is not available, say so and give the file paths, so the user can add the images themselves.
 
-## Snelle check
+## Quick check
 
-Loop dit langs voordat het concept wordt aangemaakt:
+Go through this before the draft is created:
 
-- Snapt een niet-techneut elke zin?
-- Staat de kern in de eerste zin?
-- Is duidelijk wat de klant moet doen, als dat er is?
-- Past de aanhef bij hoe de klant schrijft, en is je/u consequent?
-- Is de tekst door `nettt-fix-writing-style` gegaan (geen em-dashes, rechte aanhalingstekens, geen AI-frasen)?
-- Alleen de HTML-bouwstenen uit `references/html.md`, met witregels op de juiste plekken?
-- Klopt de afzender, en staan naam, e-mailadres en mailbox van die afzender in de handtekening en de tool-calls?
-- Staat `<img src="cid:nettt-logo" ...>` in de handtekening, en is het logo niet los toegevoegd?
-- Staan screenshots als echte afbeelding in de tekst, zonder aanduidingen om zelf in te vullen?
-- Concept, niet verstuurd?
+- Does a non-technical reader understand every sentence?
+- Is the core in the first sentence?
+- Is it clear what the client has to do, if anything?
+- Does the greeting match how the client writes, and is je/u consistent?
+- Has the text been through `nettt-fix-writing-style` (no em dashes, straight quotes, no AI phrases)?
+- Only the HTML building blocks from `references/html.md`, with blank lines in the right places?
+- Is the sender correct, and are the sender's name, email address and mailbox in the signature and the tool calls?
+- Is `<img src="cid:nettt-logo" ...>` in the signature, and was the logo not added separately?
+- Are screenshots real images in the text, with no placeholders to fill in?
+- Draft, not sent?
 
 ## Keeping this skill up to date
 

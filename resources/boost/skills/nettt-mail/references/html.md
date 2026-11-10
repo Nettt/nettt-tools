@@ -1,38 +1,38 @@
-# HTML-bouwstenen Nettt-mail
+# HTML building blocks for Nettt emails
 
-Afgeleid van de voorbeeldmail die Marc op 9 oktober 2026 in Outlook opmaakte. Neem de stijlen letterlijk over. Outlook zet `<p>`-tags en kopjes om naar eigen marges, en dan klopt de regelafstand niet meer. Daarom bestaat alles uit losse `<div>`'s.
+Derived from the example email Marc formatted in Outlook on 9 October 2026. Copy the styles literally. Outlook converts `<p>` tags and headings to its own margins, which breaks the line spacing. That is why everything consists of separate `<div>` elements.
 
-Vervang alleen de tekst tussen de tags. Escape `&`, `<` en `>` in de tekst als `&amp;`, `&lt;` en `&gt;`.
+Only replace the text between the tags. Escape `&`, `<` and `>` in the text as `&amp;`, `&lt;` and `&gt;`.
 
-## Alinea
+## Paragraph
 
 ```html
-<div style="font-family: Arial, Helvetica, sans-serif; font-size: 11pt; color: rgb(0, 0, 0);">Tekst van de alinea.</div>
+<div style="font-family: Arial, Helvetica, sans-serif; font-size: 11pt; color: rgb(0, 0, 0);">Paragraph text.</div>
 ```
 
-## Witregel
+## Blank line
 
 ```html
 <div style="font-family: Arial, Helvetica, sans-serif; font-size: 11pt; color: rgb(0, 0, 0);"><br></div>
 ```
 
-Witregels staan na de aanhef, tussen alinea's, voor en na een opsomming en voor de handtekening. Nooit twee witregels achter elkaar.
+Blank lines go after the greeting, between paragraphs, before and after a list and before the signature. Never two blank lines in a row.
 
-## Opsomming vorm A: vette kop met uitleg eronder
+## List form A: bold heading with explanation below
 
-Voor punten met een zin of meer uitleg. Elk punt behalve het laatste eindigt met een witregel-`<div>` binnen de `<li>`.
+For items with a sentence or more of explanation. Every item except the last ends with a blank-line `<div>` inside the `<li>`.
 
 ```html
 <ul style="margin-top: 0px; margin-bottom: 0px; list-style-type: disc;">
-<li style="font-family: Arial, Helvetica, sans-serif; font-size: 11pt; color: rgb(0, 0, 0); margin-top: 0px; margin-bottom: 0px;"><div><b>Kop van punt 1</b></div><div>Uitleg bij punt 1.</div><div><br></div></li>
-<li style="font-family: Arial, Helvetica, sans-serif; font-size: 11pt; color: rgb(0, 0, 0); margin-top: 0px; margin-bottom: 0px;"><div><b>Kop van punt 2</b></div><div>Uitleg bij punt 2.</div><div><br></div></li>
-<li style="font-family: Arial, Helvetica, sans-serif; font-size: 11pt; color: rgb(0, 0, 0); margin-top: 0px; margin-bottom: 0px;"><div><b>Kop van het laatste punt</b></div><div>Uitleg bij het laatste punt.</div></li>
+<li style="font-family: Arial, Helvetica, sans-serif; font-size: 11pt; color: rgb(0, 0, 0); margin-top: 0px; margin-bottom: 0px;"><div><b>Heading of item 1</b></div><div>Explanation of item 1.</div><div><br></div></li>
+<li style="font-family: Arial, Helvetica, sans-serif; font-size: 11pt; color: rgb(0, 0, 0); margin-top: 0px; margin-bottom: 0px;"><div><b>Heading of item 2</b></div><div>Explanation of item 2.</div><div><br></div></li>
+<li style="font-family: Arial, Helvetica, sans-serif; font-size: 11pt; color: rgb(0, 0, 0); margin-top: 0px; margin-bottom: 0px;"><div><b>Heading of the last item</b></div><div>Explanation of the last item.</div></li>
 </ul>
 ```
 
-## Opsomming vorm B: vette kop met dubbele punt
+## List form B: bold heading with colon
 
-Voor korte punten. Geen witregels tussen de punten. De spatie na de dubbele punt staat binnen de `<b>`.
+For short items. No blank lines between items. The space after the colon goes inside the `<b>`.
 
 ```html
 <ul style="margin-top: 0px; margin-bottom: 0px; list-style-type: disc;">
@@ -41,19 +41,19 @@ Voor korte punten. Geen witregels tussen de punten. De spatie na de dubbele punt
 </ul>
 ```
 
-Een punt zonder kop mag ook in vorm B: `<div>Alleen tekst.</div>` binnen de `<li>`.
+An item without a heading is also allowed in form B: `<div>Text only.</div>` inside the `<li>`.
 
-## Afbeelding
+## Image
 
-Voor een screenshot, zie "Afbeeldingen in een mail" in `SKILL.md`. Maximaal 620 pixels breed, met `width` en `height` in de juiste verhouding. Binnen een `<li>` staat de afbeelding in een eigen `<div>`, met een witregel-`<div>` ervoor en erna.
+For a screenshot, see "Images in an email" in `SKILL.md`. At most 620 pixels wide, with `width` and `height` in the correct ratio. Inside an `<li>` the image goes in its own `<div>`, with a blank-line `<div>` before and after it.
 
 ```html
-<div><img src="cid:stap-1" alt="Korte beschrijving van de afbeelding" width="620" height="400" style="width: 620px; height: 400px;"></div>
+<div><img src="cid:step-1" alt="Korte beschrijving van de afbeelding" width="620" height="400" style="width: 620px; height: 400px;"></div>
 ```
 
-## Handtekening
+## Signature
 
-Vervang `{NAAM}` en `{EMAIL}` met de gegevens van de afzender (zie "Afzender" in `SKILL.md`). Telefoonnummer, adres en logo zijn voor iedereen gelijk. Het logo verwijst naar `cid:nettt-logo`: de MCP stuurt die afbeelding automatisch mee bij het aanmaken van het concept.
+Replace `{NAAM}` and `{EMAIL}` with the sender's details (see "Sender" in `SKILL.md`). Phone number, address and logo are the same for everyone. The logo references `cid:nettt-logo`: the MCP sends that image automatically when the draft is created.
 
 ```html
 <div style="font-family: Arial, Helvetica, sans-serif; font-size: 11pt; color: rgb(33, 33, 33); margin: 0cm;">Met vriendelijke groet,</div>
@@ -66,7 +66,9 @@ Vervang `{NAAM}` en `{EMAIL}` met de gegevens van de afzender (zie "Afzender" in
 <div style="font-family: Arial, Helvetica, sans-serif; font-size: 9pt; margin: 0cm; margin-bottom: 12pt;"><span style="color: black;">Op al onze diensten en services zijn de </span><a href="https://www.nettt.nl/assets/nldigital-voorwaarden-nl.pdf" style="color: rgb(5, 99, 193);">NLdigital Voorwaarden</a><span style="color: black;"> van toepassing.</span></div>
 ```
 
-## Volledig voorbeeld
+## Full example
+
+The email copy stays Dutch, because the emails are written in Dutch.
 
 ```html
 <div style="font-family: Arial, Helvetica, sans-serif; font-size: 11pt; color: rgb(0, 0, 0);">Beste Marc,</div>
