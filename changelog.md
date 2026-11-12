@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-11-12
+
+- AI-skills
+    - Nieuwe skill `nettt-solve-ticket`: Sjeng, de AI-medewerker, lost een ticket zelfstandig op. Hij haalt live data op, lost het op en test het, merget naar `develop` en maakt een rapport als snippet. Daarna zet hij een controleticket in de algemene backlog, zodat een developer het werk nakijkt. Sjeng releaset nooit. De skill wordt gestart door het script van Sjeng op de Mac mini (`/nettt-solve-ticket <nummer>`)
+
 ## 2026-11-10
 
 - Skill `nettt-mail`: screenshots komen nu via de echte bestanden als afbeelding in het concept, zodat een mail compleet is en afbeeldingen niet meer beschadigd raken
