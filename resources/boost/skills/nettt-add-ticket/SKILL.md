@@ -38,6 +38,7 @@ There are two starting situations.
 2. Look it up with `tickets-search-clients-tool`.
 3. A domain match marked "match: domein, eenduidig": use it. Every other result, also a single match on name or part of a domain, and no match at all: show what you found and ask the user.
 4. If no client is mentioned and none can be derived, ask. Never let a ticket land silently on the internal client Nettt. Only use Nettt when the user says it is internal work.
+5. Pick the application. The search result lists the domains of the client. A client often has several applications (a main site, a shop, an event site, a member portal), each on its own domain. Take the URL the request is about from the session (the domain the user mentioned, the `APP_URL` or production domain of the repository you work in) or from those domains. When the client has several and the request does not tell which one, ask.
 
 ## 3. Check for existing tickets
 
@@ -50,8 +51,8 @@ Search the client's tickets on the subject with `tickets-search-tickets-tool`.
 
 - **Title:** short and concrete, starting with a verb. Example: "Contactformulier uitbreiden met telefoonveld".
 - **Description** in Markdown, no HTML:
+  - Start with the URL of the application, as a full link (`https://…`), followed by the page, component or part of the system. Every ticket names its application, also when the client has only one: whoever picks it up must not have to look it up. Only for internal work without an application leave it out.
   - What must happen and why.
-  - Where it is: URL, page, component or part of the system.
   - When it is done: the acceptance criteria.
 - **Subtasks:** only when the work really consists of separate steps. Otherwise none.
 
@@ -73,7 +74,7 @@ By default the ticket goes to the general backlog. Fill in an employee, a planne
 
 ## 7. Confirm
 
-Show the full proposal in one compact overview: client, title, description, subtasks if any, estimated hours with the basis, and planning if any. Ask for confirmation. Process changes and show the adjusted proposal again only when the change is substantial.
+Show the full proposal in one compact overview: client, application URL, title, description, subtasks if any, estimated hours with the basis, and planning if any. Ask for confirmation. Process changes and show the adjusted proposal again only when the change is substantial.
 
 ## 8. Create
 

@@ -2,6 +2,7 @@
 
 ## 2026-11-12
 
+- Skill `nettt-add-ticket`: elk ticket begint nu met de URL van de applicatie waar het over gaat. Heeft een klant meerdere applicaties (zoals een hoofdsite, een eventsite en een ledenportaal), dan kiest de skill de juiste uit de domeinen van de klant of vraagt hij welke het is
 - AI-skills
     - Nieuwe skill `nettt-solve-ticket`: Sjeng, de AI-medewerker, lost een ticket zelfstandig op. Hij haalt live data op, lost het op en test het, merget naar `develop` en maakt een rapport als snippet. Daarna zet hij een controleticket in de algemene backlog, zodat een developer het werk nakijkt. Sjeng releaset nooit. De skill wordt gestart door het script van Sjeng op de Mac mini (`/nettt-solve-ticket <nummer>`)
 - AI-skills: de skill `nettt-solve-ticket` is weer verwijderd. De werkinstructie van Sjeng staat nu in de Nettt MCP (`tickets-solve-ticket-instructions-tool`), zodat hij in elke repo en elke AI-tool werkt, ook in projecten zonder recente nettt-tools
