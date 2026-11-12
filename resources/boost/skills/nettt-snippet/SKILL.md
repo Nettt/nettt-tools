@@ -54,9 +54,13 @@ see, unless the source material, the request, or the user tells you otherwise. I
 or language isn't obvious from the request, ask once rather than guessing — this instruction file,
 tool names, class names and the `spec` stay English regardless of the content language.
 
-Need images? Upload them with **`add-snippet-image`** (file content as base64). You get back the
-`src` to put in the HTML. Nettt hosts the image and serves it sized to fit; pointing at an external
-host isn't allowed and gets rejected.
+Need images? When you can run a shell command, call **`request-snippet-image-upload`** with the
+`slug`, `filename` and `alt`, and run the `curl --upload-file` command it returns. The file goes
+straight from disk to Nettt and the upload answers with the `src` to put in the HTML. The URL is
+valid for 15 minutes and works once. Only without a shell, and only for small images, fall back to
+**`add-snippet-image`** with the file as base64: base64 has to be written out character by
+character, and one wrong character corrupts the image. Nettt hosts the image and serves it sized to
+fit; pointing at an external host isn't allowed and gets rejected.
 
 Then call **`create-snippet`** with `project`, `title`, `body_html`, optionally `styles` and
 `script`, and always `spec`: the brief this snippet came from. Free-form HTML has no schema to

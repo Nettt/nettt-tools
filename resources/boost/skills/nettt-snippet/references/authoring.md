@@ -68,13 +68,13 @@ all. Concretely:
 - **No external scripts** except from `cdnjs.cloudflare.com` and `cdn.jsdelivr.net`. Pull Chart.js
   from cdnjs; everything else inline.
 - **No images from a third-party host.** That leaks the visitor's IP address (GDPR). Upload them with
-  `add-snippet-image` and use the `src` you get back.
+  `request-snippet-image-upload` (or `add-snippet-image` without a shell) and use the `src` you get back.
 - **No inline `on*` attributes.** Use `addEventListener` in the `script` field.
 - **No nested `<iframe>`, `<object>` or `<embed>`.**
 
 ## Images
 
-`add-snippet-image` returns a path shaped like `/thumb/1600x/snippets/…`. The number is the size:
+The upload returns a path shaped like `/thumb/1600x/snippets/…`. The number is the size:
 
 | Shape | Meaning |
 | --- | --- |
