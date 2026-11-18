@@ -4,6 +4,7 @@
 
 - Skill `nettt-mail`: mails met documentatie of een langere uitleg hebben nu een vaste opbouw. Eerst een korte, persoonlijke inleiding van de afzender, dan een zin dat de uitleg door AI is geschreven, daarna de uitleg in eenvoudige taal met een screenshot bij elke stap, en als afsluiting van dat deel de regel `--- 🤖 AI gegenereerd ---`. De screenshots maakt de skill zelf. Zo kan de klant de uitleg volgen en is meteen duidelijk welk deel door AI is geschreven
 - Skill `nettt-fix-writing-style`: laat de markering `--- 🤖 AI gegenereerd ---` in documentatiemails staan, de enige emoji die in een Nettt-mail mag
+- Deployment: sleutelbestanden in `storage` (zoals de Passport-sleutels `oauth-private.key` en `oauth-public.key`) blijven na een deploy alleen leesbaar voor de eigenaar (600). Voorheen zette elke deploy ze op 664, waarna Passport ze weigerde en inloggen en elke MCP-aanroep een foutmelding gaven. Een handmatige `chmod 600` na een deploy is niet meer nodig
 
 ## 2026-11-12
 
