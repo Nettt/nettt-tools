@@ -17,6 +17,12 @@ final class DeploymentService
 {
     private const DEFAULT_TIMEOUT = 900;
 
+    /**
+     * Key files under storage (Passport's oauth-private.key / oauth-public.key and the like) stay 600: league/oauth2-server
+     * refuses a key that is not 600 or 660, and vm06 has other shell users, so a key must never be world-readable.
+     */
+    private const STORAGE_KEY_FILES = '*/storage/*.key';
+
     private string $owner;
 
     private string $group;
@@ -453,7 +459,16 @@ final class DeploymentService
         $this->chownRecursive($path);
         // Use + instead of \; to batch chmod operations (much faster)
         Process::run(sprintf('find %s -type d -exec chmod 775 {} +', escapeshellarg($path)));
-        Process::run(sprintf('find %s -type f -exec chmod 664 {} +', escapeshellarg($path)));
+        Process::run(sprintf(
+            'find %s -type f ! -path %s -exec chmod 664 {} +',
+            escapeshellarg($path),
+            escapeshellarg(self::STORAGE_KEY_FILES),
+        ));
+        Process::run(sprintf(
+            'find %s -type f -path %s -exec chmod 600 {} +',
+            escapeshellarg($path),
+            escapeshellarg(self::STORAGE_KEY_FILES),
+        ));
 
         if ($makeArtisanExecutable) {
             Process::run(sprintf('chmod +x %s/artisan', escapeshellarg($path)));

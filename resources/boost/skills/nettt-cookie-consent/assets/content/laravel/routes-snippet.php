@@ -10,7 +10,7 @@ Route::get('/cookies', function () {
     $locale = app()->getLocale();
     $path = resource_path("content/cookies-en-privacy.{$locale}.md");
 
-    if (!file_exists($path)) {
+    if (! file_exists($path)) {
         $path = resource_path('content/cookies-en-privacy.nl.md');
     }
 

@@ -294,3 +294,87 @@ it('leaves the caches of a release in place when the deploy hook already built t
         rmdir($releasePath);
     }
 });
+
+/**
+ * @return array{0: DeploymentService, 1: string, 2: string}
+ */
+function deploymentServiceForSite(bool $withPassportKeys): array
+{
+    $siteDirectory = sys_get_temp_dir().'/nettt-tools-site-'.bin2hex(random_bytes(6));
+    $releasePath = $siteDirectory.'/releases/20261118165100';
+    mkdir($releasePath.'/public', recursive: true);
+    mkdir($siteDirectory.'/shared');
+    mkdir($siteDirectory.'/storage');
+
+    if ($withPassportKeys) {
+        file_put_contents($siteDirectory.'/storage/oauth-private.key', 'private');
+        file_put_contents($siteDirectory.'/storage/oauth-public.key', 'public');
+    }
+
+    $service = deploymentServiceForRelease($releasePath);
+    (new ReflectionProperty($service, 'baseDir'))->setValue($service, $siteDirectory);
+    (new ReflectionProperty($service, 'sharedDir'))->setValue($service, $siteDirectory.'/shared');
+
+    return [$service, $siteDirectory, $releasePath];
+}
+
+it('sets files to 664 but keeps key files under storage at 600', function (): void {
+    $commands = [];
+
+    Prompt::fake();
+    Process::fake(function (PendingProcess $process) use (&$commands) {
+        $commands[] = $process->command;
+
+        return Process::result();
+    });
+
+    $service = new DeploymentService;
+    (new ReflectionMethod($service, 'setPermissions'))->invoke($service, '/srv/www/sites/mcp.n3ttt.nl/storage', 'Setting permissions...');
+
+    expect(array_values(array_filter($commands, fn (string $command): bool => str_starts_with($command, 'find '))))->toBe([
+        "find '/srv/www/sites/mcp.n3ttt.nl/storage' -type d -exec chmod 775 {} +",
+        "find '/srv/www/sites/mcp.n3ttt.nl/storage' -type f ! -path '*/storage/*.key' -exec chmod 664 {} +",
+        "find '/srv/www/sites/mcp.n3ttt.nl/storage' -type f -path '*/storage/*.key' -exec chmod 600 {} +",
+    ]);
+});
+
+it('keeps key files under storage at 600 or 660 and never world-readable through a deploy', function (string $deployMethod, bool $withPassportKeys): void {
+    [$service, $siteDirectory, $releasePath] = deploymentServiceForSite($withPassportKeys);
+    $commands = [];
+
+    Prompt::fake();
+    Process::fake(function (PendingProcess $process) use (&$commands) {
+        $commands[] = $process->command;
+
+        return Process::result();
+    });
+
+    try {
+        expect((new ReflectionMethod($service, $deployMethod))->invoke($service))->toBe(0);
+    } finally {
+        File::deleteDirectory($siteDirectory);
+    }
+
+    $fileModeCommands = array_values(array_filter(
+        $commands,
+        fn (string $command): bool => str_contains($command, '-type f') || str_starts_with($command, 'chmod -R'),
+    ));
+
+    expect($fileModeCommands)->not->toBeEmpty();
+
+    foreach ($fileModeCommands as $command) {
+        if (str_contains($command, 'chmod 664')) {
+            expect($command)->toContain("! -path '*/storage/*.key'");
+        }
+
+        expect($command)->not->toMatch('/chmod (-R )?\S*o[+=]/');
+    }
+
+    foreach ([$siteDirectory.'/storage', $releasePath] as $path) {
+        $lastKeyCommand = sprintf("find '%s' -type f -path '*/storage/*.key' -exec chmod 600 {} +", $path);
+
+        expect($commands)->toContain($lastKeyCommand)
+            ->and(array_search($lastKeyCommand, $commands, true))
+            ->toBeGreaterThan(array_search(sprintf("find '%s' -type f ! -path '*/storage/*.key' -exec chmod 664 {} +", $path), $commands, true));
+    }
+})->with(['deployLaravel', 'deployStatamic'])->with(['with Passport keys' => true, 'without Passport keys' => false]);

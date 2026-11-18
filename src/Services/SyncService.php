@@ -7,6 +7,7 @@ namespace Nettt\NetttTools\Services;
 use Illuminate\Support\Facades\Process;
 use Nettt\NetttTools\Enums\ProjectType;
 use Nettt\NetttTools\Strategies\Sync\SyncStrategy;
+use Statamic\Statamic;
 
 use function Laravel\Prompts\confirm;
 use function Laravel\Prompts\error;
@@ -320,7 +321,7 @@ final class SyncService
         Process::path(base_path())->run('php artisan cache:clear');
         Process::path(base_path())->run('php artisan view:clear');
 
-        if (class_exists(\Statamic\Statamic::class)) {
+        if (class_exists(Statamic::class)) {
             Process::path(base_path())->run('php artisan statamic:stache:clear');
         }
 
