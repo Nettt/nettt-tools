@@ -51,6 +51,14 @@ For a screenshot, see "Images in an email" in `SKILL.md`. At most 620 pixels wid
 <div><img src="cid:step-1" alt="Korte beschrijving van de afbeelding" width="620" height="400" style="width: 620px; height: 400px;"></div>
 ```
 
+## AI marker
+
+Only in documentation emails (see "Documentation emails" in `SKILL.md`). It closes the AI-written part, directly before the closing line. Blank-line `<div>` before and after it. The robot is written as the entity `&#129302;`, so it survives every step between the MCP and Outlook.
+
+```html
+<div style="font-family: Arial, Helvetica, sans-serif; font-size: 11pt; color: rgb(0, 0, 0);">--- &#129302; AI gegenereerd ---</div>
+```
+
 ## Signature
 
 Replace `{NAAM}` and `{EMAIL}` with the sender's details (see "Sender" in `SKILL.md`). Phone number, address and logo are the same for everyone. The logo references `cid:nettt-logo`: the MCP sends that image automatically when the draft is created.
