@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Illuminate\Database\Events\QueryExecuted;
+use Illuminate\Database\QueryException;
 use Illuminate\Http\Exceptions\PostTooLargeException;
 use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\Http;
@@ -282,7 +283,7 @@ it('caps the query buffer at MAX_QUERIES', function (): void {
 });
 
 it('redacts bcrypt-looking bindings in QueryException', function (): void {
-    $e = new Illuminate\Database\QueryException(
+    $e = new QueryException(
         'mysql',
         'insert into users (password) values (?)',
         ['$2y$10$abcdefghijklmnopqrstuvwxyz'],

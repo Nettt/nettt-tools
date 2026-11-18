@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Laravel\Prompts\Prompt;
+use Mockery\MockInterface;
 use Nettt\NetttTools\Enums\ProjectType;
 use Nettt\NetttTools\Services\SyncService;
 use Nettt\NetttTools\Strategies\Sync\SelfHostedSyncStrategy;
@@ -66,7 +67,7 @@ function type(string $value): array
     return [...str_split($value), "\n"];
 }
 
-function happyStrategy(): Mockery\MockInterface
+function happyStrategy(): MockInterface
 {
     $strategy = Mockery::mock(SyncStrategy::class);
     $strategy->shouldReceive('validateConnection')->andReturn(true)->byDefault();

@@ -6,6 +6,7 @@ namespace Nettt\NetttTools\Services;
 
 use Nettt\NetttTools\Enums\Environment;
 use Nettt\NetttTools\Enums\ProjectType;
+use Statamic\Statamic;
 
 final class ProjectDetector
 {
@@ -46,7 +47,7 @@ final class ProjectDetector
 
     private function isStatamic(): bool
     {
-        if (class_exists(\Statamic\Statamic::class)) {
+        if (class_exists(Statamic::class)) {
             return true;
         }
 
