@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-11-18
+
+- Skill `nettt-mail`: mails met documentatie of een langere uitleg hebben nu een vaste opbouw. Eerst een korte, persoonlijke inleiding van de afzender, dan een zin dat de uitleg door AI is geschreven, daarna de uitleg in eenvoudige taal met een screenshot bij elke stap, en als afsluiting van dat deel de regel `--- 🤖 AI gegenereerd ---`. De screenshots maakt de skill zelf. Zo kan de klant de uitleg volgen en is meteen duidelijk welk deel door AI is geschreven
+- Skill `nettt-fix-writing-style`: laat de markering `--- 🤖 AI gegenereerd ---` in documentatiemails staan, de enige emoji die in een Nettt-mail mag
+
 ## 2026-11-12
 
 - Skill `nettt-add-ticket`: elk ticket begint nu met de URL van de applicatie waar het over gaat. Heeft een klant meerdere applicaties (zoals een hoofdsite, een eventsite en een ledenportaal), dan kiest de skill de juiste uit de domeinen van de klant of vraagt hij welke het is

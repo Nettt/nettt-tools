@@ -54,7 +54,7 @@ Een keuze met het waarom erbij:
 - Em-dashes, zowel de lange (—) als de dubbele (--). Maak er een gewoon streepje, een komma of een nieuwe zin van.
 - En-dashes (–) waar een gewoon streepje (-) volstaat.
 - Curly of slimme aanhalingstekens en apostrofes (" " ' '). Gebruik altijd rechte tekens (" en ').
-- Emoji en smileys, ook in kopjes. Weg.
+- Emoji en smileys, ook in kopjes. Weg. Enige uitzondering: de vaste markering `--- 🤖 AI gegenereerd ---` in documentatiemails van `nettt-mail`; die blijft staan.
 - Te veel vetgedrukte woorden en te veel kopjes in een korte tekst.
 
 ### Typische AI-frasen
