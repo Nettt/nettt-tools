@@ -108,9 +108,12 @@ Fixed structure:
 1. **Greeting**, as usual.
 2. **Short intro in the sender's own voice.** Two or three sentences the sender could have typed themselves: what was done and why the explanation follows. Plain and personal, no AI tone. For example: `De nieuwe vacaturepagina staat live. Omdat je er straks zelf mee aan de slag gaat, heb ik de uitleg op een rij gezet.`
 3. **One sentence saying AI wrote the explanation below.** For example: `De uitleg hieronder is door AI geschreven en door ons nagekeken.` Only write "nagekeken" if the sender actually reviews the draft before sending, which they always do because we only create drafts.
-4. **The documentation itself** (see below).
-5. **The AI marker** `--- 🤖 AI gegenereerd ---` on its own line, with a blank line before and after. HTML building block "AI marker" in `references/html.md`. This is the only place an emoji is allowed in a Nettt email; `nettt-fix-writing-style` must leave it alone.
-6. **The usual ending:** closing line and the full signature, exactly as in every other email.
+4. **The opening AI marker** `--- 🤖 AI gegenereerd ---`, bold, on its own line.
+5. **The documentation itself** (see below).
+6. **The closing AI marker**, the same bold line again, so the two markers enclose the AI-written block.
+7. **The usual ending:** closing line and the full signature, exactly as in every other email.
+
+Both markers stand on their own line with a blank line before and after, and use the HTML building block "AI marker" in `references/html.md`. They are the only place an emoji is allowed in a Nettt email; `nettt-fix-writing-style` must leave them alone.
 
 The documentation part:
 
@@ -204,7 +207,7 @@ Go through this before the draft is created:
 - Is the sender correct, and are the sender's name, email address and mailbox in the signature and the tool calls?
 - Is `<img src="cid:nettt-logo" ...>` in the signature, and was the logo not added separately?
 - Are screenshots real images in the text, with no placeholders to fill in?
-- Documentation email: personal intro first, then the sentence that AI wrote the explanation, steps with a screenshot each, the `--- 🤖 AI gegenereerd ---` marker, then the usual closing line and signature?
+- Documentation email: personal intro first, then the sentence that AI wrote the explanation, steps with a screenshot each, enclosed by the bold `--- 🤖 AI gegenereerd ---` marker before and after, then the usual closing line and signature?
 - Draft, not sent?
 
 ## Keeping this skill up to date
