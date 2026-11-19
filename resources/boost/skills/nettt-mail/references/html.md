@@ -53,10 +53,10 @@ For a screenshot, see "Images in an email" in `SKILL.md`. At most 620 pixels wid
 
 ## AI marker
 
-Only in documentation emails (see "Documentation emails" in `SKILL.md`). It closes the AI-written part, directly before the closing line. Blank-line `<div>` before and after it. The robot is written as the entity `&#129302;`, so it survives every step between the MCP and Outlook.
+Only in documentation emails (see "Documentation emails" in `SKILL.md`). The same bold line goes twice: once directly before the documentation and once directly after it, before the closing line, so it marks the AI-written block on both sides. Blank-line `<div>` before and after each marker. The robot is written as the entity `&#129302;`, so it survives every step between the MCP and Outlook.
 
 ```html
-<div style="font-family: Arial, Helvetica, sans-serif; font-size: 11pt; color: rgb(0, 0, 0);">--- &#129302; AI gegenereerd ---</div>
+<div style="font-family: Arial, Helvetica, sans-serif; font-size: 11pt; color: rgb(0, 0, 0);"><b>--- &#129302; AI gegenereerd ---</b></div>
 ```
 
 ## Signature

@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-11-19
+
+- Skill `nettt-mail`: in documentatiemails staat de regel `--- 🤖 AI gegenereerd ---` nu vetgedrukt vóór en na het door AI geschreven deel, zodat de klant precies ziet waar dat deel begint en eindigt
+
 ## 2026-11-18
 
 - Skill `nettt-mail`: mails met documentatie of een langere uitleg hebben nu een vaste opbouw. Eerst een korte, persoonlijke inleiding van de afzender, dan een zin dat de uitleg door AI is geschreven, daarna de uitleg in eenvoudige taal met een screenshot bij elke stap, en als afsluiting van dat deel de regel `--- 🤖 AI gegenereerd ---`. De screenshots maakt de skill zelf. Zo kan de klant de uitleg volgen en is meteen duidelijk welk deel door AI is geschreven
