@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-11-20
+
+- AI-skills
+    - Nieuwe skill `nettt-tickets-check`: neemt de openstaande controletickets van een klant met je door. De skill verzamelt de controletickets en de bijbehorende hoofdtickets, vraagt welke tickets mee gaan in de ronde (tickets waarover iets onduidelijk is blijven liggen) en laat het werk kritisch nakijken. Daarna legt hij je de beslissingen een voor een voor en houdt hij alles bij op een pagina die je live kunt volgen. Vervolgens bouwt hij de afgesproken fixes, legt hij het geheel naast de oorspronkelijke vraag van de klant, releaset hij en controleert hij of alles live goed staat. Tot slot sluit hij de tickets af met de uren die jij kiest en zet hij een conceptmail voor de klant klaar
+
 ## 2026-11-19
 
 - Skill `nettt-mail`: in documentatiemails staat de regel `--- 🤖 AI gegenereerd ---` nu vetgedrukt vóór en na het door AI geschreven deel, zodat de klant precies ziet waar dat deel begint en eindigt
