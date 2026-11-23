@@ -120,7 +120,7 @@ Run every check, fix what fails, and repeat until everything passes. `B=https://
 | HSTS | `curl -sI $B/ \| grep -i strict` | present |
 | Every page | every `<loc>` of `$B/sitemap.xml` | `200`, a `<title>`, no `noindex`, no `n3ttt`/`.test`/`statamicstarter` in the HTML |
 | Sitemap | `$B/sitemap.xml` | only `https://www.{domain}` URLs, no 404s (taxonomy URLs!) |
-| robots.txt | `curl -s $B/robots.txt` | no `Disallow: /` |
+| robots.txt | `curl -s -w "\n%{http_code}" $B/robots.txt` | status `200`, no `Disallow: /` |
 | Static cache | `ls public/static` on the server, `curl -sI` on a page | pages present, cached pages without `set-cookie` |
 | Forms | `curl -sI` on every form page, `grep _token` in the HTML | not in `public/static`, a fresh `_token` per request |
 | Pirsch | `curl -s $B/ \| grep pianjs` | script with the right `data-code` |
@@ -130,7 +130,7 @@ Run every check, fix what fails, and repeat until everything passes. `B=https://
 | Oh Dear | `ohdear_list_monitors` with the monitor id, a few minutes after creating it | monitor on `https://www.{domain}/`, uptime and certificate green; report broken links and mixed content as findings |
 | Deploy | the deploy the domain switch started, checked as in step 1.3 | `finished`, every process `finished` |
 
-No CORS header: the nginx config predates the cross-origin asset rule. Run `php artisan nettt:vm06-repair-hostnames www.{domain}` (dry-run first).
+No CORS header, or robots.txt answers `404` while it shows content: the nginx config predates the cross-origin asset rule or the robots.txt fallback. Run `php artisan nettt:vm06-repair-hostnames www.{domain}` (dry-run first).
 
 ## 6. Hand-over
 

@@ -7,6 +7,7 @@ namespace Nettt\NetttTools\Commands;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Process;
+use Illuminate\Support\Sleep;
 use InvalidArgumentException;
 use Nettt\NetttTools\Enums\GitProvider;
 use Nettt\NetttTools\Enums\ProjectType;
@@ -15,6 +16,7 @@ use Nettt\NetttTools\Services\EnvoyerService;
 use Nettt\NetttTools\Strategies\Sync\SyncStrategy;
 use Nettt\NetttTools\Support\EnvFile;
 use Nettt\NetttTools\Support\RemoteConnection;
+use Nettt\NetttTools\Support\SharedPaths;
 use Nettt\NetttTools\Support\Vm06Hostnames;
 use Nettt\NetttTools\Support\Vm06NginxConfig;
 use Nettt\NetttTools\Support\Vm06SiteState;
@@ -40,6 +42,15 @@ final class NetttVm06NewSiteCommand extends Command
     protected $description = 'Create a new site on vm06 with Envoyer deployment';
 
     private const PHP_VERSION = 'php85';
+
+    /**
+     * A first deployment runs composer, npm and the cache warm-up on a fresh
+     * release. Waiting longer is harmless: a re-run keeps waiting for the same
+     * deployment.
+     */
+    private const FIRST_DEPLOYMENT_TIMEOUT_SECONDS = 1200;
+
+    private const DEPLOYMENT_POLL_SECONDS = 10;
 
     private bool $dryRun = false;
 
@@ -221,14 +232,18 @@ final class NetttVm06NewSiteCommand extends Command
 
         $this->newLine();
         info('=== First Deployment ===');
-        $this->runFirstDeployment($envoyer, $projectData);
+
+        if (! $this->runFirstDeployment($envoyer, $projectData, $branch)) {
+            return $this->failureExit('first deployment');
+        }
 
         $this->newLine();
         info('=== Content Push ===');
-        warning('Waiting for first deployment to finish...');
 
-        if (confirm('Push local content to production? (database + files)')) {
-            $this->pushContent($projectType);
+        $type = ProjectType::from($projectType);
+
+        if (confirm($this->contentPushQuestion($type)) && ! $this->pushContent($type, $domain)) {
+            return $this->failureExit('content push');
         }
 
         $this->newLine();
@@ -322,7 +337,8 @@ final class NetttVm06NewSiteCommand extends Command
         info('8. Envoyer: Set environment variables from local .env');
         info('9. Local: Set REMOTE_SITE_FOLDER in .env and .env.example');
         info('10. Envoyer: Enable push-to-deploy (source flag + webhook)');
-        info('11. Envoyer: Start first deployment');
+        info('11. Envoyer: Start first deployment and wait until it has finished');
+        info('12. Server: Push local content (optional), only after the first deployment finished');
         $this->newLine();
         info('Dry-run completed. No changes were made.');
     }
@@ -619,7 +635,7 @@ final class NetttVm06NewSiteCommand extends Command
 
         $maxAttempts = 10;
         for ($attempt = 1; $attempt <= $maxAttempts; $attempt++) {
-            sleep(3);
+            Sleep::for(3)->seconds();
             $check = $envoyer->getServer((int) $projectData['id'], (int) $serverData['id']);
             $status = $check['connection_status'] ?? 'unknown';
 
@@ -827,52 +843,212 @@ final class NetttVm06NewSiteCommand extends Command
         return implode("\n", $lines);
     }
 
-    private function runFirstDeployment(EnvoyerService $envoyer, array $projectData): void
+    /**
+     * The content push must wait for the first deployment: the deploy hook
+     * creates shared/ and replaces <site>/public with a symlink to
+     * current/public, which removes anything pushed into <site>/public before.
+     */
+    private function runFirstDeployment(EnvoyerService $envoyer, array $projectData, string $branch): bool
     {
-        if ($this->state->isCompleted(Vm06SiteState::STEP_FIRST_DEPLOYMENT_STARTED)) {
-            $this->line('✓ First deployment already started (resume)');
+        if ($this->state->isCompleted(Vm06SiteState::STEP_FIRST_DEPLOYMENT_FINISHED)) {
+            $this->line('✓ First deployment already finished (resume)');
 
-            return;
+            return true;
         }
+
+        $projectId = (int) $projectData['id'];
 
         try {
-            info('Starting deployment...');
-            $deployment = $envoyer->deploy((int) $projectData['id']);
-            $this->state->markCompleted(Vm06SiteState::STEP_FIRST_DEPLOYMENT_STARTED);
-            if (isset($deployment['id'])) {
-                $this->line("  Deployment ID: {$deployment['id']}");
+            $deployment = $this->resumedFirstDeployment($envoyer, $projectId);
+
+            if ($deployment !== null && EnvoyerService::deploymentFailed($deployment)) {
+                warning(sprintf(
+                    'Deployment %d ended with status "%s"; starting a new deployment.',
+                    $deployment['id'],
+                    $deployment['status'],
+                ));
+                $deployment = null;
             }
-            info("Deployment started. Check status at: https://envoyer.io/projects/{$projectData['id']}");
+
+            $deployment ??= $this->startFirstDeployment($envoyer, $projectId, $branch);
+
+            if ($deployment === null) {
+                error('Envoyer accepted the deployment, but it did not appear in the deployment list.');
+                $this->line("  Check https://envoyer.io/projects/{$projectId}. A re-run waits for the deployment before pushing content.");
+
+                return false;
+            }
+
+            $deployment = $this->waitForDeployment($envoyer, $projectId, (int) $deployment['id']);
         } catch (EnvoyerApiException $e) {
-            warning('Failed to start deployment: '.$e->getMessage());
-            warning('Start the deployment manually via Envoyer.');
+            error('Envoyer API error during the first deployment: '.$e->getMessage());
+            $this->line('  A re-run waits for the deployment before pushing content.');
+
+            return false;
         }
+
+        $status = (string) ($deployment['status'] ?? 'unknown');
+
+        if (EnvoyerService::deploymentFinished($deployment)) {
+            $this->state->markCompleted(Vm06SiteState::STEP_FIRST_DEPLOYMENT_FINISHED);
+            $this->line("✓ First deployment {$deployment['id']} finished");
+
+            return true;
+        }
+
+        if (EnvoyerService::deploymentFailed($deployment)) {
+            error("First deployment {$deployment['id']} ended with status \"{$status}\". The content push is skipped.");
+            $this->line("  Check the deployment log at https://envoyer.io/projects/{$projectId} and fix the cause.");
+            $this->line('  A re-run starts a new deployment and pushes the content once it has finished.');
+
+            return false;
+        }
+
+        error(sprintf(
+            'First deployment %d did not finish within %d minutes (last status "%s"). The content push is skipped.',
+            $deployment['id'],
+            intdiv(self::FIRST_DEPLOYMENT_TIMEOUT_SECONDS, 60),
+            $status,
+        ));
+        $this->line('  A re-run keeps waiting for this deployment and pushes the content once it has finished.');
+
+        return false;
     }
 
-    private function pushContent(string $projectType): void
+    /**
+     * A deployment started by an earlier run (or by 1.79.0, which did not
+     * store the deployment id) is picked up again instead of starting another.
+     */
+    private function resumedFirstDeployment(EnvoyerService $envoyer, int $projectId): ?array
     {
+        if (! $this->state->isCompleted(Vm06SiteState::STEP_FIRST_DEPLOYMENT_STARTED)) {
+            return null;
+        }
+
+        $deploymentId = $this->state->get('first_deployment_id');
+
+        $deployment = is_int($deploymentId)
+            ? $envoyer->getDeployment($projectId, $deploymentId) + ['id' => $deploymentId]
+            : $envoyer->latestDeployment($projectId);
+
+        if ($deployment === null) {
+            return null;
+        }
+
+        $this->state->set('first_deployment_id', (int) $deployment['id']);
+        $this->line("✓ First deployment already started (ID: {$deployment['id']}, resume)");
+
+        return $deployment;
+    }
+
+    private function startFirstDeployment(EnvoyerService $envoyer, int $projectId, string $branch): ?array
+    {
+        info("Starting deployment of branch {$branch}...");
+
+        $previousId = $envoyer->latestDeployment($projectId)['id'] ?? null;
+        $response = $envoyer->deploy($projectId, $branch);
+        $this->state->markCompleted(Vm06SiteState::STEP_FIRST_DEPLOYMENT_STARTED);
+
+        $deployment = isset($response['id'])
+            ? $response
+            : $envoyer->findDeploymentStartedAfter($projectId, $previousId === null ? null : (int) $previousId);
+
+        if ($deployment === null) {
+            return null;
+        }
+
+        $this->state->set('first_deployment_id', (int) $deployment['id']);
+        $this->line("  Deployment ID: {$deployment['id']}");
+        $this->line("  Follow it at: https://envoyer.io/projects/{$projectId}");
+
+        return $deployment;
+    }
+
+    private function waitForDeployment(EnvoyerService $envoyer, int $projectId, int $deploymentId): array
+    {
+        info(sprintf(
+            'Waiting for deployment %d to finish (checking every %ds, up to %d minutes)...',
+            $deploymentId,
+            self::DEPLOYMENT_POLL_SECONDS,
+            intdiv(self::FIRST_DEPLOYMENT_TIMEOUT_SECONDS, 60),
+        ));
+
+        $lastStatus = null;
+
+        return $envoyer->waitForDeployment(
+            $projectId,
+            $deploymentId,
+            self::FIRST_DEPLOYMENT_TIMEOUT_SECONDS,
+            self::DEPLOYMENT_POLL_SECONDS,
+            function (array $deployment, int $elapsed) use (&$lastStatus): void {
+                $status = (string) ($deployment['status'] ?? 'unknown');
+
+                if ($status !== $lastStatus || $elapsed % 60 === 0) {
+                    $this->line(sprintf('  %dm%02ds  %s', intdiv($elapsed, 60), $elapsed % 60, $status));
+                    $lastStatus = $status;
+                }
+            },
+        );
+    }
+
+    private function contentPushQuestion(ProjectType $type): string
+    {
+        return $type->isLaravel()
+            ? 'Push the local database and files ('.implode(', ', SharedPaths::laravel()).') to production?'
+            : 'Push the local assets ('.implode(', ', SharedPaths::statamicAssets()).') to production?';
+    }
+
+    /**
+     * Resolved after the first deployment: the remote connection and the sync
+     * strategy are rebuilt for the new site folder (REMOTE_SITE_FOLDER was only
+     * just written to .env), so the strategy checks the shared/ layout as it is
+     * now instead of reusing a result from before the deployment.
+     */
+    private function pushContent(ProjectType $type, string $domain): bool
+    {
+        config()->set('nettt-tools.remote.site_folder', $domain);
+        app()->forgetInstance(RemoteConnection::class);
+        app()->forgetInstance(SyncStrategy::class);
+
+        $remote = app(RemoteConnection::class);
         $strategy = app(SyncStrategy::class);
-        $type = ProjectType::from($projectType);
+
+        $requiredDirectories = $type->isStatamic() ? ['current', 'shared'] : ['current'];
+
+        foreach ($requiredDirectories as $directory) {
+            $path = $remote->getRemotePath($directory);
+
+            if (! $remote->remoteDirectoryExists($path)) {
+                error("{$path} does not exist on vm06 although the first deployment finished. The content push is skipped: the next deployment would remove files pushed now.");
+                $this->line('  Check the output of the "Bash deploy" hook in Envoyer, deploy again and re-run this command.');
+
+                return false;
+            }
+        }
 
         if ($type->isLaravel()) {
             info('Pushing database to production...');
-            $dbResult = $strategy->pushDatabase();
 
-            if ($dbResult === 0) {
-                $this->line('✓ Database pushed to production');
-            } else {
-                warning('Failed to push database.');
+            if ($strategy->pushDatabase() !== 0) {
+                error('Failed to push the database.');
+
+                return false;
             }
+
+            $this->line('✓ Database pushed to production');
         }
 
         info('Pushing files to production...');
-        $assetResult = $strategy->pushAssets($type);
 
-        if ($assetResult === 0) {
-            $this->line('✓ Files pushed to production');
-        } else {
-            warning('Failed to push files.');
+        if ($strategy->pushAssets($type) !== 0) {
+            error('Failed to push the files.');
+
+            return false;
         }
+
+        $this->line('✓ Files pushed to production');
+
+        return true;
     }
 
     private function enableAutoDeploy(EnvoyerService $envoyer, array $projectData): void

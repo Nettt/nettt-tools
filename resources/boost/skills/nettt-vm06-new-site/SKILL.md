@@ -38,7 +38,7 @@ If `{domain}` or `{slug}` is missing, stop and ask for it. Don't run Artisan, SS
 
 ## Git provider
 
-The command detects the provider from the `origin` remote and asks for the repository with the matching label (`GitHub repository` / `Bitbucket repository`), pre-filled as `owner/name` from the remote. Without a recognisable remote it asks for the provider first (default GitHub) and suggests `Nettt/{slug}` on GitHub or `nettt/{slug}` on Bitbucket. Override the detection with `--provider=github` or `--provider=bitbucket`, for example when the remote still points to the old Bitbucket repository but the site must deploy from GitHub. Push-to-deploy uses the provider of the Envoyer project, so it works the same for both.
+The command detects the provider from the `origin` remote and asks for the repository with the matching label (`GitHub repository` / `Bitbucket repository`), pre-filled as `owner/name` from the remote. Without a recognisable remote it asks for the provider first (default GitHub) and suggests `Nettt/{slug}` on GitHub or `nettt/{slug}` on Bitbucket. Override the detection with `--provider=github` or `--provider=bitbucket`, for example when the remote still points to the old Bitbucket repository but the site must deploy from GitHub. Push-to-deploy uses the provider of the Envoyer project, so it works the same for both. For a GitHub project the command checks that `push_to_deploy` is on by reading the project back from Envoyer.
 
 ## Run
 
@@ -50,6 +50,14 @@ php artisan nettt:vm06-new-site craithlab.com craithlab --alias=store.craithlab.
 ```
 
 Show the hostname overview to the user, then run the same command without `--dry-run`. The command asks for the repository (and the provider when the remote does not tell), branch, project type, database and Envoyer encryption key.
+
+## First deployment and content push
+
+After push-to-deploy the command starts the first deployment and **waits until Envoyer reports it finished** (it polls every 10 seconds and prints the status, for at most 20 minutes). Only then does it ask whether to push local content: for Statamic the assets (`public/assets`, into `shared/public/assets`), for Laravel the database and `storage/app/public`. Never push content yourself (`nettt:start`, rsync) while the first deployment is still running: the deploy hook replaces `<site>/public` with a symlink to `current/public`, so files pushed before that are deleted.
+
+- **Deployment failed:** the push is skipped and the command stops. Check the deployment log in Envoyer, fix the cause, and run the same command again. It starts a new deployment and pushes after that one has finished.
+- **Deployment still running after 20 minutes:** the command stops. Running it again keeps waiting for the same deployment.
+- **`shared/` (Statamic) or `current/` missing after a finished deployment:** the push is skipped, because the deploy hook did not link the shared paths. Check the "Bash deploy" hook output in Envoyer.
 
 ## On failure
 

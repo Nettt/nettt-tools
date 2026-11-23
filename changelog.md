@@ -2,11 +2,18 @@
 
 ## 2026-11-23
 
-- Nieuwe site op vm06 (`nettt:vm06-new-site`): werkt nu met GitHub naast Bitbucket
-    - Het commando ziet aan de `origin`-remote van het project of de repository op GitHub of op Bitbucket staat. Het vraagt de repository met het juiste label (`GitHub repository` of `Bitbucket repository`), vult hem in als `eigenaar/naam` en maakt het Envoyer-project op die provider aan. Projecten op Bitbucket werken precies zoals voorheen
+- Nieuwe site op vm06 (`nettt:vm06-new-site`)
+    - Werkt nu met GitHub naast Bitbucket. Het commando ziet aan de `origin`-remote van het project of de repository op GitHub of op Bitbucket staat. Het vraagt de repository met het juiste label (`GitHub repository` of `Bitbucket repository`), vult hem in als `eigenaar/naam` en maakt het Envoyer-project op die provider aan. Projecten op Bitbucket werken precies zoals voorheen
     - Met `--provider=github` of `--provider=bitbucket` kies je zelf, bijvoorbeeld als de remote nog naar de oude Bitbucket-repository wijst. Is er geen herkenbare remote, dan vraagt het commando welke provider het is (standaard GitHub)
     - Bij de controle of een project al in Envoyer staat, telt alleen een project op dezelfde provider mee. Zo wordt een oude Bitbucket-site met dezelfde naam niet per ongeluk hergebruikt voor een GitHub-repository
     - Push-to-deploy neemt de provider van het Envoyer-project over en werkt voor GitHub en Bitbucket op dezelfde manier. Voor GitHub moet Envoyer aan GitHub gekoppeld zijn (Account > Source Control) en toegang hebben tot de organisatie `Nettt`
+    - Het commando wacht nu echt tot de eerste deploy in Envoyer klaar is. Het kijkt elke 10 seconden naar de status en laat die zien, maximaal 20 minuten. Pas daarna vraagt het of je de content wilt pushen. Voorheen liep de push al tijdens de deploy: de bestanden kwamen in `public/assets` van de site terecht en verdwenen zodra Envoyer de nieuwe release activeerde. Nu gaan ze naar `shared/public/assets`, waar ze blijven staan
+    - Mislukt de eerste deploy, of is hij na 20 minuten nog niet klaar, dan stopt het commando zonder te pushen en zegt het wat er aan de hand is. Draai je hetzelfde commando opnieuw, dan start het na een mislukte deploy een nieuwe deploy en wacht het na een time-out verder op dezelfde deploy. Daarna volgt de push
+    - Voor Laravel-sites geldt hetzelfde voor de database: die wordt pas na de eerste deploy (en dus na de migraties) gepusht
+    - De vraag om te pushen noemt nu precies wat er gepusht wordt (Statamic: de assets, Laravel: database en `storage/app/public`)
+    - De eerste deploy gebruikt de gekozen branch (ook `master`) in plaats van altijd `main`. Dat geldt ook voor de deploy na een domeinwissel (`nettt:vm06-change-domain`)
+    - Push-to-deploy voor GitHub-projecten geeft geen onterechte foutmelding meer ("HTTP 404, Resource not found"). Het commando controleert nu in Envoyer of push-to-deploy aan staat. Bij Bitbucket verandert er niets
+- nginx op vm06: `robots.txt` gaf op elke site een 404-status, ook als de site een robots.txt liet zien. Zoekmachines negeren zo'n bestand. Nieuwe sites krijgen nu de juiste nginx-instelling (ook voor `favicon.ico`). Bestaande sites herstel je met `php artisan nettt:vm06-repair-hostnames <site> --dry-run` en daarna zonder `--dry-run`. De skills `nettt-vm06-repair-hostnames` en `nettt-launch-site` leggen uit hoe je dit controleert
 
 ## 2026-11-20
 

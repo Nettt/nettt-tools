@@ -74,13 +74,13 @@ it('repairs a site that served both www and apex without redirects', function ()
     ]);
 });
 
-it('keeps the application block untouched apart from server_name and the cross-origin asset locations', function (string $fixture, string $site, array $aliases, array $redirects) {
+it('keeps the application block untouched apart from server_name, the cross-origin asset locations and the robots/favicon fallback', function (string $fixture, string $site, array $aliases, array $redirects) {
     $original = nginxFixture($fixture);
     $hostnames = Vm06Hostnames::fromInput($site, $aliases, $redirects);
 
     $rebuilt = Vm06NginxConfig::rebuild($original, $hostnames);
 
-    $before = preg_replace('/^\s*server_name[^;]+;/m', '', Vm06NginxConfig::applicationBlock($original)->withCrossOriginAssets()->source);
+    $before = preg_replace('/^\s*server_name[^;]+;/m', '', Vm06NginxConfig::applicationBlock($original)->withCrossOriginAssets()->withApplicationFallbackForRobotsAndFavicon()->source);
     $after = preg_replace('/^\s*server_name[^;]+;/m', '', Vm06NginxConfig::applicationBlock($rebuilt)->source);
 
     expect($after)->toBe($before)
@@ -241,4 +241,62 @@ it('adds the cross-origin header to an existing build assets location instead of
         ->and($source)->toContain("    location ^~ /build/assets/ {\n        add_header Access-Control-Allow-Origin \"*\" always;\n        include snippets/hsts.conf;")
         ->and($source)->toContain('add_header Cache-Control "public, max-age=31536000, immutable";')
         ->and($source)->toContain('location ~* \.(?:woff2?|ttf|otf|eot|svg)$ {');
+});
+
+it('lets the application answer robots.txt and favicon.ico on a new site', function () {
+    $application = Vm06NginxConfig::applicationBlock(
+        Vm06NginxConfig::forNewSite(Vm06Hostnames::fromInput('louisraemaekers.n3ttt.nl'), 'louisraemaekers'),
+    )->source;
+
+    expect($application)
+        ->toContain('location = /robots.txt  { access_log off; log_not_found off; try_files $uri /index.php?$query_string; }')
+        ->toContain('location = /favicon.ico { access_log off; log_not_found off; try_files $uri /index.php?$query_string; }');
+});
+
+it('adds the application fallback for robots.txt and favicon.ico when rebuilding an existing site', function () {
+    $original = nginxFixture('www.desaer.be');
+
+    expect(Vm06NginxConfig::applicationBlock($original)->source)
+        ->toContain('location = /robots.txt  { access_log off; log_not_found off; }');
+
+    $rebuilt = Vm06NginxConfig::applicationBlock(
+        Vm06NginxConfig::rebuild($original, Vm06Hostnames::fromInput('desaer.be')),
+    )->source;
+
+    expect($rebuilt)
+        ->toContain('location = /robots.txt  { access_log off; log_not_found off; try_files $uri /index.php?$query_string; }')
+        ->toContain('location = /favicon.ico { access_log off; log_not_found off; try_files $uri /index.php?$query_string; }')
+        ->and(substr_count($rebuilt, 'try_files $uri /index.php?$query_string;'))->toBe(2);
+});
+
+it('adds the robots.txt and favicon.ico fallback only once', function () {
+    $hostnames = Vm06Hostnames::fromInput('desaer.be');
+    $once = Vm06NginxConfig::rebuild(nginxFixture('www.desaer.be'), $hostnames);
+
+    expect(Vm06NginxConfig::rebuild($once, $hostnames))->toBe($once);
+});
+
+it('keeps a robots.txt location that already has its own try_files', function () {
+    $block = new NginxServerBlock(implode("\n", [
+        'server {',
+        '    listen 78.41.77.212:443 ssl;',
+        '    location = /robots.txt { try_files /robots-production.txt =404; }',
+        '    location = /favicon.ico {',
+        '        access_log off;',
+        '        log_not_found off;',
+        '    }',
+        '}',
+    ]));
+
+    expect($block->withApplicationFallbackForRobotsAndFavicon()->source)->toBe(implode("\n", [
+        'server {',
+        '    listen 78.41.77.212:443 ssl;',
+        '    location = /robots.txt { try_files /robots-production.txt =404; }',
+        '    location = /favicon.ico {',
+        '        access_log off;',
+        '        log_not_found off;',
+        '        try_files $uri /index.php?$query_string;',
+        '    }',
+        '}',
+    ]));
 });

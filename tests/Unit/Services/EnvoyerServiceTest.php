@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Sleep;
 use Nettt\NetttTools\Enums\GitProvider;
 use Nettt\NetttTools\Exceptions\EnvoyerApiException;
 use Nettt\NetttTools\Services\EnvoyerService;
@@ -342,15 +343,24 @@ it('keeps the provider of the project when enabling push to deploy', function ()
 
 it('keeps github as provider when enabling push to deploy for a github project', function () {
     Http::fake([
-        'envoyer.io/api/projects/42' => Http::response(['project' => [
-            'id' => 42,
-            'provider' => 'github',
-            'repository' => 'git@github.com:Nettt/example.git',
-            'plain_repository' => 'Nettt/example',
-            'branch' => 'main',
-        ]]),
+        'envoyer.io/api/projects/42' => Http::sequence()
+            ->push(['project' => [
+                'id' => 42,
+                'provider' => 'github',
+                'repository' => 'git@github.com:Nettt/example.git',
+                'plain_repository' => 'Nettt/example',
+                'branch' => 'main',
+                'push_to_deploy' => false,
+            ]])
+            ->push(['project' => [
+                'id' => 42,
+                'provider' => 'github',
+                'plain_repository' => 'Nettt/example',
+                'branch' => 'main',
+                'push_to_deploy' => true,
+            ]]),
         'envoyer.io/api/projects/42/source' => Http::response([]),
-        'envoyer.io/api/projects/42/deployment-hook' => Http::response([]),
+        'envoyer.io/api/projects/42/deployment-hook' => Http::response(['message' => 'Resource not found.'], 404),
     ]);
 
     $this->service->enablePushToDeploy(42);
@@ -360,8 +370,58 @@ it('keeps github as provider when enabling push to deploy for a github project',
         && $request['provider'] === 'github'
         && $request['repository'] === 'Nettt/example'
         && $request['push_to_deploy'] === true);
-    Http::assertSent(fn ($request) => $request->method() === 'POST'
-        && str_ends_with($request->url(), '/projects/42/deployment-hook'));
+    Http::assertNotSent(fn ($request) => str_ends_with($request->url(), '/projects/42/deployment-hook'));
+});
+
+it('verifies push to deploy for a github project by reading the project back', function () {
+    Http::fake([
+        'envoyer.io/api/projects/42' => Http::response(['project' => [
+            'id' => 42,
+            'provider' => 'github',
+            'plain_repository' => 'Nettt/example',
+            'branch' => 'main',
+            'push_to_deploy' => false,
+        ]]),
+        'envoyer.io/api/projects/42/source' => Http::response([]),
+    ]);
+
+    expect(fn () => $this->service->enablePushToDeploy(42))
+        ->toThrow(EnvoyerApiException::class, 'push_to_deploy is still off');
+
+    Http::assertSentCount(3);
+});
+
+it('accepts push_to_deploy as an integer flag', function () {
+    Http::fake([
+        'envoyer.io/api/projects/42' => Http::response(['project' => [
+            'id' => 42,
+            'provider' => 'github',
+            'plain_repository' => 'Nettt/example',
+            'branch' => 'main',
+            'push_to_deploy' => 1,
+        ]]),
+        'envoyer.io/api/projects/42/source' => Http::response([]),
+    ]);
+
+    $this->service->enablePushToDeploy(42);
+
+    Http::assertNotSent(fn ($request) => str_ends_with($request->url(), '/projects/42/deployment-hook'));
+});
+
+it('still registers the deployment hook for a bitbucket project', function () {
+    Http::fake([
+        'envoyer.io/api/projects/42' => Http::response(['project' => [
+            'id' => 42,
+            'provider' => 'bitbucket',
+            'plain_repository' => 'nettt/example',
+            'branch' => 'main',
+        ]]),
+        'envoyer.io/api/projects/42/source' => Http::response([]),
+        'envoyer.io/api/projects/42/deployment-hook' => Http::response(['message' => 'Resource not found.'], 404),
+    ]);
+
+    expect(fn () => $this->service->enablePushToDeploy(42))
+        ->toThrow(EnvoyerApiException::class, 'enable push-to-deploy');
 });
 
 it('derives the provider from the repository url when the project has none', function (?string $repository, string $expected) {
@@ -371,6 +431,7 @@ it('derives the provider from the repository url when the project has none', fun
             'repository' => $repository,
             'plain_repository' => 'Nettt/example',
             'branch' => 'main',
+            'push_to_deploy' => true,
         ])]),
         'envoyer.io/api/projects/42/source' => Http::response([]),
         'envoyer.io/api/projects/42/deployment-hook' => Http::response([]),
@@ -412,4 +473,136 @@ it('gets a deployment with its processes', function () {
 
     expect($deployment['status'])->toBe('error')
         ->and($deployment['processes'][0]['name'])->toBe('Bash deploy');
+});
+
+it('deploys the given branch', function () {
+    Http::fake(['envoyer.io/api/projects/7/deployments' => Http::response([])]);
+
+    $this->service->deploy(7, 'master');
+
+    Http::assertSent(fn ($request) => $request->method() === 'POST'
+        && $request['from'] === 'branch'
+        && $request['branch'] === 'master');
+});
+
+it('returns the deployment with the highest id as the latest', function () {
+    Http::fake([
+        'envoyer.io/api/projects/7/deployments' => Http::response(['deployments' => [
+            ['id' => 10, 'status' => 'finished'],
+            ['id' => 12, 'status' => 'running'],
+            ['id' => 11, 'status' => 'error'],
+        ]]),
+    ]);
+
+    expect($this->service->latestDeployment(7)['id'])->toBe(12);
+});
+
+it('has no latest deployment for a new project', function () {
+    Http::fake(['envoyer.io/api/projects/7/deployments' => Http::response(['deployments' => []])]);
+
+    expect($this->service->latestDeployment(7))->toBeNull();
+});
+
+it('finds the deployment that was started after a previous one', function () {
+    Sleep::fake();
+
+    Http::fake([
+        'envoyer.io/api/projects/7/deployments' => Http::sequence()
+            ->push(['deployments' => [['id' => 10, 'status' => 'error']]])
+            ->push(['deployments' => [['id' => 11, 'status' => 'pending'], ['id' => 10, 'status' => 'error']]]),
+    ]);
+
+    expect($this->service->findDeploymentStartedAfter(7, 10)['id'])->toBe(11);
+
+    Sleep::assertSleptTimes(1);
+});
+
+it('gives up finding a new deployment after the attempts', function () {
+    Sleep::fake();
+
+    Http::fake([
+        'envoyer.io/api/projects/7/deployments' => Http::response(['deployments' => [['id' => 10, 'status' => 'error']]]),
+    ]);
+
+    expect($this->service->findDeploymentStartedAfter(7, 10, attempts: 3))->toBeNull();
+
+    Sleep::assertSleptTimes(2);
+});
+
+it('waits until a deployment has finished', function () {
+    Sleep::fake();
+
+    Http::fake([
+        'envoyer.io/api/projects/7/deployments/11' => Http::sequence()
+            ->push(['deployment' => ['id' => 11, 'status' => 'pending']])
+            ->push(['deployment' => ['id' => 11, 'status' => 'running']])
+            ->push(['deployment' => ['id' => 11, 'status' => 'running']])
+            ->push(['deployment' => ['id' => 11, 'status' => 'finished']]),
+    ]);
+
+    $seen = [];
+    $deployment = $this->service->waitForDeployment(7, 11, timeoutSeconds: 600, intervalSeconds: 10, onPoll: function (array $deployment, int $elapsed) use (&$seen): void {
+        $seen[] = "{$elapsed}:{$deployment['status']}";
+    });
+
+    expect($deployment['status'])->toBe('finished')
+        ->and($seen)->toBe(['0:pending', '10:running', '20:running', '30:finished']);
+
+    Sleep::assertSleptTimes(3);
+});
+
+it('stops waiting when a deployment fails', function (string $status) {
+    Sleep::fake();
+
+    Http::fake([
+        'envoyer.io/api/projects/7/deployments/11' => Http::sequence()
+            ->push(['deployment' => ['id' => 11, 'status' => 'running']])
+            ->push(['deployment' => ['id' => 11, 'status' => $status]]),
+    ]);
+
+    $deployment = $this->service->waitForDeployment(7, 11, timeoutSeconds: 600);
+
+    expect(EnvoyerService::deploymentFailed($deployment))->toBeTrue()
+        ->and(EnvoyerService::deploymentFinished($deployment))->toBeFalse();
+})->with(['error', 'failed', 'cancelled']);
+
+it('stops waiting at the timeout and returns the last status', function () {
+    Sleep::fake();
+
+    Http::fake([
+        'envoyer.io/api/projects/7/deployments/11' => Http::response(['deployment' => ['id' => 11, 'status' => 'running']]),
+    ]);
+
+    $deployment = $this->service->waitForDeployment(7, 11, timeoutSeconds: 60, intervalSeconds: 10);
+
+    expect($deployment['status'])->toBe('running');
+
+    Sleep::assertSleptTimes(6);
+    Http::assertSentCount(7);
+});
+
+it('keeps polling through a short Envoyer hiccup', function () {
+    Sleep::fake();
+
+    Http::fake([
+        'envoyer.io/api/projects/7/deployments/11' => Http::sequence()
+            ->push(['message' => 'Server Error'], 500)
+            ->push(['message' => 'Too Many Attempts.'], 429)
+            ->push(['deployment' => ['id' => 11, 'status' => 'finished']]),
+    ]);
+
+    expect($this->service->waitForDeployment(7, 11, timeoutSeconds: 600)['status'])->toBe('finished');
+});
+
+it('gives up when Envoyer keeps failing while polling', function () {
+    Sleep::fake();
+
+    Http::fake([
+        'envoyer.io/api/projects/7/deployments/11' => Http::response(['message' => 'Server Error'], 500),
+    ]);
+
+    expect(fn () => $this->service->waitForDeployment(7, 11, timeoutSeconds: 600))
+        ->toThrow(EnvoyerApiException::class, 'get deployment');
+
+    Http::assertSentCount(3);
 });
