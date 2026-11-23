@@ -8,6 +8,7 @@ use Illuminate\Console\Command;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Process;
 use InvalidArgumentException;
+use Nettt\NetttTools\Enums\GitProvider;
 use Nettt\NetttTools\Enums\ProjectType;
 use Nettt\NetttTools\Exceptions\EnvoyerApiException;
 use Nettt\NetttTools\Services\EnvoyerService;
@@ -105,9 +106,12 @@ final class NetttVm06NewSiteCommand extends Command
             $this->newLine();
         }
 
+        $gitRemote = $this->detectGitRemote();
+        $provider = GitProvider::fromRemote($gitRemote);
+
         $repository = EnvoyerService::normalizeRepository(text(
-            label: 'Bitbucket repository',
-            default: $this->detectGitRepository() ?? "nettt/{$slug}",
+            label: "{$provider->label()} repository",
+            default: $this->repositoryFromRemote($gitRemote) ?? "Nettt/{$slug}",
             required: true,
         ));
 
@@ -140,7 +144,7 @@ final class NetttVm06NewSiteCommand extends Command
                 ['Redirects to canonical', $hostnames->redirectHosts === [] ? '-' : implode(', ', $hostnames->redirectHosts)],
                 ['Aliases (same app)', $hostnames->aliases === [] ? '-' : implode(', ', $hostnames->aliases)],
                 ['APP_URL', $hostnames->appUrl()],
-                ['Repository', $repository],
+                ['Repository', "{$repository} ({$provider->label()})"],
                 ['Branch', $branch],
                 ['PHP version', self::PHP_VERSION],
                 ['Database', $createDatabase ? "Yes ({$dbName})" : 'No'],
@@ -156,7 +160,7 @@ final class NetttVm06NewSiteCommand extends Command
         }
 
         if ($this->dryRun) {
-            $this->printDryRunSummary($hostnames, $slug, $dbName, $repository, $deploymentPath, $createDatabase);
+            $this->printDryRunSummary($hostnames, $slug, $dbName, $repository, $provider, $deploymentPath, $createDatabase);
 
             return self::SUCCESS;
         }
@@ -171,7 +175,7 @@ final class NetttVm06NewSiteCommand extends Command
         $this->newLine();
         info('=== Envoyer Setup ===');
 
-        $envoyerData = $this->setupEnvoyer($envoyer, $remote, $slug, $repository, $branch, $deploymentPath, $domain);
+        $envoyerData = $this->setupEnvoyer($envoyer, $remote, $slug, $repository, $provider, $branch, $deploymentPath, $domain);
 
         if ($envoyerData === null) {
             return $this->failureExit('Envoyer setup');
@@ -227,7 +231,7 @@ final class NetttVm06NewSiteCommand extends Command
         return self::FAILURE;
     }
 
-    private function detectGitRepository(): ?string
+    private function detectGitRemote(): ?string
     {
         $result = Process::path(base_path())->run(['git', 'config', '--get', 'remote.origin.url']);
 
@@ -237,11 +241,16 @@ final class NetttVm06NewSiteCommand extends Command
 
         $url = trim($result->output());
 
-        if ($url === '') {
+        return $url === '' ? null : $url;
+    }
+
+    private function repositoryFromRemote(?string $remote): ?string
+    {
+        if ($remote === null) {
             return null;
         }
 
-        if (preg_match('#[:/]([^/:]+/[^/]+?)(?:\.git)?$#', $url, $matches)) {
+        if (preg_match('#[:/]([^/:]+/[^/]+?)(?:\.git)?$#', $remote, $matches)) {
             return $matches[1];
         }
 
@@ -265,7 +274,7 @@ final class NetttVm06NewSiteCommand extends Command
         return $aliases;
     }
 
-    private function printDryRunSummary(Vm06Hostnames $hostnames, string $slug, ?string $dbName, string $repository, string $deploymentPath, bool $createDatabase): void
+    private function printDryRunSummary(Vm06Hostnames $hostnames, string $slug, ?string $dbName, string $repository, GitProvider $provider, string $deploymentPath, bool $createDatabase): void
     {
         $domain = $hostnames->canonical;
 
@@ -281,7 +290,7 @@ final class NetttVm06NewSiteCommand extends Command
         if ($createDatabase) {
             info("2. Server: sudo sh /home/nettt/create-db.sh {$dbName}");
         }
-        info("3. Envoyer: Create project with repo {$repository} (monitor: https://{$domain})");
+        info("3. Envoyer: Create project with {$provider->label()} repo {$repository} (monitor: https://{$domain})");
         info("4. Envoyer: Add server VM06 with path {$deploymentPath}");
         info('5. Server: Add Envoyer SSH key to authorized_keys');
         info('6. Envoyer: Wait for server connection to be verified');
@@ -474,12 +483,13 @@ final class NetttVm06NewSiteCommand extends Command
         RemoteConnection $remote,
         string $slug,
         string $repository,
+        GitProvider $provider,
         string $branch,
         string $deploymentPath,
         string $domain,
     ): ?array {
         try {
-            $projectData = $this->ensureEnvoyerProject($envoyer, $slug, $repository, $branch, $domain);
+            $projectData = $this->ensureEnvoyerProject($envoyer, $slug, $repository, $provider, $branch, $domain);
             $serverData = $this->ensureEnvoyerServer($envoyer, $projectData, $deploymentPath);
 
             $this->ensureSshKeyAuthorized($envoyer, $remote, $projectData, $serverData);
@@ -498,7 +508,7 @@ final class NetttVm06NewSiteCommand extends Command
         }
     }
 
-    private function ensureEnvoyerProject(EnvoyerService $envoyer, string $slug, string $repository, string $branch, string $domain): array
+    private function ensureEnvoyerProject(EnvoyerService $envoyer, string $slug, string $repository, GitProvider $provider, string $branch, string $domain): array
     {
         $existingId = $this->state->getEnvoyerProjectId();
 
@@ -511,7 +521,7 @@ final class NetttVm06NewSiteCommand extends Command
         $monitorUrl = "https://{$domain}";
 
         info("Creating project in Envoyer: {$slug}...");
-        $projectData = $envoyer->createProject($slug, $repository, $branch, $monitorUrl);
+        $projectData = $envoyer->createProject($slug, $repository, $branch, $monitorUrl, $provider);
         $this->state->set('envoyer_project_id', (int) $projectData['id']);
         $this->state->markCompleted(Vm06SiteState::STEP_ENVOYER_PROJECT_CREATED);
         $this->state->markCompleted(Vm06SiteState::STEP_ENVOYER_MONITOR_UPDATED);

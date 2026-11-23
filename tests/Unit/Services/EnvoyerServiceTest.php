@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Illuminate\Support\Facades\Http;
+use Nettt\NetttTools\Enums\GitProvider;
 use Nettt\NetttTools\Exceptions\EnvoyerApiException;
 use Nettt\NetttTools\Services\EnvoyerService;
 
@@ -38,11 +39,26 @@ it('creates a project with correct parameters', function () {
     Http::assertSent(function ($request) {
         return $request->url() === 'https://envoyer.io/api/projects'
             && $request['name'] === 'my-project'
-            && $request['provider'] === 'bitbucket'
+            && $request['provider'] === 'github'
             && $request['repository'] === 'nettt/my-project'
             && $request['branch'] === 'main'
             && $request['type'] === 'laravel-5';
     });
+});
+
+it('creates a project on bitbucket when asked', function () {
+    Http::fake([
+        'envoyer.io/api/projects' => Http::response(['project' => [
+            'id' => 43,
+            'name' => 'legacy-project',
+        ]]),
+    ]);
+
+    $this->service->createProject('legacy-project', 'nettt/legacy-project', 'main', provider: GitProvider::Bitbucket);
+
+    Http::assertSent(fn ($request) => $request->url() === 'https://envoyer.io/api/projects'
+        && $request['provider'] === 'bitbucket'
+        && $request['repository'] === 'nettt/legacy-project');
 });
 
 it('adds a server with vm06 defaults', function () {
@@ -221,6 +237,8 @@ it('strips a trailing .git from the repository name', function (string $input, s
     ['git@bitbucket.org:nettt/ols-2027.git', 'nettt/ols-2027'],
     ['https://bitbucket.org/nettt/ols-2027.git', 'nettt/ols-2027'],
     ['https://user@bitbucket.org/nettt/ols-2027', 'nettt/ols-2027'],
+    ['git@github.com:Nettt/ols-2027.git', 'Nettt/ols-2027'],
+    ['https://github.com/Nettt/ols-2027.git', 'Nettt/ols-2027'],
 ]);
 
 it('falls back to the ssh repository when plain_repository is missing', function () {
@@ -267,6 +285,44 @@ it('enables push to deploy', function () {
         return $request->method() === 'POST'
             && str_ends_with($request->url(), '/projects/42/deployment-hook');
     });
+});
+
+it('keeps the provider of the project when enabling push to deploy', function () {
+    Http::fake([
+        'envoyer.io/api/projects/42' => Http::response(['project' => [
+            'id' => 42,
+            'provider' => 'bitbucket',
+            'plain_repository' => 'nettt/example',
+            'branch' => 'main',
+        ]]),
+        'envoyer.io/api/projects/42/source' => Http::response([]),
+        'envoyer.io/api/projects/42/deployment-hook' => Http::response([]),
+    ]);
+
+    $this->service->enablePushToDeploy(42);
+
+    Http::assertSent(fn ($request) => $request->method() === 'PUT'
+        && str_ends_with($request->url(), '/projects/42/source')
+        && $request['provider'] === 'bitbucket');
+});
+
+it('falls back to github when the project has no provider', function () {
+    Http::fake([
+        'envoyer.io/api/projects/42' => Http::response(['project' => [
+            'id' => 42,
+            'plain_repository' => 'Nettt/example',
+            'branch' => 'main',
+        ]]),
+        'envoyer.io/api/projects/42/source' => Http::response([]),
+        'envoyer.io/api/projects/42/deployment-hook' => Http::response([]),
+    ]);
+
+    $this->service->enablePushToDeploy(42);
+
+    Http::assertSent(fn ($request) => $request->method() === 'PUT'
+        && str_ends_with($request->url(), '/projects/42/source')
+        && $request['provider'] === 'github'
+        && $request['repository'] === 'Nettt/example');
 });
 
 it('lists the deployments of a project', function () {

@@ -6,6 +6,7 @@ namespace Nettt\NetttTools\Services;
 
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Http;
+use Nettt\NetttTools\Enums\GitProvider;
 use Nettt\NetttTools\Exceptions\EnvoyerApiException;
 
 final class EnvoyerService
@@ -36,11 +37,16 @@ final class EnvoyerService
         return $this->get("projects/{$projectId}", 'get project')['project'];
     }
 
-    public function createProject(string $name, string $repository, string $branch = 'main', ?string $monitorUrl = null): array
-    {
+    public function createProject(
+        string $name,
+        string $repository,
+        string $branch = 'main',
+        ?string $monitorUrl = null,
+        GitProvider $provider = GitProvider::GitHub,
+    ): array {
         $payload = [
             'name' => $name,
-            'provider' => 'bitbucket',
+            'provider' => $provider->value,
             'repository' => self::normalizeRepository($repository),
             'branch' => $branch,
             'type' => 'laravel-5',
@@ -247,7 +253,7 @@ final class EnvoyerService
         $project = $this->getProject($projectId);
 
         $this->updateProjectSource($projectId, [
-            'provider' => $project['provider'] ?? 'bitbucket',
+            'provider' => $project['provider'] ?? GitProvider::GitHub->value,
             'repository' => self::normalizeRepository($project['plain_repository'] ?? $project['repository'] ?? ''),
             'branch' => $project['branch'] ?? 'main',
             'push_to_deploy' => true,

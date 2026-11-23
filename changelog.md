@@ -2,6 +2,7 @@
 
 ## 2026-11-12
 
+- Nieuwe site op vm06 (`nettt:vm06-new-site`): werkt nu standaard met GitHub, als voorbereiding op de verhuizing van Bitbucket naar GitHub. Het commando kijkt naar de `origin`-remote van het project: staat die op GitHub, of is er geen remote, dan maakt het het Envoyer-project op GitHub aan. Projecten die nog op Bitbucket staan, krijgen Bitbucket, zodat die tijdens de overgang gewoon blijven werken. Zonder remote stelt het commando `Nettt/<slug>` voor als repository. Push-to-deploy aanzetten neemt de provider van het bestaande Envoyer-project over
 - AI-skills
     - Nieuwe skill `nettt-solve-ticket`: Sjeng, de AI-medewerker, lost een ticket zelfstandig op. Hij haalt live data op, lost het op en test het, merget naar `develop` en maakt een rapport als snippet. Daarna zet hij een controleticket in de algemene backlog, zodat een developer het werk nakijkt. Sjeng releaset nooit. De skill wordt gestart door het script van Sjeng op de Mac mini (`/nettt-solve-ticket <nummer>`)
 - AI-skills: de skill `nettt-solve-ticket` is weer verwijderd. De werkinstructie van Sjeng staat nu in de Nettt MCP (`tickets-solve-ticket-instructions-tool`), zodat hij in elke repo en elke AI-tool werkt, ook in projecten zonder recente nettt-tools
