@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Illuminate\Support\Facades\Http;
+use Nettt\NetttTools\Enums\GitProvider;
 use Nettt\NetttTools\Exceptions\EnvoyerApiException;
 use Nettt\NetttTools\Services\EnvoyerService;
 
@@ -44,6 +45,26 @@ it('creates a project with correct parameters', function () {
             && $request['type'] === 'laravel-5';
     });
 });
+
+it('sends the provider of the repository when creating a project', function (GitProvider $provider, string $repository, string $expected) {
+    Http::fake([
+        'envoyer.io/api/projects' => Http::response(['project' => [
+            'id' => 43,
+            'name' => 'louisraemaekers',
+        ]]),
+    ]);
+
+    $this->service->createProject('louisraemaekers', $repository, 'main', provider: $provider);
+
+    Http::assertSent(fn ($request) => $request->url() === 'https://envoyer.io/api/projects'
+        && $request['provider'] === $provider->value
+        && $request['repository'] === $expected);
+})->with([
+    'github ssh remote' => [GitProvider::GitHub, 'git@github.com:Nettt/louisraemaekers.git', 'Nettt/louisraemaekers'],
+    'github https remote' => [GitProvider::GitHub, 'https://github.com/Nettt/louisraemaekers', 'Nettt/louisraemaekers'],
+    'bitbucket ssh remote' => [GitProvider::Bitbucket, 'git@ssh.bitbucket.org:nettt/ols-2027.git', 'nettt/ols-2027'],
+    'bitbucket owner/name' => [GitProvider::Bitbucket, 'nettt/ols-2027', 'nettt/ols-2027'],
+]);
 
 it('adds a server with vm06 defaults', function () {
     Http::fake([
@@ -221,7 +242,38 @@ it('strips a trailing .git from the repository name', function (string $input, s
     ['git@bitbucket.org:nettt/ols-2027.git', 'nettt/ols-2027'],
     ['https://bitbucket.org/nettt/ols-2027.git', 'nettt/ols-2027'],
     ['https://user@bitbucket.org/nettt/ols-2027', 'nettt/ols-2027'],
+    ['git@ssh.bitbucket.org:nettt/ols-2027.git', 'nettt/ols-2027'],
+    ['git@github.com:Nettt/ols-2027.git', 'Nettt/ols-2027'],
+    ['https://github.com/Nettt/ols-2027.git', 'Nettt/ols-2027'],
+    ['https://github.com/Nettt/ols-2027', 'Nettt/ols-2027'],
+    ['https://github.com/Nettt/ols-2027/', 'Nettt/ols-2027'],
+    ['ssh://git@github.com/Nettt/ols-2027.git', 'Nettt/ols-2027'],
+    ['github.com/Nettt/ols-2027', 'Nettt/ols-2027'],
+    ['Nettt/ols-2027', 'Nettt/ols-2027'],
 ]);
+
+it('finds a project by repository regardless of case', function () {
+    Http::fake([
+        'envoyer.io/api/projects' => Http::response(['projects' => [
+            ['id' => 7, 'provider' => 'github', 'plain_repository' => 'Nettt/louisraemaekers'],
+        ]]),
+    ]);
+
+    expect($this->service->findProjectByRepository('nettt/louisraemaekers')['id'] ?? null)->toBe(7);
+});
+
+it('only matches a project on the same provider when a provider is given', function () {
+    Http::fake([
+        'envoyer.io/api/projects' => Http::response(['projects' => [
+            ['id' => 1, 'provider' => 'bitbucket', 'plain_repository' => 'nettt/site'],
+            ['id' => 2, 'provider' => 'github', 'plain_repository' => 'Nettt/site'],
+        ]]),
+    ]);
+
+    expect($this->service->findProjectByRepository('Nettt/site', GitProvider::GitHub)['id'] ?? null)->toBe(2)
+        ->and($this->service->findProjectByRepository('nettt/site', GitProvider::Bitbucket)['id'] ?? null)->toBe(1)
+        ->and($this->service->findProjectByRepository('nettt/other', GitProvider::GitHub))->toBeNull();
+});
 
 it('falls back to the ssh repository when plain_repository is missing', function () {
     Http::fake([
@@ -268,6 +320,72 @@ it('enables push to deploy', function () {
             && str_ends_with($request->url(), '/projects/42/deployment-hook');
     });
 });
+
+it('keeps the provider of the project when enabling push to deploy', function () {
+    Http::fake([
+        'envoyer.io/api/projects/42' => Http::response(['project' => [
+            'id' => 42,
+            'provider' => 'bitbucket',
+            'plain_repository' => 'nettt/example',
+            'branch' => 'main',
+        ]]),
+        'envoyer.io/api/projects/42/source' => Http::response([]),
+        'envoyer.io/api/projects/42/deployment-hook' => Http::response([]),
+    ]);
+
+    $this->service->enablePushToDeploy(42);
+
+    Http::assertSent(fn ($request) => $request->method() === 'PUT'
+        && str_ends_with($request->url(), '/projects/42/source')
+        && $request['provider'] === 'bitbucket');
+});
+
+it('keeps github as provider when enabling push to deploy for a github project', function () {
+    Http::fake([
+        'envoyer.io/api/projects/42' => Http::response(['project' => [
+            'id' => 42,
+            'provider' => 'github',
+            'repository' => 'git@github.com:Nettt/example.git',
+            'plain_repository' => 'Nettt/example',
+            'branch' => 'main',
+        ]]),
+        'envoyer.io/api/projects/42/source' => Http::response([]),
+        'envoyer.io/api/projects/42/deployment-hook' => Http::response([]),
+    ]);
+
+    $this->service->enablePushToDeploy(42);
+
+    Http::assertSent(fn ($request) => $request->method() === 'PUT'
+        && str_ends_with($request->url(), '/projects/42/source')
+        && $request['provider'] === 'github'
+        && $request['repository'] === 'Nettt/example'
+        && $request['push_to_deploy'] === true);
+    Http::assertSent(fn ($request) => $request->method() === 'POST'
+        && str_ends_with($request->url(), '/projects/42/deployment-hook'));
+});
+
+it('derives the provider from the repository url when the project has none', function (?string $repository, string $expected) {
+    Http::fake([
+        'envoyer.io/api/projects/42' => Http::response(['project' => array_filter([
+            'id' => 42,
+            'repository' => $repository,
+            'plain_repository' => 'Nettt/example',
+            'branch' => 'main',
+        ])]),
+        'envoyer.io/api/projects/42/source' => Http::response([]),
+        'envoyer.io/api/projects/42/deployment-hook' => Http::response([]),
+    ]);
+
+    $this->service->enablePushToDeploy(42);
+
+    Http::assertSent(fn ($request) => $request->method() === 'PUT'
+        && str_ends_with($request->url(), '/projects/42/source')
+        && $request['provider'] === $expected);
+})->with([
+    'github url' => ['git@github.com:Nettt/example.git', 'github'],
+    'bitbucket url' => ['git@bitbucket.org:nettt/example.git', 'bitbucket'],
+    'no url keeps the old bitbucket default' => [null, 'bitbucket'],
+]);
 
 it('lists the deployments of a project', function () {
     Http::fake([
