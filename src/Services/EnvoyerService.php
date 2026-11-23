@@ -42,7 +42,7 @@ final class EnvoyerService
         string $repository,
         string $branch = 'main',
         ?string $monitorUrl = null,
-        GitProvider $provider = GitProvider::GitHub,
+        GitProvider $provider = GitProvider::Bitbucket,
     ): array {
         $payload = [
             'name' => $name,
@@ -253,7 +253,9 @@ final class EnvoyerService
         $project = $this->getProject($projectId);
 
         $this->updateProjectSource($projectId, [
-            'provider' => $project['provider'] ?? GitProvider::GitHub->value,
+            'provider' => $project['provider']
+                ?? GitProvider::fromRemote($project['repository'] ?? null)?->value
+                ?? GitProvider::Bitbucket->value,
             'repository' => self::normalizeRepository($project['plain_repository'] ?? $project['repository'] ?? ''),
             'branch' => $project['branch'] ?? 'main',
             'push_to_deploy' => true,
@@ -281,13 +283,23 @@ final class EnvoyerService
         return null;
     }
 
-    public function findProjectByRepository(string $repository): ?array
+    /**
+     * Repository names are compared case-insensitively (GitHub and Bitbucket
+     * both treat `Nettt/site` and `nettt/site` as the same repository). With a
+     * provider, a project on another provider never matches: after a move from
+     * Bitbucket to GitHub the old Bitbucket project is a different repository.
+     */
+    public function findProjectByRepository(string $repository, ?GitProvider $provider = null): ?array
     {
-        $repository = self::normalizeRepository($repository);
+        $repository = strtolower(self::normalizeRepository($repository));
         $projects = $this->listProjects();
 
         foreach ($projects as $project) {
-            if (self::normalizeRepository($project['plain_repository'] ?? '') === $repository) {
+            if ($provider !== null && ($project['provider'] ?? null) !== $provider->value) {
+                continue;
+            }
+
+            if (strtolower(self::normalizeRepository($project['plain_repository'] ?? '')) === $repository) {
                 return $project;
             }
         }
@@ -299,21 +311,23 @@ final class EnvoyerService
      * Envoyer expects a repository as `owner/name` (see the API docs). A trailing
      * `.git` is accepted on create, but then the push-to-deploy webhook can't be
      * registered ("Error updating project webhooks"). SSH/HTTPS remotes, like the
-     * `repository` field Envoyer itself returns, are reduced to `owner/name` too.
+     * `repository` field Envoyer itself returns, are reduced to `owner/name` too,
+     * for GitHub (`git@github.com:Nettt/site.git`, `https://github.com/Nettt/site`)
+     * and Bitbucket (`git@ssh.bitbucket.org:nettt/site.git`) alike.
      */
     public static function normalizeRepository(string $repository): string
     {
         $repository = rtrim(trim($repository), '/');
 
-        if (str_contains($repository, '@') || str_contains($repository, '://')) {
-            if (preg_match('#[:/]([^/:]+/[^/:]+)$#', $repository, $matches)) {
-                $repository = $matches[1];
-            }
+        if (str_ends_with($repository, '.git')) {
+            $repository = substr($repository, 0, -4);
         }
 
-        return str_ends_with($repository, '.git')
-            ? substr($repository, 0, -4)
-            : $repository;
+        if (preg_match('#([^/:@]+/[^/:@]+)$#', $repository, $matches)) {
+            return $matches[1];
+        }
+
+        return $repository;
     }
 
     private function get(string $endpoint, string $action): array

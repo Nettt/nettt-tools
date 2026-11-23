@@ -34,6 +34,11 @@ If `{domain}` or `{slug}` is missing, stop and ask for it. Don't run Artisan, SS
 1. Local environment only: `grep '^APP_ENV=' .env` must not be `production` or `staging`.
 2. `grep '^ENVOYER_API_TOKEN=' .env` must be set. If not, tell the user to create a token at https://envoyer.io/user/api.
 3. DNS: **every** hostname (canonical, the apex redirect and all aliases) must point to vm06. The command checks this and stops if one does not.
+4. Repository: `git remote get-url origin` tells the git provider. GitHub (`github.com`) and Bitbucket (`bitbucket.org`, `ssh.bitbucket.org`) both work. Envoyer must be connected to that provider (Envoyer > Account > Source Control) with access to the repository; for GitHub that includes access to the `Nettt` organisation.
+
+## Git provider
+
+The command detects the provider from the `origin` remote and asks for the repository with the matching label (`GitHub repository` / `Bitbucket repository`), pre-filled as `owner/name` from the remote. Without a recognisable remote it asks for the provider first (default GitHub) and suggests `Nettt/{slug}` on GitHub or `nettt/{slug}` on Bitbucket. Override the detection with `--provider=github` or `--provider=bitbucket`, for example when the remote still points to the old Bitbucket repository but the site must deploy from GitHub. Push-to-deploy uses the provider of the Envoyer project, so it works the same for both.
 
 ## Run
 
@@ -44,7 +49,7 @@ php artisan nettt:vm06-new-site {domain} {slug} --dry-run
 php artisan nettt:vm06-new-site craithlab.com craithlab --alias=store.craithlab.com --alias=qr.craithlab.com --dry-run
 ```
 
-Show the hostname overview to the user, then run the same command without `--dry-run`. The command asks for the repository, branch, project type, database and Envoyer encryption key.
+Show the hostname overview to the user, then run the same command without `--dry-run`. The command asks for the repository (and the provider when the remote does not tell), branch, project type, database and Envoyer encryption key.
 
 ## On failure
 

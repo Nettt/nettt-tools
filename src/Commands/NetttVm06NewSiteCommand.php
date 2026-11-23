@@ -33,6 +33,7 @@ final class NetttVm06NewSiteCommand extends Command
         {domain : Domain to deploy to. An apex domain always becomes www (nettt.nl → www.nettt.nl); subdomains stay as-is (nettt.n3ttt.nl)}
         {slug : Project slug, lowercase letters/numbers/hyphens only (e.g. nettt)}
         {--alias=* : Extra hostname served by the same app, never www (e.g. --alias=store.craithlab.com)}
+        {--provider= : Git provider of the repository: github or bitbucket (default: detected from the origin remote)}
         {--dry-run : Show all steps without executing them}
         {--force-reset : Discard any local resume state before starting}';
 
@@ -71,6 +72,19 @@ final class NetttVm06NewSiteCommand extends Command
             return self::FAILURE;
         }
 
+        $providerOption = $this->option('provider');
+        $forcedProvider = null;
+
+        if ($providerOption !== null && $providerOption !== '') {
+            $forcedProvider = GitProvider::tryFrom(strtolower((string) $providerOption));
+
+            if ($forcedProvider === null) {
+                error("Invalid --provider \"{$providerOption}\": use github or bitbucket.");
+
+                return self::FAILURE;
+            }
+        }
+
         if (empty(config('nettt-tools.envoyer.token'))) {
             error('ENVOYER_API_TOKEN is not set in your .env file.');
 
@@ -107,11 +121,17 @@ final class NetttVm06NewSiteCommand extends Command
         }
 
         $gitRemote = $this->detectGitRemote();
-        $provider = GitProvider::fromRemote($gitRemote);
+        $provider = $forcedProvider ?? GitProvider::fromRemote($gitRemote) ?? GitProvider::from(select(
+            label: 'Git provider',
+            options: collect(GitProvider::cases())
+                ->mapWithKeys(fn (GitProvider $case) => [$case->value => $case->label()])
+                ->all(),
+            default: GitProvider::GitHub->value,
+        ));
 
         $repository = EnvoyerService::normalizeRepository(text(
             label: "{$provider->label()} repository",
-            default: $this->repositoryFromRemote($gitRemote) ?? "Nettt/{$slug}",
+            default: self::defaultRepository($gitRemote, $provider, $slug),
             required: true,
         ));
 
@@ -155,7 +175,7 @@ final class NetttVm06NewSiteCommand extends Command
         $this->newLine();
         info('=== Pre-flight checks ===');
 
-        if (! $this->preFlightChecks($remote, $envoyer, $domain, $repository)) {
+        if (! $this->preFlightChecks($remote, $envoyer, $domain, $repository, $provider)) {
             return self::FAILURE;
         }
 
@@ -244,17 +264,21 @@ final class NetttVm06NewSiteCommand extends Command
         return $url === '' ? null : $url;
     }
 
-    private function repositoryFromRemote(?string $remote): ?string
+    /**
+     * The origin remote is the default repository, unless the provider was
+     * overridden to another provider than the remote points at: then the remote
+     * is a different repository and the Nettt account on the chosen provider
+     * is the better guess.
+     */
+    public static function defaultRepository(?string $remote, GitProvider $provider, string $slug): string
     {
-        if ($remote === null) {
-            return null;
+        $detected = GitProvider::fromRemote($remote);
+
+        if ($remote !== null && $remote !== '' && ($detected === null || $detected === $provider)) {
+            return EnvoyerService::normalizeRepository($remote);
         }
 
-        if (preg_match('#[:/]([^/:]+/[^/]+?)(?:\.git)?$#', $remote, $matches)) {
-            return $matches[1];
-        }
-
-        return null;
+        return "{$provider->defaultOwner()}/{$slug}";
     }
 
     /**
@@ -303,7 +327,7 @@ final class NetttVm06NewSiteCommand extends Command
         info('Dry-run completed. No changes were made.');
     }
 
-    private function preFlightChecks(RemoteConnection $remote, EnvoyerService $envoyer, string $domain, string $repository): bool
+    private function preFlightChecks(RemoteConnection $remote, EnvoyerService $envoyer, string $domain, string $repository, GitProvider $provider): bool
     {
         info('Testing SSH connection to vm06...');
         $probe = $remote->probeConnection();
@@ -341,7 +365,7 @@ final class NetttVm06NewSiteCommand extends Command
         info('Checking if project already exists in Envoyer...');
 
         try {
-            $existing = $envoyer->findProjectByRepository($repository);
+            $existing = $envoyer->findProjectByRepository($repository, $provider);
         } catch (EnvoyerApiException $e) {
             error('Cannot reach Envoyer: '.$e->getMessage());
 
@@ -503,6 +527,7 @@ final class NetttVm06NewSiteCommand extends Command
             return ['project' => $projectData, 'server' => $serverData];
         } catch (EnvoyerApiException $e) {
             error('Envoyer API error: '.$e->getMessage());
+            $this->line("  Hint: Envoyer must be connected to {$provider->label()} (Envoyer > Account > Source Control) with access to {$repository}.");
 
             return null;
         }
@@ -864,7 +889,7 @@ final class NetttVm06NewSiteCommand extends Command
             $this->line('✓ Push-to-deploy enabled');
         } catch (EnvoyerApiException $e) {
             warning('Failed to enable push-to-deploy: '.$e->getMessage());
-            warning('Enable this manually in Envoyer under Project Settings > Source Control.');
+            warning('Enable this manually in Envoyer under Project Settings > Source Control. The account connected to the git provider needs admin rights on the repository to register the webhook.');
         }
     }
 
