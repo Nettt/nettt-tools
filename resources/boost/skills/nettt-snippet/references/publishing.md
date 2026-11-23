@@ -20,7 +20,8 @@ names; the full tool prefix depends on how the server is connected (e.g.
 | `lint-snippet` | `slug` | Findings |
 | `publish-snippet` | `slug`, `allowed_origins` | Public URL, embed code, CSP rules |
 | `rollback-snippet` | `slug`, `version` | The restored version |
-| `add-snippet-image` | `slug`, `filename`, `base64`, `alt` | The `src` and sample markup |
+| `request-snippet-image-upload` | `slug`, `filename`, `alt` | A one-time upload URL and the `curl` command; the upload returns the `src` |
+| `add-snippet-image` | `slug`, `filename`, `base64`, `alt` | The `src` and sample markup — small images without a shell only |
 | `remove-snippet-image` | `slug`, `image` | Confirmation |
 | `delete-snippet` | `slug` | Confirmation — irreversible |
 

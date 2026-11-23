@@ -1,11 +1,27 @@
 # Changelog
 
+## 2026-11-20
+
+- AI-skills
+    - Nieuwe skill `nettt-tickets-check`: neemt de openstaande controletickets van een klant met je door. De skill verzamelt de controletickets en de bijbehorende hoofdtickets, vraagt welke tickets mee gaan in de ronde (tickets waarover iets onduidelijk is blijven liggen) en laat het werk kritisch nakijken. Daarna legt hij je de beslissingen een voor een voor en houdt hij alles bij op een pagina die je live kunt volgen. Vervolgens bouwt hij de afgesproken fixes, legt hij het geheel naast de oorspronkelijke vraag van de klant, releaset hij en controleert hij of alles live goed staat. Tot slot sluit hij de tickets af met de uren die jij kiest en zet hij een conceptmail voor de klant klaar
+
+## 2026-11-19
+
+- Skill `nettt-mail`: in documentatiemails staat de regel `--- 🤖 AI gegenereerd ---` nu vetgedrukt vóór en na het door AI geschreven deel, zodat de klant precies ziet waar dat deel begint en eindigt
+
+## 2026-11-18
+
+- Skill `nettt-mail`: mails met documentatie of een langere uitleg hebben nu een vaste opbouw. Eerst een korte, persoonlijke inleiding van de afzender, dan een zin dat de uitleg door AI is geschreven, daarna de uitleg in eenvoudige taal met een screenshot bij elke stap, en als afsluiting van dat deel de regel `--- 🤖 AI gegenereerd ---`. De screenshots maakt de skill zelf. Zo kan de klant de uitleg volgen en is meteen duidelijk welk deel door AI is geschreven
+- Skill `nettt-fix-writing-style`: laat de markering `--- 🤖 AI gegenereerd ---` in documentatiemails staan, de enige emoji die in een Nettt-mail mag
+- Deployment: sleutelbestanden in `storage` (zoals de Passport-sleutels `oauth-private.key` en `oauth-public.key`) blijven na een deploy alleen leesbaar voor de eigenaar (600). Voorheen zette elke deploy ze op 664, waarna Passport ze weigerde en inloggen en elke MCP-aanroep een foutmelding gaven. Een handmatige `chmod 600` na een deploy is niet meer nodig
+
 ## 2026-11-12
 
-- Nieuwe site op vm06 (`nettt:vm06-new-site`): werkt nu standaard met GitHub, als voorbereiding op de verhuizing van Bitbucket naar GitHub. Het commando kijkt naar de `origin`-remote van het project: staat die op GitHub, of is er geen remote, dan maakt het het Envoyer-project op GitHub aan. Projecten die nog op Bitbucket staan, krijgen Bitbucket, zodat die tijdens de overgang gewoon blijven werken. Zonder remote stelt het commando `Nettt/<slug>` voor als repository. Push-to-deploy aanzetten neemt de provider van het bestaande Envoyer-project over
+- Skill `nettt-add-ticket`: elk ticket begint nu met de URL van de applicatie waar het over gaat. Heeft een klant meerdere applicaties (zoals een hoofdsite, een eventsite en een ledenportaal), dan kiest de skill de juiste uit de domeinen van de klant of vraagt hij welke het is
 - AI-skills
     - Nieuwe skill `nettt-solve-ticket`: Sjeng, de AI-medewerker, lost een ticket zelfstandig op. Hij haalt live data op, lost het op en test het, merget naar `develop` en maakt een rapport als snippet. Daarna zet hij een controleticket in de algemene backlog, zodat een developer het werk nakijkt. Sjeng releaset nooit. De skill wordt gestart door het script van Sjeng op de Mac mini (`/nettt-solve-ticket <nummer>`)
 - AI-skills: de skill `nettt-solve-ticket` is weer verwijderd. De werkinstructie van Sjeng staat nu in de Nettt MCP (`tickets-solve-ticket-instructions-tool`), zodat hij in elke repo en elke AI-tool werkt, ook in projecten zonder recente nettt-tools
+- Skill `nettt-snippet`: afbeeldingen gaan nu als bestand via een eenmalige upload-URL naar een snippet, zodat ze niet meer beschadigd aankomen
 
 ## 2026-11-10
 

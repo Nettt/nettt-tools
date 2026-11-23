@@ -22,7 +22,7 @@ Three things make a Nettt email:
    - Reply to an email: find the email in the sender's mailbox and read the email and thread with `email-get-mail-tool`. Note how the client writes (greeting, je/u, tone).
    - Update about work: collect what was done. In a project, check `changelog.md`, `git log` or the ticket. In the vault, check the client folder.
    - If something essential is missing (who it goes to, what the client must know or do), ask a targeted question. Do not guess.
-3. **Write the text** following the rules below.
+3. **Write the text** following the rules below. If the email needs documentation or a longer explanation, follow "Documentation emails" as well.
 4. **Run the text through `nettt-fix-writing-style`.** Always, even for short emails. Invoke the skill and apply the result.
 5. **Put the text in the HTML building blocks** from `references/html.md`, including the signature with logo.
 6. **Create a draft in the sender's mailbox** (see "Creating the draft"). The logo is included automatically. Never send.
@@ -98,6 +98,38 @@ Two forms, chosen by how much text each item has:
 - **Form B, bold heading with colon and text on the same line.** For short items. No blank lines between them.
 
 The HTML for both forms is in `references/html.md`.
+
+## Documentation emails
+
+Use this format whenever a task or finished job needs documentation or a longer explanation: how the client uses a new feature, step-by-step instructions for the admin, how something works now. A short update or a reply does not need it.
+
+Fixed structure:
+
+1. **Greeting**, as usual.
+2. **Short intro in the sender's own voice.** Two or three sentences the sender could have typed themselves: what was done and why the explanation follows. Plain and personal, no AI tone. For example: `De nieuwe vacaturepagina staat live. Omdat je er straks zelf mee aan de slag gaat, heb ik de uitleg op een rij gezet.`
+3. **One sentence saying AI wrote the explanation below.** For example: `De uitleg hieronder is door AI geschreven en door ons nagekeken.` Only write "nagekeken" if the sender actually reviews the draft before sending, which they always do because we only create drafts.
+4. **The opening AI marker** `--- 🤖 AI gegenereerd ---`, bold, on its own line.
+5. **The documentation itself** (see below).
+6. **The closing AI marker**, the same bold line again, so the two markers enclose the AI-written block.
+7. **The usual ending:** closing line and the full signature, exactly as in every other email.
+
+Both markers stand on their own line with a blank line before and after, and use the HTML building block "AI marker" in `references/html.md`. They are the only place an emoji is allowed in a Nettt email; `nettt-fix-writing-style` must leave them alone.
+
+The documentation part:
+
+- **Jip-en-Janneketaal.** Even simpler than the rest of the email. Write for someone who has never seen the admin before: short sentences, one action per sentence, name buttons and menu items exactly as they appear on screen. Bold is only for list headings, so put the literal label between straight quotes: klik op "Opslaan".
+- **Steps as a list in form A.** The bold heading is the step (`Stap 1: open het beheer`), the explanation below says what to do and what the client then sees.
+- **Always screenshots.** Every step the client has to perform gets a screenshot directly below its explanation, showing exactly where to click or what to fill in. A general explanation without steps gets at least one screenshot of the result. Make the screenshots yourself (see "Making screenshots"); never ask the user for them and never leave a placeholder.
+- **Start from what the client wants to achieve**, not from how the system is built. "Een nieuwe vacature plaatsen", not "het vacature-model".
+- **End the documentation with what to do if it goes wrong**: who to contact. Keep it to one sentence.
+
+### Making screenshots
+
+- Take them from the live or test environment the client actually uses, logged in with a role that sees what the client sees. Use the browser tooling (Claude in Chrome by default). Save the PNG files in the scratchpad or `~/Herd/<project>/_bestanden/`, never in the vault.
+- Show only the relevant part of the screen. Crop with `sips --cropToHeightWidth` or take an element screenshot.
+- No passwords, tokens, personal data of other people or data of other clients in view. If they cannot be avoided, pick another page or record.
+- Scale large files down before adding them: `sips --resampleWidth 1240 file.png`. In the HTML the image is shown at 620 pixels wide (see the "Image" building block), so it stays sharp on retina screens.
+- Add them to the draft with the procedure in "Images in an email".
 
 ## Subject line
 
@@ -175,6 +207,7 @@ Go through this before the draft is created:
 - Is the sender correct, and are the sender's name, email address and mailbox in the signature and the tool calls?
 - Is `<img src="cid:nettt-logo" ...>` in the signature, and was the logo not added separately?
 - Are screenshots real images in the text, with no placeholders to fill in?
+- Documentation email: personal intro first, then the sentence that AI wrote the explanation, steps with a screenshot each, enclosed by the bold `--- 🤖 AI gegenereerd ---` marker before and after, then the usual closing line and signature?
 - Draft, not sent?
 
 ## Keeping this skill up to date
