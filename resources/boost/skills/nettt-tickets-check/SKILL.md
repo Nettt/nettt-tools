@@ -1,6 +1,6 @@
 ---
 name: nettt-tickets-check
-description: Walk through a client's open control tickets ("Controle: ... (#NNN)") with the user, from first read to closed tickets. Collects the control tickets and their main tickets from the Nettt MCP, reviews the unreleased work critically with parallel subagents, asks the user one decision at a time while keeping a living Artifact page up to date, builds the agreed fixes in worktrees, checks the original spec, releases, verifies live, completes the tickets with confirmed hours and drafts the closing client mail. Use for "neem de controletickets van <klant> door", "controleronde", "check de controle tickets", or /nettt-tickets-check.
+description: 'Walk through a client''s open control tickets ("Controle: ... (#NNN)") with the user, from first read to closed tickets. Collects the control tickets and their main tickets from the Nettt MCP, reviews the unreleased work critically with parallel subagents, asks the user one decision at a time while keeping a living Artifact page up to date, builds the agreed fixes in worktrees, checks the original spec, releases, verifies live, completes the tickets with confirmed hours and drafts the closing client mail. Use for "neem de controletickets van <klant> door", "controleronde", "check de controle tickets", or /nettt-tickets-check.'
 license: MIT
 metadata:
     author: Nettt
