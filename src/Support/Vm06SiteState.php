@@ -28,6 +28,8 @@ final class Vm06SiteState
 
     public const STEP_FIRST_DEPLOYMENT_STARTED = 'first_deployment_started';
 
+    public const STEP_FIRST_DEPLOYMENT_FINISHED = 'first_deployment_finished';
+
     public const STEP_PUSH_TO_DEPLOY_ENABLED = 'push_to_deploy_enabled';
 
     public const STEP_DOMAIN_CHANGED_ON_SERVER = 'domain_changed_on_server';

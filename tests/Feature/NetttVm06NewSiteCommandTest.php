@@ -2,12 +2,17 @@
 
 declare(strict_types=1);
 
+use Illuminate\Http\Client\Request;
+use Illuminate\Process\PendingProcess;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Process;
+use Illuminate\Support\Sleep;
 use Illuminate\Testing\PendingCommand;
 use Nettt\NetttTools\Commands\NetttVm06NewSiteCommand;
 use Nettt\NetttTools\Enums\GitProvider;
+use Nettt\NetttTools\Support\Vm06SiteState;
 
 it('registers the nettt:vm06-new-site command', function () {
     $commands = Artisan::all();
@@ -158,3 +163,261 @@ it('suggests the repository of the origin remote or the nettt account on the pro
     'remote on another provider than chosen' => ['git@bitbucket.org:nettt/old-name.git', GitProvider::GitHub, 'Nettt/louisraemaekers'],
     'unknown host keeps the remote' => ['git@git.example.com:team/site.git', GitProvider::GitHub, 'team/site'],
 ]);
+
+/**
+ * A resume state in which everything up to push-to-deploy is done, so a run
+ * goes straight to the first deployment and the content push.
+ */
+function prepareFirstDeploymentRun(object $test, array $completed = [], array $data = []): void
+{
+    $test->originalBasePath = base_path();
+    $test->basePath = sys_get_temp_dir().'/nettt-tools-new-site-'.bin2hex(random_bytes(6));
+    File::ensureDirectoryExists($test->basePath.'/public/assets');
+    File::ensureDirectoryExists($test->basePath.'/storage/app/public');
+    app()->setBasePath($test->basePath);
+
+    config()->set('nettt-tools.envoyer.token', 'test-token');
+    config()->set('nettt-tools.remote.site_folder', null);
+
+    $steps = [
+        Vm06SiteState::STEP_SITE_CREATED,
+        Vm06SiteState::STEP_ENVOYER_PROJECT_CREATED,
+        Vm06SiteState::STEP_ENVOYER_SERVER_ADDED,
+        Vm06SiteState::STEP_SSH_KEY_AUTHORIZED,
+        Vm06SiteState::STEP_SERVER_CONNECTION_VERIFIED,
+        Vm06SiteState::STEP_DEPLOYMENT_HOOKS_CREATED,
+        Vm06SiteState::STEP_ENVOYER_ENV_SET,
+        Vm06SiteState::STEP_PUSH_TO_DEPLOY_ENABLED,
+        ...$completed,
+    ];
+
+    File::put($test->basePath.'/.nettt-vm06-state.json', json_encode([
+        'domain' => 'louisraemaekers.n3ttt.nl',
+        'slug' => 'louisraemaekers',
+        'started_at' => '2026-11-23T12:00:00+01:00',
+        'completed' => array_fill_keys($steps, true),
+        'data' => ['envoyer_project_id' => 149301, 'envoyer_server_id' => 7, ...$data],
+    ]));
+
+    Sleep::fake();
+}
+
+/**
+ * @param  list<string>  $events  Receives "deploy", "status:<status>" and "push:<target>" in the order they happen.
+ * @param  array<int, list<string>>  $statuses  Status sequence per deployment id.
+ */
+function fakeEnvoyerFirstDeployment(array &$events, array $statuses, array $existingDeployments = []): void
+{
+    $deployments = $existingDeployments;
+    $polls = [];
+
+    Http::fake(function (Request $request) use (&$events, &$deployments, &$polls, $statuses) {
+        $path = parse_url($request->url(), PHP_URL_PATH);
+
+        return match (true) {
+            $path === '/api/projects' => Http::response(['projects' => [
+                ['id' => 149301, 'name' => 'louisraemaekers', 'provider' => 'github', 'plain_repository' => 'Nettt/louisraemaekers'],
+            ]]),
+            $path === '/api/projects/149301' => Http::response(['project' => ['id' => 149301, 'branch' => 'main', 'provider' => 'github']]),
+            $path === '/api/projects/149301/servers/7' => Http::response(['server' => ['id' => 7]]),
+            $path === '/api/projects/149301/deployments' && $request->method() === 'POST' => (function () use (&$events, &$deployments, $statuses) {
+                $events[] = 'deploy';
+                $id = collect(array_keys($statuses))->first(fn (int $id) => ! isset($deployments[$id]));
+                $deployments[$id] = ['id' => $id, 'status' => 'pending'];
+
+                return Http::response([]);
+            })(),
+            $path === '/api/projects/149301/deployments' => Http::response(['deployments' => array_values($deployments)]),
+            (bool) preg_match('#^/api/projects/149301/deployments/(\d+)$#', $path, $match) => (function () use (&$events, &$polls, $statuses, $match) {
+                $id = (int) $match[1];
+                $index = $polls[$id] = ($polls[$id] ?? -1) + 1;
+                $status = $statuses[$id][min($index, count($statuses[$id]) - 1)];
+                $events[] = "status:{$status}";
+
+                return Http::response(['deployment' => ['id' => $id, 'status' => $status]]);
+            })(),
+            default => Http::response(['message' => 'Unexpected request '.$request->method().' '.$path], 500),
+        };
+    });
+}
+
+/**
+ * @param  list<string>  $events
+ * @param  list<string>  $missingDirectories  Remote directories that do not exist (e.g. "shared").
+ */
+function fakeVm06ForContentPush(array &$events, array $missingDirectories = []): void
+{
+    $fakes = [
+        '*remote.origin.url*' => Process::result('git@github.com:Nettt/louisraemaekers.git'),
+        '*echo ok*' => Process::result('ok'),
+        'rsync *' => function (PendingProcess $process) use (&$events) {
+            preg_match('/\S+$/', (string) $process->command, $target);
+            $events[] = 'push:'.$target[0];
+
+            return Process::result();
+        },
+        'mysqldump *' => function () use (&$events) {
+            $events[] = 'database';
+
+            return Process::result();
+        },
+    ];
+
+    foreach ($missingDirectories as $directory) {
+        $fakes["*test -d*/louisraemaekers.n3ttt.nl/{$directory}'*"] = Process::result('NOT_FOUND', exitCode: 1);
+    }
+
+    Process::fake([
+        ...$fakes,
+        '*test -d*' => Process::result('EXISTS'),
+        '*' => Process::result(),
+    ]);
+}
+
+function runFirstDeployment(string $projectType = 'statamic'): PendingCommand
+{
+    return test()->artisan('nettt:vm06-new-site', ['domain' => 'louisraemaekers.n3ttt.nl', 'slug' => 'louisraemaekers'])
+        ->expectsQuestion('GitHub repository', 'Nettt/louisraemaekers')
+        ->expectsQuestion('Git branch', 'main')
+        ->expectsQuestion('Project type', $projectType)
+        ->expectsConfirmation('Create database?', 'no');
+}
+
+afterEach(function () {
+    if (isset($this->originalBasePath)) {
+        $this->app->setBasePath($this->originalBasePath);
+        File::deleteDirectory($this->basePath);
+    }
+});
+
+it('pushes the content only after the first deployment has finished, into the shared folder', function () {
+    prepareFirstDeploymentRun($this);
+    $events = [];
+    fakeEnvoyerFirstDeployment($events, [501 => ['pending', 'running', 'running', 'finished']]);
+    fakeVm06ForContentPush($events);
+
+    runFirstDeployment()
+        ->expectsOutputToContain('Waiting for deployment 501 to finish')
+        ->expectsOutputToContain('First deployment 501 finished')
+        ->expectsConfirmation('Push the local assets (public/assets) to production?', 'yes')
+        ->expectsOutputToContain('Files pushed to production')
+        ->assertSuccessful();
+
+    expect($events)->toBe([
+        'deploy',
+        'status:pending',
+        'status:running',
+        'status:running',
+        'status:finished',
+        'push:testuser@test.example.com:/srv/www/sites/louisraemaekers.n3ttt.nl/shared/public/assets/',
+    ])->and(File::exists($this->basePath.'/.nettt-vm06-state.json'))->toBeFalse();
+});
+
+it('pushes the database of a laravel project only after the first deployment has finished', function () {
+    prepareFirstDeploymentRun($this);
+    $events = [];
+    fakeEnvoyerFirstDeployment($events, [501 => ['running', 'finished']]);
+    fakeVm06ForContentPush($events);
+
+    runFirstDeployment('laravel')
+        ->expectsConfirmation('Push the local database and files (storage/app/public) to production?', 'yes')
+        ->expectsOutputToContain('Database pushed to production')
+        ->assertSuccessful();
+
+    expect($events)->toBe([
+        'deploy',
+        'status:running',
+        'status:finished',
+        'database',
+        'push:testuser@test.example.com:/srv/www/sites/louisraemaekers.n3ttt.nl/storage/app/public/',
+    ]);
+});
+
+it('skips the content push and keeps the resume state when the first deployment fails', function () {
+    prepareFirstDeploymentRun($this);
+    $events = [];
+    fakeEnvoyerFirstDeployment($events, [501 => ['running', 'error']]);
+    fakeVm06ForContentPush($events);
+
+    runFirstDeployment()
+        ->expectsOutputToContain('First deployment 501 ended with status "error". The content push is skipped.')
+        ->expectsOutputToContain('A re-run starts a new deployment')
+        ->assertFailed();
+
+    $state = json_decode(File::get($this->basePath.'/.nettt-vm06-state.json'), true);
+
+    expect($events)->toBe(['deploy', 'status:running', 'status:error'])
+        ->and($state['completed'])->not->toHaveKey(Vm06SiteState::STEP_FIRST_DEPLOYMENT_FINISHED)
+        ->and($state['data']['first_deployment_id'])->toBe(501);
+});
+
+it('skips the content push when the first deployment does not finish in time', function () {
+    prepareFirstDeploymentRun($this);
+    $events = [];
+    fakeEnvoyerFirstDeployment($events, [501 => ['running']]);
+    fakeVm06ForContentPush($events);
+
+    runFirstDeployment()
+        ->expectsOutputToContain('First deployment 501 did not finish within 20 minutes (last status "running")')
+        ->expectsOutputToContain('A re-run keeps waiting for this deployment')
+        ->assertFailed();
+
+    expect(array_filter($events, fn (string $event) => str_starts_with($event, 'push:')))->toBe([]);
+});
+
+it('starts a new deployment on a re-run after the first deployment failed', function () {
+    prepareFirstDeploymentRun($this, [Vm06SiteState::STEP_FIRST_DEPLOYMENT_STARTED], ['first_deployment_id' => 501]);
+    $events = [];
+    fakeEnvoyerFirstDeployment(
+        $events,
+        [501 => ['error'], 502 => ['running', 'finished']],
+        [501 => ['id' => 501, 'status' => 'error']],
+    );
+    fakeVm06ForContentPush($events);
+
+    runFirstDeployment()
+        ->expectsOutputToContain('Deployment 501 ended with status "error"; starting a new deployment.')
+        ->expectsOutputToContain('First deployment 502 finished')
+        ->expectsConfirmation('Push the local assets (public/assets) to production?', 'yes')
+        ->assertSuccessful();
+
+    expect($events)->toBe([
+        'status:error',
+        'deploy',
+        'status:running',
+        'status:finished',
+        'push:testuser@test.example.com:/srv/www/sites/louisraemaekers.n3ttt.nl/shared/public/assets/',
+    ]);
+});
+
+it('keeps waiting for a running first deployment on a re-run instead of starting another one', function () {
+    prepareFirstDeploymentRun($this, [Vm06SiteState::STEP_FIRST_DEPLOYMENT_STARTED]);
+    $events = [];
+    fakeEnvoyerFirstDeployment(
+        $events,
+        [501 => ['running', 'finished']],
+        [501 => ['id' => 501, 'status' => 'running']],
+    );
+    fakeVm06ForContentPush($events);
+
+    runFirstDeployment()
+        ->expectsOutputToContain('First deployment already started (ID: 501, resume)')
+        ->expectsConfirmation('Push the local assets (public/assets) to production?', 'no')
+        ->assertSuccessful();
+
+    expect($events)->toBe(['status:running', 'status:finished']);
+});
+
+it('refuses to push when the deployment did not create the shared folder', function () {
+    prepareFirstDeploymentRun($this);
+    $events = [];
+    fakeEnvoyerFirstDeployment($events, [501 => ['finished']]);
+    fakeVm06ForContentPush($events, ['shared']);
+
+    runFirstDeployment()
+        ->expectsConfirmation('Push the local assets (public/assets) to production?', 'yes')
+        ->expectsOutputToContain('/srv/www/sites/louisraemaekers.n3ttt.nl/shared does not exist on vm06')
+        ->assertFailed();
+
+    expect(array_filter($events, fn (string $event) => str_starts_with($event, 'push:')))->toBe([]);
+});

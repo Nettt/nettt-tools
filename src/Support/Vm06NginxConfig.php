@@ -52,7 +52,8 @@ final class Vm06NginxConfig
         $application = self::applicationBlock($existing)
             ->withReplacements($replacements)
             ->withServerNames($hostnames->servedHosts())
-            ->withCrossOriginAssets();
+            ->withCrossOriginAssets()
+            ->withApplicationFallbackForRobotsAndFavicon();
 
         $certificateDirectory = $application->certificateDirectory();
 

@@ -656,7 +656,7 @@ final class NetttVm06ChangeDomainCommand extends Command
 
         try {
             info('Triggering deploy in Envoyer...');
-            $deployment = $envoyer->deploy((int) $project['id']);
+            $deployment = $envoyer->deploy((int) $project['id'], (string) ($project['branch'] ?? 'main'));
             $this->state->markCompleted(Vm06SiteState::STEP_REMOTE_DEPLOY_TRIGGERED);
             if (isset($deployment['id'])) {
                 $this->line("  ✓ Deployment started (ID: {$deployment['id']})");

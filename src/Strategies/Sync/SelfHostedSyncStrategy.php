@@ -16,16 +16,21 @@ use function Laravel\Prompts\warning;
 
 final class SelfHostedSyncStrategy implements SyncStrategy
 {
-    private ?bool $usesSharedLayout = null;
+    private bool $usesSharedLayout = false;
 
     public function __construct(
         private readonly RemoteConnection $remote,
     ) {}
 
+    /**
+     * Only a positive answer is remembered. shared/ appears with the first
+     * deployment of a new site, so a "no" from before that deployment must not
+     * send later pushes to <site>/public, which the deployment replaces.
+     */
     private function usesSharedLayout(): bool
     {
-        if ($this->usesSharedLayout !== null) {
-            return $this->usesSharedLayout;
+        if ($this->usesSharedLayout) {
+            return true;
         }
 
         $sharedRoot = rtrim($this->remote->getSharedPath(''), '/');

@@ -234,6 +234,34 @@ final readonly class NginxServerBlock
     }
 
     /**
+     * `location = /robots.txt { access_log off; log_not_found off; }` without try_files lets nginx answer 404 when the
+     * file does not exist. `error_page 404 /index.php` then runs the Laravel/Statamic robots.txt route, but the 404
+     * status stays, so crawlers ignore the body. Falling back to index.php in try_files lets the application decide.
+     */
+    public function withApplicationFallbackForRobotsAndFavicon(): self
+    {
+        $location = '/^([ \t]*)(location\s*=\s*\/(?:robots\.txt|favicon\.ico)\s*\{)([^{}]*)\}/m';
+
+        $source = (string) preg_replace_callback($location, function (array $match): string {
+            [$whole, $indent, $opening, $body] = $match;
+
+            if (str_contains((string) preg_replace('/#[^\n]*/', '', $body), 'try_files')) {
+                return $whole;
+            }
+
+            $directive = 'try_files $uri /index.php?$query_string;';
+
+            if (! str_contains($body, "\n")) {
+                return $indent.$opening.rtrim($body).' '.$directive.' }';
+            }
+
+            return $indent.$opening.rtrim($body)."\n".$indent.'    '.$directive."\n".$indent.'}';
+        }, $this->source);
+
+        return new self($source);
+    }
+
+    /**
      * @param  array<string, string>  $replacements
      */
     public function withReplacements(array $replacements): self
