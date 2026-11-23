@@ -14,6 +14,7 @@
     - De eerste deploy gebruikt de gekozen branch (ook `master`) in plaats van altijd `main`. Dat geldt ook voor de deploy na een domeinwissel (`nettt:vm06-change-domain`)
     - Push-to-deploy voor GitHub-projecten geeft geen onterechte foutmelding meer ("HTTP 404, Resource not found"). Het commando controleert nu in Envoyer of push-to-deploy aan staat. Bij Bitbucket verandert er niets
 - nginx op vm06: `robots.txt` gaf op elke site een 404-status, ook als de site een robots.txt liet zien. Zoekmachines negeren zo'n bestand. Nieuwe sites krijgen nu de juiste nginx-instelling (ook voor `favicon.ico`). Bestaande sites herstel je met `php artisan nettt:vm06-repair-hostnames <site> --dry-run` en daarna zonder `--dry-run`. De skills `nettt-vm06-repair-hostnames` en `nettt-launch-site` leggen uit hoe je dit controleert
+- De skill `nettt-tickets-check` werd door Laravel Boost overgeslagen, omdat de omschrijving bovenaan de skill een dubbele punt bevatte die niet tussen aanhalingstekens stond. Die omschrijving staat nu tussen aanhalingstekens, de tekst is gelijk gebleven. Een nieuwe test controleert bij elke skill of die kop geldig is, zodat dit niet meer ongemerkt kan gebeuren
 
 ## 2026-11-20
 

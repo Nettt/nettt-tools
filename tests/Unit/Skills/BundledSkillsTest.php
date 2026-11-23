@@ -2,7 +2,26 @@
 
 declare(strict_types=1);
 
+use Symfony\Component\Yaml\Yaml;
+
 $skillFiles = glob(dirname(__DIR__, 3).'/resources/boost/skills/nettt-*/SKILL.md');
+
+$allSkillFiles = glob(dirname(__DIR__, 3).'/resources/boost/skills/*/SKILL.md');
+
+it('ships skills with frontmatter that is valid YAML', function (string $file) {
+    $contents = file_get_contents($file);
+
+    expect(preg_match('/\A---\R(.*?)\R---\R/s', $contents, $matches))->toBe(1, 'SKILL.md must start with a --- frontmatter block');
+
+    $frontmatter = Yaml::parse($matches[1]);
+
+    expect($frontmatter)->toBeArray()
+        ->and($frontmatter['name'] ?? null)->toBe(basename(dirname($file)))
+        ->and($frontmatter['description'] ?? null)->toBeString()->not->toBeEmpty();
+})->with(fn () => array_combine(
+    array_map(fn (string $file): string => basename(dirname($file)), $allSkillFiles),
+    $allSkillFiles,
+));
 
 it('finds the Nettt-authored skills', function () use ($skillFiles) {
     expect($skillFiles)->not->toBeEmpty();
