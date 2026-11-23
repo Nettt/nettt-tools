@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-11-23
+
+- Nieuwe site op vm06 (`nettt:vm06-new-site`): werkt nu met GitHub naast Bitbucket
+    - Het commando ziet aan de `origin`-remote van het project of de repository op GitHub of op Bitbucket staat. Het vraagt de repository met het juiste label (`GitHub repository` of `Bitbucket repository`), vult hem in als `eigenaar/naam` en maakt het Envoyer-project op die provider aan. Projecten op Bitbucket werken precies zoals voorheen
+    - Met `--provider=github` of `--provider=bitbucket` kies je zelf, bijvoorbeeld als de remote nog naar de oude Bitbucket-repository wijst. Is er geen herkenbare remote, dan vraagt het commando welke provider het is (standaard GitHub)
+    - Bij de controle of een project al in Envoyer staat, telt alleen een project op dezelfde provider mee. Zo wordt een oude Bitbucket-site met dezelfde naam niet per ongeluk hergebruikt voor een GitHub-repository
+    - Push-to-deploy neemt de provider van het Envoyer-project over en werkt voor GitHub en Bitbucket op dezelfde manier. Voor GitHub moet Envoyer aan GitHub gekoppeld zijn (Account > Source Control) en toegang hebben tot de organisatie `Nettt`
+
 ## 2026-11-20
 
 - AI-skills
