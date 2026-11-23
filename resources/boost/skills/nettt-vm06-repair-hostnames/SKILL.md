@@ -5,7 +5,7 @@ description: Check and repair the nginx configs of existing sites on vm06 so htt
 
 # vm06: repair hostnames
 
-**PRODUCTION OPERATION** (except with `--dry-run`). The command rebuilds `/etc/nginx/conf.d/<site>.conf` on vm06. The https application block (with all site-specific customisations) is kept, and only `server_name` changes. All http and redirect-only blocks are regenerated. Each change gets a backup in `/home/nettt/backups/nginx/`, an `nginx -t` with automatic rollback, and a live verification afterwards.
+**PRODUCTION OPERATION** (except with `--dry-run`). The command rebuilds `/etc/nginx/conf.d/<site>.conf` on vm06. The https application block (with all site-specific customisations) is kept. Only `server_name` changes, plus two fixes that are added when missing: the cross-origin asset locations (for proxies such as Google Translate) and `try_files $uri /index.php?$query_string;` in the `robots.txt` and `favicon.ico` locations. All http and redirect-only blocks are regenerated. Each change gets a backup in `/home/nettt/backups/nginx/`, an `nginx -t` with automatic rollback, and a live verification afterwards.
 
 ## Hostname rule
 
@@ -30,6 +30,10 @@ description: Check and repair the nginx configs of existing sites on vm06 so htt
    `--force` skips the per-site confirmation. Only use it after the user approved the dry-run diff.
 4. The command verifies every hostname over http and https: each redirect must be exactly one 301 to the right https host. The status of a served host (e.g. 503 under construction, or an app redirect) comes from the application and is only reported. A "verification failed" result means the config **was applied** but a redirect or connection is wrong. Report it; often the cause is DNS that doesn't point to vm06.
 5. Rollback when needed: the backup path is printed per site (`sudo cp -p <backup> /etc/nginx/conf.d/<site>.conf && sudo nginx -t && sudo systemctl reload nginx`).
+
+## robots.txt returns 404
+
+Older configs have `location = /robots.txt { access_log off; log_not_found off; }` without `try_files`. Without a `public/robots.txt` file nginx answers 404; `error_page 404 /index.php` still runs the Laravel/Statamic robots route, but the status stays 404 and crawlers ignore the file. This command adds the fallback to the application. Check a site with `curl -s -o /dev/null -w "%{http_code}" https://<site>/robots.txt` (expected `200`), and fix it with the normal workflow above (dry-run, then apply per site). The diff then only shows the `robots.txt` and `favicon.ico` lines when the hostnames are already compliant.
 
 ## Afterwards
 

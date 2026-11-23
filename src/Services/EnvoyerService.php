@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace Nettt\NetttTools\Services;
 
+use Closure;
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Sleep;
 use Nettt\NetttTools\Enums\GitProvider;
 use Nettt\NetttTools\Exceptions\EnvoyerApiException;
 
@@ -22,6 +24,10 @@ final class EnvoyerService
     private const SERVER_CONNECT_AS = 'nettt';
 
     private const COMPOSER_PATH = 'composer';
+
+    private const FAILED_DEPLOYMENT_STATUSES = ['error', 'failed', 'cancelled', 'canceled'];
+
+    private const MAX_FAILED_DEPLOYMENT_POLLS = 3;
 
     public function __construct(
         private readonly string $token,
@@ -229,11 +235,11 @@ final class EnvoyerService
         return (string) ($data['environment'] ?? '');
     }
 
-    public function deploy(int $projectId): array
+    public function deploy(int $projectId, string $branch = 'main'): array
     {
         return $this->post(
             "projects/{$projectId}/deployments",
-            ['from' => 'branch', 'branch' => 'main'],
+            ['from' => 'branch', 'branch' => $branch],
             'start deployment',
         )['deployment'] ?? [];
     }
@@ -248,24 +254,141 @@ final class EnvoyerService
         return $this->get("projects/{$projectId}/deployments/{$deploymentId}", 'get deployment')['deployment'] ?? [];
     }
 
+    public function latestDeployment(int $projectId): ?array
+    {
+        $latest = null;
+
+        foreach ($this->listDeployments($projectId) as $deployment) {
+            if (isset($deployment['id']) && ($latest === null || (int) $deployment['id'] > (int) $latest['id'])) {
+                $latest = $deployment;
+            }
+        }
+
+        return $latest;
+    }
+
+    /**
+     * The deploy endpoint does not always return the deployment it started, so
+     * the new deployment is the newest one with a higher id than before.
+     */
+    public function findDeploymentStartedAfter(int $projectId, ?int $previousId, int $attempts = 6, int $intervalSeconds = 5): ?array
+    {
+        for ($attempt = 1; $attempt <= $attempts; $attempt++) {
+            $latest = $this->latestDeployment($projectId);
+
+            if ($latest !== null && ($previousId === null || (int) $latest['id'] > $previousId)) {
+                return $latest;
+            }
+
+            if ($attempt < $attempts) {
+                Sleep::for($intervalSeconds)->seconds();
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Poll a deployment until it reaches a terminal status or the timeout
+     * passes, and return the deployment as last seen. Elapsed time is counted
+     * in poll intervals, so a faked Sleep keeps tests instant. A few failed
+     * polls in a row (Envoyer hiccup, rate limit) are retried before giving up.
+     *
+     * @param  (Closure(array, int): void)|null  $onPoll  Receives the deployment and the elapsed seconds.
+     */
+    public function waitForDeployment(
+        int $projectId,
+        int $deploymentId,
+        int $timeoutSeconds,
+        int $intervalSeconds = 10,
+        ?Closure $onPoll = null,
+    ): array {
+        $elapsed = 0;
+        $failedPolls = 0;
+        $deployment = ['id' => $deploymentId];
+
+        while (true) {
+            try {
+                $deployment = $this->getDeployment($projectId, $deploymentId) + ['id' => $deploymentId];
+                $failedPolls = 0;
+
+                if ($onPoll !== null) {
+                    $onPoll($deployment, $elapsed);
+                }
+
+                if (self::deploymentFinished($deployment) || self::deploymentFailed($deployment)) {
+                    return $deployment;
+                }
+            } catch (EnvoyerApiException $e) {
+                if (++$failedPolls >= self::MAX_FAILED_DEPLOYMENT_POLLS) {
+                    throw $e;
+                }
+            }
+
+            if ($elapsed >= $timeoutSeconds) {
+                return $deployment;
+            }
+
+            Sleep::for($intervalSeconds)->seconds();
+            $elapsed += $intervalSeconds;
+        }
+    }
+
+    public static function deploymentFinished(array $deployment): bool
+    {
+        return ($deployment['status'] ?? null) === 'finished';
+    }
+
+    public static function deploymentFailed(array $deployment): bool
+    {
+        return in_array($deployment['status'] ?? null, self::FAILED_DEPLOYMENT_STATUSES, true);
+    }
+
+    /**
+     * The documented `PUT /projects/{id}/source` with `push_to_deploy` is what
+     * switches push-to-deploy on; Envoyer then registers the push webhook on the
+     * git provider itself. For GitHub the undocumented `POST deployment-hook`
+     * answers 404 although the flag and the webhook are in place, so a GitHub
+     * project is verified by reading the project back instead. Bitbucket keeps
+     * the extra call it always made.
+     */
     public function enablePushToDeploy(int $projectId): void
     {
         $project = $this->getProject($projectId);
 
+        $provider = $project['provider']
+            ?? GitProvider::fromRemote($project['repository'] ?? null)?->value
+            ?? GitProvider::Bitbucket->value;
+
         $this->updateProjectSource($projectId, [
-            'provider' => $project['provider']
-                ?? GitProvider::fromRemote($project['repository'] ?? null)?->value
-                ?? GitProvider::Bitbucket->value,
+            'provider' => $provider,
             'repository' => self::normalizeRepository($project['plain_repository'] ?? $project['repository'] ?? ''),
             'branch' => $project['branch'] ?? 'main',
             'push_to_deploy' => true,
         ]);
 
-        $this->post(
-            "projects/{$projectId}/deployment-hook",
-            [],
-            'enable push-to-deploy',
-        );
+        if ($provider !== GitProvider::GitHub->value) {
+            $this->post(
+                "projects/{$projectId}/deployment-hook",
+                [],
+                'enable push-to-deploy',
+            );
+
+            return;
+        }
+
+        if (! self::pushToDeployIsOn($this->getProject($projectId))) {
+            throw new EnvoyerApiException(
+                action: 'verify push-to-deploy',
+                statusCode: 0,
+                responseBody: 'push_to_deploy is still off after updating the project source.',
+            );
+        }
+    }
+
+    private static function pushToDeployIsOn(array $project): bool
+    {
+        return in_array($project['push_to_deploy'] ?? false, [true, 1, '1'], true);
     }
 
     public function findProjectByDeploymentPath(string $path): ?array

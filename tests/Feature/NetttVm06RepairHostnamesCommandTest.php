@@ -61,6 +61,19 @@ it('reports an already compliant site', function () {
         ->assertSuccessful();
 });
 
+it('repairs the robots.txt location of a site whose hostnames are already compliant', function () {
+    $compliant = Vm06NginxConfig::rebuild(netttOriginalConfig(), Vm06Hostnames::fromInput('www.nettt.nl'));
+    $withoutFallback = str_replace(' try_files $uri /index.php?$query_string; }', ' }', $compliant);
+
+    expect($withoutFallback)->not->toBe($compliant);
+
+    fakeVm06($withoutFallback, 'DNS:nettt.nl, DNS:www.nettt.nl');
+
+    $this->artisan('nettt:vm06-repair-hostnames', ['site' => 'www.nettt.nl', '--dry-run' => true])
+        ->expectsOutputToContain('would change')
+        ->assertSuccessful();
+});
+
 it('applies and verifies the change', function () {
     Sleep::fake();
     fakeVm06(netttOriginalConfig(), 'DNS:nettt.nl, DNS:www.nettt.nl');
