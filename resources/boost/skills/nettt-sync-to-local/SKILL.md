@@ -134,7 +134,7 @@ Pick `{target}` from the choices gathered above:
 - **Content always syncs; files are opt-in** via the explicit question.
 - Dependency updates stay **within existing constraints** (`composer update` / `npm update`) — no automatic major bumps.
 - For **vm06 sites** the root `.env` must contain `ENVOYER_API_TOKEN` (the Envoyer key) and `REMOTE_SITE_FOLDER` before syncing — verify/add them in Step 4.
-- The remote database pull reads the database name from the remote `.env` and uses `sudo mysqldump`; the local import targets the database from your local `.env`. The local database must already exist.
+- The remote database pull reads the database name from the remote `.env` and streams `sudo mysqldump | gzip -1` over SSH into a local temporary file (no dump on the server); the local import targets the database from your local `.env`. The local database must already exist. Large databases (several GB) are fine: there is no wall-clock timeout, only a 5-minute idle timeout. A dump that fails verification is not imported; report the error and re-run the pull, do not import a dump by hand.
 - If any step fails, report the error and stop — do not silently continue to a later step.
 
 ## Keeping this skill up to date

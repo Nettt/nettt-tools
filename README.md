@@ -104,6 +104,8 @@ Syncs content from production to your local environment using SSH/rsync:
 
 A backup is created before syncing.
 
+The database pull streams `mysqldump` through `gzip -1` over SSH straight into a private temporary file on your machine, so no dump is ever written to the server. There is no wall-clock limit: the transfer only stops when no data arrives for 5 minutes (or when SSH detects a dead connection). Before importing, the dump is verified (`gzip -t` plus the `-- Dump completed` marker of mysqldump); a partial or corrupt dump is never imported. The local dump is removed afterwards, also when the pull fails, times out or is stopped with Ctrl-C.
+
 ### Push Content (Local Only)
 
 Pushes local content to production using SSH/rsync.
@@ -116,6 +118,7 @@ Pushes local content to production using SSH/rsync.
 - Creates a remote backup before pushing
 - Requires double confirmation to proceed
 - Database push requires an additional final confirmation
+- The database is dumped and verified locally, uploaded compressed into a private file (`umask 077`), checked with sha256 against the local dump and only then imported. Both dumps are removed afterwards, also on failure or Ctrl-C
 
 ### Deployment (Production Only)
 

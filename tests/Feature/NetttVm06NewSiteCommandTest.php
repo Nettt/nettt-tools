@@ -256,11 +256,13 @@ function fakeVm06ForContentPush(array &$events, array $missingDirectories = []):
 
             return Process::result();
         },
-        'mysqldump *' => function () use (&$events) {
+        '*mysqldump *' => function () use (&$events) {
             $events[] = 'database';
 
             return Process::result();
         },
+        '*gzip -dc*| tail*' => Process::result("-- Dump completed on 2026-11-24 10:00:00\n"),
+        '*sha256sum*' => Process::result(hash('sha256', '').'  /tmp/dump.sql.gz'),
     ];
 
     foreach ($missingDirectories as $directory) {

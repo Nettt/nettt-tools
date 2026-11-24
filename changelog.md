@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-11-24
+
+- Database ophalen en pushen (`nettt:pull database`, `nettt:start`)
+    - Grote databases (enkele GB's) komen nu betrouwbaar binnen. De database wordt ingepakt verstuurd, waardoor het ophalen veel sneller gaat, en er is geen vaste tijdslimiet van 10 minuten meer. Het ophalen stopt alleen als er 5 minuten lang niets binnenkomt
+    - Er blijft nooit meer een databasekopie met persoonsgegevens op de server staan. De kopie gaat rechtstreeks naar je eigen computer en wordt daar na het importeren verwijderd, ook als het ophalen mislukt, vastloopt of je het afbreekt met Ctrl-C
+    - Voor het importeren wordt gecontroleerd of de kopie compleet en onbeschadigd is. Een half binnengekomen kopie wordt nooit geïmporteerd
+    - Bij het pushen naar de server wordt de kopie eerst lokaal gecontroleerd en na het uploaden vergeleken met het origineel. Pas als die gelijk zijn, wordt hij op de server geïmporteerd. Daarna worden de kopieën op de server en op je computer opgeruimd
+
 ## 2026-11-23
 
 - Nieuwe site op vm06 (`nettt:vm06-new-site`)

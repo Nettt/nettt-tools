@@ -4,10 +4,14 @@ declare(strict_types=1);
 
 namespace Nettt\NetttTools\Strategies\Sync;
 
+use Closure;
 use Illuminate\Support\Facades\Process;
 use Nettt\NetttTools\Enums\ProjectType;
+use Nettt\NetttTools\Support\InterruptGuard;
 use Nettt\NetttTools\Support\RemoteConnection;
 use Nettt\NetttTools\Support\SharedPaths;
+use RuntimeException;
+use Throwable;
 
 use function Laravel\Prompts\error;
 use function Laravel\Prompts\info;
@@ -16,6 +20,11 @@ use function Laravel\Prompts\warning;
 
 final class SelfHostedSyncStrategy implements SyncStrategy
 {
+    /** A database transfer stops when no data arrived for this many seconds. */
+    private const TRANSFER_IDLE_TIMEOUT = 300;
+
+    private const PROGRESS_STEP_BYTES = 50 * 1024 * 1024;
+
     private bool $usesSharedLayout = false;
 
     public function __construct(
@@ -76,113 +85,227 @@ final class SelfHostedSyncStrategy implements SyncStrategy
 
     public function pullDatabase(): int
     {
-        $dumpFile = $this->dumpFilePath('dump');
         $localDb = $this->localDatabaseName();
         $outputCallback = $this->outputCallback();
+        $dumpFile = $this->localDumpFile('pull');
 
-        info('Creating database dump on remote server...');
+        try {
+            return InterruptGuard::run(function () use ($localDb, $outputCallback, $dumpFile): int {
+                info('Downloading compressed database dump from the remote server...');
 
-        $remoteDumpResult = $this->remote->executeLongRunningRemoteCommand(
-            sprintf(
-                'DB_DATABASE=$(grep -oP "^DB_DATABASE=\K.*" %s) && sudo mysqldump $DB_DATABASE --single-transaction --quick > %s',
-                escapeshellarg($this->remoteEnvPath()),
-                $dumpFile
-            ),
-            $outputCallback
-        );
+                // The dump streams straight into the local file, so nothing is
+                // ever written to the server's disk. When the transfer breaks,
+                // mysqldump and gzip on the server stop on the closed pipe.
+                $download = $this->remote->streamFromRemote(
+                    sprintf(
+                        'set -o pipefail; %s && sudo mysqldump "$DB_DATABASE" --single-transaction --quick | gzip -1',
+                        $this->remoteDatabaseNameAssignment(),
+                    ),
+                    $dumpFile,
+                    self::TRANSFER_IDLE_TIMEOUT,
+                    $this->downloadProgressCallback(),
+                    $outputCallback,
+                );
 
-        if (! $remoteDumpResult->successful()) {
-            $this->cleanupRemoteDumpFile($dumpFile);
+                if (! $download->successful()) {
+                    error(sprintf(
+                        'Failed to download the database dump: %s',
+                        trim($download->errorOutput()) ?: 'ssh returned a non-zero exit code.',
+                    ));
+
+                    return 1;
+                }
+
+                if (! $this->verifyDump($dumpFile)) {
+                    return 1;
+                }
+
+                info('Importing database dump locally...');
+
+                $import = Process::forever()->run(
+                    sprintf(
+                        'set -o pipefail; gzip -dc %s | mysql %s %s',
+                        escapeshellarg($dumpFile),
+                        $this->localMysqlFlags(),
+                        escapeshellarg($localDb),
+                    ),
+                    $outputCallback,
+                );
+
+                if (! $import->successful()) {
+                    error(sprintf('Failed to import the database dump: %s', trim($import->errorOutput()) ?: 'mysql returned a non-zero exit code.'));
+
+                    return 1;
+                }
+
+                info('Database imported successfully.');
+
+                return 0;
+            });
+        } catch (Throwable $exception) {
+            error(sprintf('Database pull stopped: %s', $exception->getMessage()));
 
             return 1;
+        } finally {
+            $this->removeLocalDump($dumpFile);
         }
-
-        info('Downloading database dump...');
-
-        $downloadResult = $this->remote->scpFromRemote($dumpFile, $dumpFile, $outputCallback);
-
-        if (! $downloadResult->successful()) {
-            $this->cleanupDumpFile($dumpFile);
-
-            return 1;
-        }
-
-        info('Importing database dump locally...');
-
-        $importResult = Process::run(
-            sprintf('mysql %s %s < %s', $this->localMysqlFlags(), escapeshellarg($localDb), escapeshellarg($dumpFile)),
-            $outputCallback
-        );
-
-        $this->cleanupDumpFile($dumpFile);
-
-        if ($importResult->successful()) {
-            info('Database imported successfully.');
-
-            return 0;
-        }
-
-        return 1;
     }
 
     public function pushDatabase(): int
     {
-        $dumpFile = $this->dumpFilePath('push');
         $localDb = $this->localDatabaseName();
         $outputCallback = $this->outputCallback();
+        $dumpFile = $this->localDumpFile('push');
+        $remoteDumpFile = sprintf('/tmp/%s_push_%s.sql.gz', $this->remote->getSiteFolder(), date('Y-m-d_H-i-s'));
+        $uploadStarted = false;
 
-        info('Creating local database dump...');
+        try {
+            return InterruptGuard::run(function () use ($localDb, $outputCallback, $dumpFile, $remoteDumpFile, &$uploadStarted): int {
+                info('Creating compressed local database dump...');
 
-        $dumpResult = Process::run(
-            sprintf(
-                'mysqldump %s %s --single-transaction --quick > %s',
-                $this->localMysqlFlags(),
-                escapeshellarg($localDb),
-                escapeshellarg($dumpFile)
-            ),
-            $outputCallback
-        );
+                $dump = Process::forever()->run(
+                    sprintf(
+                        'set -o pipefail; mysqldump %s %s --single-transaction --quick | gzip -1 > %s',
+                        $this->localMysqlFlags(),
+                        escapeshellarg($localDb),
+                        escapeshellarg($dumpFile),
+                    ),
+                    $outputCallback,
+                );
 
-        if (! $dumpResult->successful()) {
-            warning(sprintf('Failed to dump local database: %s', $dumpResult->errorOutput()));
-            @unlink($dumpFile);
+                if (! $dump->successful()) {
+                    warning(sprintf('Failed to dump local database: %s', $dump->errorOutput()));
+
+                    return 1;
+                }
+
+                if (! $this->verifyDump($dumpFile)) {
+                    return 1;
+                }
+
+                info('Uploading compressed database dump to remote server...');
+
+                $uploadStarted = true;
+
+                $upload = $this->remote->streamToRemote(
+                    $dumpFile,
+                    sprintf('umask 077 && cat > %s', escapeshellarg($remoteDumpFile)),
+                    $outputCallback,
+                );
+
+                if (! $upload->successful()) {
+                    warning(sprintf('Failed to upload database dump: %s', $upload->errorOutput()));
+
+                    return 1;
+                }
+
+                if (! $this->verifyRemoteCopy($dumpFile, $remoteDumpFile)) {
+                    return 1;
+                }
+
+                info('Importing database on remote server...');
+
+                $import = $this->remote->executeLongRunningRemoteCommand(
+                    sprintf(
+                        'set -o pipefail; %s && gzip -dc %s | sudo mysql "$DB_DATABASE"',
+                        $this->remoteDatabaseNameAssignment(),
+                        escapeshellarg($remoteDumpFile),
+                    ),
+                    $outputCallback,
+                );
+
+                if (! $import->successful()) {
+                    warning(sprintf('Failed to import database on remote: %s', $import->errorOutput()));
+
+                    return 1;
+                }
+
+                info('Database pushed successfully.');
+
+                return 0;
+            });
+        } catch (Throwable $exception) {
+            error(sprintf('Database push stopped: %s', $exception->getMessage()));
 
             return 1;
+        } finally {
+            $this->removeLocalDump($dumpFile);
+
+            if ($uploadStarted) {
+                $this->removeRemoteDump($remoteDumpFile);
+            }
+        }
+    }
+
+    /**
+     * A dump is only imported when gzip confirms the stream is complete (its
+     * CRC and length trailer match) and mysqldump wrote its completion marker.
+     * A partial download or a dump that stopped half-way never passes.
+     */
+    private function verifyDump(string $dumpFile): bool
+    {
+        info('Verifying the database dump...');
+
+        $gzipTest = Process::forever()->run(sprintf('gzip -t %s', escapeshellarg($dumpFile)));
+
+        if (! $gzipTest->successful()) {
+            error(sprintf(
+                'The database dump is incomplete or corrupt, it is not imported: %s',
+                trim($gzipTest->errorOutput()) ?: 'gzip -t failed.',
+            ));
+
+            return false;
         }
 
-        info('Uploading database dump to remote server...');
+        $tail = Process::forever()->run(sprintf('gzip -dc %s | tail -c 512', escapeshellarg($dumpFile)));
 
-        $uploadResult = $this->remote->scpToRemote($dumpFile, $dumpFile, $outputCallback);
+        if (! str_contains($tail->output(), '-- Dump completed')) {
+            error('The database dump does not end with the mysqldump completion marker, so the dump stopped early. It is not imported.');
 
-        if (! $uploadResult->successful()) {
-            warning(sprintf('Failed to upload database dump: %s', $uploadResult->errorOutput()));
-            @unlink($dumpFile);
-
-            return 1;
+            return false;
         }
 
-        info('Importing database on remote server...');
+        return true;
+    }
 
-        $importResult = $this->remote->executeLongRunningRemoteCommand(
-            sprintf(
-                'DB_DATABASE=$(grep -oP "^DB_DATABASE=\K.*" %s) && sudo mysql $DB_DATABASE < %s',
-                escapeshellarg($this->remoteEnvPath()),
-                $dumpFile
-            ),
-            $outputCallback
+    private function verifyRemoteCopy(string $dumpFile, string $remoteDumpFile): bool
+    {
+        $expected = hash_file('sha256', $dumpFile);
+        $result = $this->remote->executeRemoteCommand(sprintf('sha256sum %s', escapeshellarg($remoteDumpFile)));
+        $actual = strtok(trim($result->output()), ' ');
+
+        if ($result->successful() && $expected !== false && $actual === $expected) {
+            return true;
+        }
+
+        error('The uploaded database dump does not match the local dump (sha256), so it is not imported.');
+
+        return false;
+    }
+
+    private function remoteDatabaseNameAssignment(): string
+    {
+        return sprintf(
+            'DB_DATABASE=$(grep -oP "^DB_DATABASE=\K.*" %s) && [ -n "$DB_DATABASE" ]',
+            escapeshellarg($this->remoteEnvPath()),
         );
+    }
 
-        $this->cleanupDumpFile($dumpFile);
+    /**
+     * @return Closure(int): void
+     */
+    private function downloadProgressCallback(): Closure
+    {
+        $reported = 0;
 
-        if ($importResult->successful()) {
-            info('Database pushed successfully.');
+        return function (int $bytes) use (&$reported): void {
+            if ($bytes - $reported < self::PROGRESS_STEP_BYTES) {
+                return;
+            }
 
-            return 0;
-        }
-
-        warning(sprintf('Failed to import database on remote: %s', $importResult->errorOutput()));
-
-        return 1;
+            $reported = $bytes;
+            info(sprintf('  %s MB downloaded (compressed)', number_format($bytes / 1024 / 1024, 0, ',', '.')));
+        };
     }
 
     public function validateConnection(): bool
@@ -565,20 +688,40 @@ final class SelfHostedSyncStrategy implements SyncStrategy
         return $flags;
     }
 
-    private function dumpFilePath(string $prefix): string
+    /**
+     * A private (0600) file in the user's own temporary directory: the dump
+     * contains personal data.
+     */
+    private function localDumpFile(string $prefix): string
     {
-        return sprintf('/tmp/%s_%s_%s.sql', $this->remote->getSiteFolder(), $prefix, date('Y-m-d_H-i-s'));
+        $path = tempnam(sys_get_temp_dir(), sprintf('nettt-%s-%s-', $this->remote->getSiteFolder(), $prefix));
+
+        if ($path === false) {
+            throw new RuntimeException('Could not create a local temporary file for the database dump.');
+        }
+
+        return $path;
     }
 
-    private function cleanupDumpFile(string $dumpFile): void
+    private function removeLocalDump(string $dumpFile): void
     {
-        @unlink($dumpFile);
-        $this->cleanupRemoteDumpFile($dumpFile);
+        if (is_file($dumpFile) && ! @unlink($dumpFile)) {
+            warning(sprintf('Could not remove the local database dump %s, remove it manually.', $dumpFile));
+        }
     }
 
-    private function cleanupRemoteDumpFile(string $dumpFile): void
+    private function removeRemoteDump(string $remoteDumpFile): void
     {
-        $this->remote->executeRemoteCommand(sprintf('rm -f %s', $dumpFile));
+        try {
+            $result = $this->remote->executeRemoteCommand(sprintf('rm -f %s', escapeshellarg($remoteDumpFile)));
+            $removed = $result->successful();
+        } catch (Throwable) {
+            $removed = false;
+        }
+
+        if (! $removed) {
+            warning(sprintf('Could not remove the database dump %s on the server, remove it manually.', $remoteDumpFile));
+        }
     }
 
     private function hasRemoteRsync(): bool
@@ -589,7 +732,7 @@ final class SelfHostedSyncStrategy implements SyncStrategy
         );
     }
 
-    private function outputCallback(): \Closure
+    private function outputCallback(): Closure
     {
         return function (string $type, string $output): void {
             collect(explode("\n", $output))

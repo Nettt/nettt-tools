@@ -14,7 +14,7 @@ src/
   Strategies/
     Install/         # InstallStrategy interface + Statamic/Laravel implementations
     Sync/            # SyncStrategy interface + SelfHostedSyncStrategy
-  Support/           # RemoteConnection, SharedPaths, ComposerScripts, Vm06Hostnames, Vm06NginxConfig, NginxServerBlock, EnvFile, ReleaseStacheCache
+  Support/           # RemoteConnection, InterruptGuard, SharedPaths, ComposerScripts, Vm06Hostnames, Vm06NginxConfig, NginxServerBlock, EnvFile, ReleaseStacheCache
   NetttToolsServiceProvider.php
 tests/
   Feature/           # Command tests
@@ -79,6 +79,7 @@ Architecture tests enforce: strict types, final classes, correct inheritance, no
 - Deployment targets are self-hosted only (vm06) — Laravel Cloud support was removed
 - Push and pull (assets + database) works for both Statamic and Laravel projects
 - Database sync uses `mysqldump`/`mysql` via SSH (remote uses `sudo`, reads DB name from `.env`)
+- The database pull streams `sudo mysqldump | gzip -1` over SSH into a local `tempnam()` file: never a dump on the server, because a killed pull (timeout, Ctrl-C) used to leave a multi-GB dump with personal data in the server's `/tmp`. Transfers have no wall-clock timeout (`forever()`); `RemoteConnection::streamFromRemote()` stops only when the local file stops growing (idle timeout), and dead connections end through the ssh keep-alive options. A dump is imported only after `gzip -t` and the mysqldump `-- Dump completed` marker pass; the push also compares sha256 on both sides before the remote import. All database work runs inside `InterruptGuard::run()`, which turns SIGINT/SIGTERM/SIGHUP into an exception so the `finally` cleanup runs (PHP otherwise exits without running `finally`)
 - `SelfHostedSyncStrategy` only caches a *positive* shared-layout check: `shared/` appears with the first deployment, and a cached "no" sent pushes to `<site>/public`, which that deployment replaces
 - Push-to-deploy: the documented `PUT /projects/{id}/source` with `push_to_deploy` does the work. For GitHub the undocumented `POST /projects/{id}/deployment-hook` returns 404, so GitHub projects are verified by reading `push_to_deploy` back; Bitbucket still makes the extra call (unverified whether it is needed there)
 - A Statamic site running from an Envoyer release (`.../releases/<timestamp>`) keeps its Stache in `<release>/bootstrap/cache/stache` (`ReleaseStacheCache`, applied in the service provider and baked into the config cache). The Stache caches absolute release paths under release-independent keys, so one Stache in the shared `storage/` made the live and the new release overwrite each other (`Navigation [x] not found` after activation). Never point it back at shared storage

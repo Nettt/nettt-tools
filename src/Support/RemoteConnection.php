@@ -6,7 +6,9 @@ namespace Nettt\NetttTools\Support;
 
 use Closure;
 use Illuminate\Contracts\Process\ProcessResult;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Process;
+use Illuminate\Support\Sleep;
 use RuntimeException;
 
 final class RemoteConnection
@@ -125,22 +127,80 @@ final class RemoteConnection
             escapeshellarg($remotePath)
         );
 
-        return Process::timeout(600)->run($command, $onOutput);
+        // No wall-clock limit: a large upload that is still progressing must
+        // not be killed. Dead connections end through the ssh keep-alive options.
+        return Process::forever()->run($command, $onOutput);
     }
 
-    public function scpFromRemote(string $remotePath, string $localPath, ?Closure $onOutput = null): ProcessResult
-    {
-        $command = sprintf(
-            'scp -P %d %s %s@%s:%s %s',
-            $this->port,
-            $this->sshOptionsString(),
-            $this->user,
-            $this->host,
-            escapeshellarg($remotePath),
-            escapeshellarg($localPath)
-        );
+    /**
+     * Run a command on the remote server and write its standard output to a
+     * local file. There is no wall-clock limit: a slow transfer that keeps
+     * making progress is never killed. The transfer stops when the local file
+     * has not grown for $idleTimeout seconds, and dead connections end through
+     * the ssh keep-alive options.
+     *
+     * @param  Closure(int): void|null  $onProgress  receives the local file size in bytes
+     */
+    public function streamFromRemote(
+        string $remoteCommand,
+        string $localPath,
+        int $idleTimeout,
+        ?Closure $onProgress = null,
+        ?Closure $onOutput = null,
+    ): ProcessResult {
+        $process = Process::forever()->start(sprintf(
+            '%s %s > %s',
+            $this->getSshCommand(),
+            escapeshellarg($remoteCommand),
+            escapeshellarg($localPath),
+        ), $onOutput);
 
-        return Process::timeout(600)->run($command, $onOutput);
+        try {
+            $lastSize = -1;
+            $lastGrowth = Carbon::now();
+
+            while ($process->running()) {
+                clearstatcache(true, $localPath);
+                $size = is_file($localPath) ? (int) filesize($localPath) : 0;
+
+                if ($size !== $lastSize) {
+                    $lastSize = $size;
+                    $lastGrowth = Carbon::now();
+
+                    if ($onProgress !== null) {
+                        $onProgress($size);
+                    }
+                } elseif ($lastGrowth->diffInSeconds(Carbon::now(), true) >= $idleTimeout) {
+                    throw new RuntimeException(sprintf(
+                        'The transfer stalled: no data arrived for %d seconds.',
+                        $idleTimeout,
+                    ));
+                }
+
+                Sleep::for(500)->milliseconds();
+            }
+
+            return $process->wait();
+        } finally {
+            if ($process->running()) {
+                $process->stop(5);
+            }
+        }
+    }
+
+    /**
+     * Send a local file to the standard input of a command on the remote
+     * server. No wall-clock limit; dead connections end through the ssh
+     * keep-alive options.
+     */
+    public function streamToRemote(string $localPath, string $remoteCommand, ?Closure $onOutput = null): ProcessResult
+    {
+        return Process::forever()->run(sprintf(
+            '%s %s < %s',
+            $this->getSshCommand(),
+            escapeshellarg($remoteCommand),
+            escapeshellarg($localPath),
+        ), $onOutput);
     }
 
     public function executeRemoteCommand(string $command, ?Closure $onOutput = null): ProcessResult
