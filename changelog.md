@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-11-25
+
+- Foutmeldingen naar Nettt Errors
+    - Fouten die optreden tijdens het opslaan van een formulier met een bestand (bijvoorbeeld een afbeelding uploaden in Nova) kwamen nooit aan bij Nettt Errors. In het log stond alleen `Failed to serialize job of type [Nettt\NetttTools\Jobs\ReportErrorJob]`. Die fouten komen nu wel binnen. In plaats van het bestand zelf staan de naam, de grootte en het type van het bestand bij de foutmelding
+    - Ook andere bijzondere gegevens in een verzoek of in de logcontext houden een foutmelding niet meer tegen. Lukt het versturen met alle gegevens toch niet, dan wordt de fout zonder de formuliergegevens verstuurd, en in het uiterste geval alleen de fout zelf. Er gaat dus geen foutmelding meer verloren
+    - De extra logcontext van een project (gegevens die via Laravel `Context` aan een verzoek hangen) gaat nu ook echt mee met een foutmelding. Gevoelige velden zoals wachtwoorden en tokens worden daarin, net als bij formuliergegevens, afgeschermd
+
 ## 2026-11-23
 
 - Nieuwe site op vm06 (`nettt:vm06-new-site`)

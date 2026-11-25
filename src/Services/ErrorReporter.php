@@ -11,6 +11,7 @@ use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\ValidationException;
 use Nettt\NetttTools\Jobs\ReportErrorJob;
+use Nettt\NetttTools\Support\ErrorPayload;
 use Nettt\NetttTools\Support\PackageHelper;
 use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 use Symfony\Component\HttpKernel\Exception\MethodNotAllowedHttpException;
@@ -96,7 +97,7 @@ final class ErrorReporter
                 return;
             }
 
-            ReportErrorJob::dispatch($this->buildPayload($e))->afterResponse();
+            ReportErrorJob::dispatch(ErrorPayload::transportable($this->buildPayload($e)))->afterResponse();
         } catch (Throwable $reporterError) {
             Log::warning('Nettt error reporter failed to dispatch', [
                 'original' => $e::class.': '.$e->getMessage(),
@@ -132,7 +133,7 @@ final class ErrorReporter
                 return;
             }
 
-            (new ReportErrorJob($this->buildPayloadFromFatal($error)))->handle();
+            (new ReportErrorJob(ErrorPayload::transportable($this->buildPayloadFromFatal($error))))->handle();
         } catch (Throwable $reporterError) {
             Log::warning('Nettt error reporter failed to report fatal', [
                 'reporter_error' => $reporterError->getMessage(),
@@ -203,7 +204,7 @@ final class ErrorReporter
     {
         $request = $this->safeRequest();
 
-        return [
+        return ErrorPayload::sanitize([
             'version' => self::PAYLOAD_VERSION,
             'exception_class' => $e::class,
             'message' => $e->getMessage() !== '' ? $e->getMessage() : '(empty)',
@@ -216,7 +217,7 @@ final class ErrorReporter
             'environment' => app()->environment(),
             'app_name' => (string) config('app.name'),
             'occurred_at' => now()->toIso8601String(),
-        ];
+        ]);
     }
 
     private function buildPayloadFromFatal(array $error): array
@@ -225,7 +226,7 @@ final class ErrorReporter
         $type = (int) ($error['type'] ?? 0);
         $message = (string) ($error['message'] ?? '');
 
-        return [
+        return ErrorPayload::sanitize([
             'version' => self::PAYLOAD_VERSION,
             'exception_class' => 'FatalError ('.$this->fatalTypeName($type).')',
             'message' => $message !== '' ? $message : '(empty)',
@@ -251,7 +252,7 @@ final class ErrorReporter
             'environment' => app()->environment(),
             'app_name' => (string) config('app.name'),
             'occurred_at' => now()->toIso8601String(),
-        ];
+        ]);
     }
 
     private function fatalTypeName(int $type): string
@@ -291,7 +292,8 @@ final class ErrorReporter
                 'method' => (string) $request->method(),
                 'ip' => (string) $request->ip(),
                 'user_agent' => (string) $request->userAgent(),
-                'input' => (array) $request->all(),
+                // Request::all() includes uploaded files; they cannot be serialized.
+                'input' => (array) ErrorPayload::sanitize($request->all()),
                 'user_id' => $this->safeUserId(),
                 'headers' => $this->safeHeaders($request),
                 'route' => $this->safeRoute($request),
@@ -482,9 +484,11 @@ final class ErrorReporter
     private function logContext(): array
     {
         try {
+            // Facades resolve their methods through __callStatic, so method_exists()
+            // on the facade is always false; only check that the facade exists.
             $facade = 'Illuminate\\Support\\Facades\\Context';
-            if (class_exists($facade) && method_exists($facade, 'all')) {
-                return (array) $facade::all();
+            if (class_exists($facade)) {
+                return $this->redact((array) ErrorPayload::sanitize($facade::all()));
             }
         } catch (Throwable) {
             // fall through
