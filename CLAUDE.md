@@ -14,7 +14,7 @@ src/
   Strategies/
     Install/         # InstallStrategy interface + Statamic/Laravel implementations
     Sync/            # SyncStrategy interface + SelfHostedSyncStrategy
-  Support/           # RemoteConnection, SharedPaths, ComposerScripts, Vm06Hostnames, Vm06NginxConfig, NginxServerBlock, EnvFile, ReleaseStacheCache
+  Support/           # RemoteConnection, SharedPaths, ErrorPayload, ComposerScripts, Vm06Hostnames, Vm06NginxConfig, NginxServerBlock, EnvFile, ReleaseStacheCache
   NetttToolsServiceProvider.php
 tests/
   Feature/           # Command tests
@@ -127,6 +127,18 @@ Reporting*). User-facing docs live in the README; the design rationale lives her
   `TokenMismatchException`, `ValidationException`, …) short-circuits before the
   reporter ever sees the exception — independent of the package's own
   `IGNORED_EXCEPTIONS`.
+- **The payload is plain scalars and arrays, always.** It is serialized on dispatch
+  (`afterResponse()` → sync queue) and JSON-encoded on send. `Request::all()` contains
+  `UploadedFile` objects, and one object anywhere made the dispatch fail with
+  `Failed to serialize job` in the terminating phase, outside the reporter's
+  `try/catch`: the original error was lost. `Support\ErrorPayload::sanitize()` turns
+  uploaded files into `{file, size, mime, error}` and every other object, resource or
+  invalid UTF-8 into a scalar. `ErrorPayload::transportable()` checks `serialize()` +
+  `json_encode()` *before* dispatch; on failure it drops `input`/`log_context`, and
+  then falls back to the bare error, with a `reporter_warning` in the context.
+- **`logContext()` must not use `method_exists()` on the `Context` facade**: facade
+  methods go through `__callStatic`, so that check was always false and the log
+  context was never sent.
 - **Every reporter path is fully `try/catch`-wrapped and never rethrows.** A failing
   or unreachable endpoint must never break the request or shutdown — it degrades to a
   local log line.

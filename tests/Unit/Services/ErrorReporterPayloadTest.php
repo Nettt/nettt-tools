@@ -2,7 +2,10 @@
 
 declare(strict_types=1);
 
+use Illuminate\Http\Request;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Bus;
+use Illuminate\Support\Facades\Context;
 use Illuminate\Support\Facades\File;
 use Nettt\NetttTools\Jobs\ReportErrorJob;
 use Nettt\NetttTools\Services\ErrorReporter;
@@ -94,4 +97,41 @@ it('reads the commit and branch from .git/HEAD when present', function (): void 
     } finally {
         File::deleteDirectory($gitDir);
     }
+});
+
+it('reports an error during a request with uploaded files, also nested ones', function (): void {
+    $request = Request::create('/nova-api/products', 'POST', ['name' => 'Serum'], [], [
+        'image' => UploadedFile::fake()->create('serum.jpg', 3, 'image/jpeg'),
+        '__media__' => ['files' => [UploadedFile::fake()->create('flyer.pdf', 5, 'application/pdf')]],
+    ]);
+    app()->instance('request', $request);
+
+    app(ErrorReporter::class)->report(new ErrorException('Undefined array key "x"'));
+
+    $payload = latestPayload();
+    $input = $payload['context']['input'];
+
+    expect(fn () => serialize(new ReportErrorJob($payload)))->not->toThrow(Throwable::class)
+        ->and($payload['message'])->toBe('Undefined array key "x"')
+        ->and($input['name'])->toBe('Serum')
+        ->and($input['image'])->toMatchArray(['file' => 'serum.jpg', 'size' => 3 * 1024, 'mime' => 'image/jpeg'])
+        ->and($input['__media__']['files'][0])->toMatchArray(['file' => 'flyer.pdf', 'size' => 5 * 1024, 'mime' => 'application/pdf'])
+        ->and($payload['context'])->not->toHaveKey('reporter_warning');
+});
+
+it('keeps objects in the log context from breaking the report', function (): void {
+    Context::add('callback', fn (): string => 'x');
+    Context::add('started', new DateTimeImmutable('2026-11-25T10:00:00+01:00'));
+
+    app(ErrorReporter::class)->report(new RuntimeException('boom'));
+
+    $payload = latestPayload();
+
+    expect(fn () => serialize(new ReportErrorJob($payload)))->not->toThrow(Throwable::class)
+        ->and($payload['context']['log_context'])->toMatchArray([
+            'callback' => '[Closure]',
+            'started' => '2026-11-25T10:00:00+01:00',
+        ]);
+
+    Context::flush();
 });
