@@ -9,6 +9,7 @@
     - De mail aan de klant gaat uit van het stuk "Voor de klant" uit het controlerapport: wat er veranderd is, dat het live staat, waar het te vinden is en stap voor stap hoe het werkt als de klant er zelf mee aan de slag moet. De mail blijft altijd een concept
     - Werkt nu ook voor sites op vm05. De skill zoekt zelf uit op welke server een site draait. Op vm05 maakt hij het uploadpakket via `nettt-vm05-gitdeploy` en loodst hij je door de handmatige upload. Daarna controleert hij alleen openbare pagina's, rustig aan (hooguit een verzoek per seconde), zodat de firewall van vm05 niet blokkeert
 - Oude skills verdwijnen nu vanzelf uit projecten. Een hernoemde of verwijderde skill bleef tot nu toe in de projecten staan, ook na een update. Bij `composer update nettt/nettt-tools` wordt de oude `nettt-tickets-check` nu opgeruimd, ook uit de mappen van Claude Code en Codex en uit `boost.json`
+- Nettt Tools staat nu op GitHub (`github.com/Nettt/nettt-tools`) in plaats van op Bitbucket. Packagist kon de pakketversies niet meer van Bitbucket lezen, waardoor versie 1.80.0 niet via `composer update` binnenkwam. De oude Bitbucket-repository blijft voorlopig alleen-lezen bestaan, zodat bestaande projecten en deploys gewoon blijven werken. Projecten van klanten die op Bitbucket staan, merken hier niets van
 
 ## 2026-11-25
 

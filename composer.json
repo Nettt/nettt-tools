@@ -3,6 +3,11 @@
     "description": "Deployment scripts and AI skills for Laravel and Statamic projects",
     "keywords": ["laravel", "statamic", "deployment", "tools"],
     "license": "MIT",
+    "homepage": "https://github.com/Nettt/nettt-tools",
+    "support": {
+        "issues": "https://github.com/Nettt/nettt-tools/issues",
+        "source": "https://github.com/Nettt/nettt-tools"
+    },
     "authors": [
         {
             "name": "Nettt",
