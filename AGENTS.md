@@ -51,6 +51,8 @@ tests/
 - **Branches:** `main` (production) and `develop` (development)
 - **Releases:** Git-flow style with `release/*` branches, `--no-ff` merges, and annotated tags
 - **Tags:** No `v` prefix (e.g., `1.16.0`, not `v1.16.0`)
+- **Repository:** `origin` is GitHub, `git@github.com:Nettt/nettt-tools.git` (public, because Packagist needs it). Moved from Bitbucket on 2026-11-30: since Packagist PR #1942 (2026-11-05) Packagist could no longer read the Bitbucket repository, so 1.80.0 never reached Packagist. The old `bitbucket.org/nettt/nettt-tools` stays read-only (not private, not deleted) as long as a project's `composer.lock` still points at it, because Envoyer deploys download from those URLs. Never push to it. Client projects on Bitbucket are unaffected: `GitProvider`, `EnvoyerService` and the vm06 commands keep supporting both providers.
+- **Packagist:** `nettt/nettt-tools` reads from `https://github.com/Nettt/nettt-tools` and is updated by a GitHub webhook on push. After pushing a release tag, check that the version is there: `curl -s https://repo.packagist.org/p2/nettt/nettt-tools.json | grep -o '"version":"<version>"'` (can take a few minutes). Missing: check the webhook deliveries in the GitHub repo settings and the package page on Packagist before announcing the release.
 - **Commits:** **Always English, never Dutch.** This applies to commit messages, branch names, PR titles and PR descriptions. Dutch is reserved for changelog entries in `changelog.md` (including example entries in skill documentation that illustrate the changelog format).
 
 ### Release announcement
