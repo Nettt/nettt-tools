@@ -1,21 +1,21 @@
 # Living page
 
-The page the user follows during the whole control round. All page text is Dutch. Build it from the skeleton below after `Artifact` `action: "quickstart"` (`intent: "other"`); where the quickstart's page contract differs from this skeleton, the contract wins.
+The page the user follows during the whole delivery round. All page text is Dutch. Build it from the skeleton below after `Artifact` `action: "quickstart"` (`intent: "other"`); where the quickstart's page contract differs from this skeleton, the contract wins.
 
 ## File and publishing
 
 - Write the page to the session's scratchpad directory (or another temp directory outside the repository), never into the project: it must not end up in a commit.
-- Title: `Controleronde <Klant>`. Icon on the first publish: `checklist`.
+- Title: `Oplevering <Klant>`. Icon on the first publish: `checklist`.
 - Publish once, give the user the link, and keep the same file path for every update so the URL stays the same.
 
 ## Update rules
 
 Update after every answer, every status change and every finished step:
 
-- Small change (a status chip, one decision, one action): `Artifact` publish with `edits` on the same `file_path`.
-- Larger change (findings for several tickets, a new block): Edit the file, then publish the same `file_path` in the same response.
+- Small change (a status chip, one decision, one check): `Artifact` publish with `edits` on the same `file_path`.
+- Larger change (several tickets, a new block): Edit the file, then publish the same `file_path` in the same response.
 - Bump "Bijgewerkt" in the header on every publish.
-- A finding that turned out wrong stays visible, struck through, with one line why ("Klopt niet: er is al een test in `tests/Feature/SizeTableTest.php`").
+- A check that turned out wrong stays visible, struck through, with one line why ("Klopt niet: de mail gaat alleen naar nieuwe orders, zie `app/Listeners/SendOrderMail.php:31`").
 
 ## Statuses
 
@@ -23,21 +23,23 @@ One chip per ticket, in the overview table and in the ticket block. Exactly one 
 
 | Chip | Class | Meaning |
 |---|---|---|
-| Wacht | `s-wait` | Collected, not reviewed yet |
-| In review | `s-review` | Review running |
-| Akkoord | `s-ok` | Approved as built, nothing to fix |
-| Fixes nodig | `s-fix` | Decisions made, actions open |
-| Fixes op develop | `s-dev` | Fixes merged on `develop`, not released |
-| Live | `s-live` | Released and verified live |
+| Wacht | `s-wait` | Collected, review gate not checked yet |
+| Review nodig | `s-review` | No finished review (no report, or an open decision); waits for `nettt-tickets-review` |
+| Gereviewd | `s-ok` | Review finished, spec gate passed or running |
+| Terug naar review | `s-fix` | Blocking problem in the spec gate; sent back, not in this release |
+| Klaar voor release | `s-dev` | Reviewed and spec gate passed, waiting for the release |
+| Live | `s-live` | Released, deployed and verified live |
 | Niet meegenomen | `s-skip` | Left out of this round (unclear or not chosen); show the reason |
 
-## Finding severity
+## Check results
+
+Used for the review gate, the spec gate and the live check of each ticket.
 
 | Class | Label | Use for |
 |---|---|---|
-| `f-crit` | Kritiek | Blocks the release: wrong behaviour, data loss, a side effect the spec warns about, security |
-| `f-warn` | Waarschuwing | Should be fixed or decided, does not block on its own |
-| `f-ok` | Ok | Checked and correct; list what you checked |
+| `f-crit` | Blokkeert | Stops the ticket: no finished review, or a blocking problem in the spec gate |
+| `f-warn` | Let op | A non-blocking deviation or a caveat the user decided on |
+| `f-ok` | Ok | Checked and correct; say what you checked |
 
 ## Skeleton
 
@@ -47,7 +49,7 @@ One chip per ticket, in the overview table and in the ticket block. Exactly one 
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Controleronde Klantnaam</title>
+<title>Oplevering Klantnaam</title>
 <style>
 :root {
   --bg: #f7f7f5; --surface: #ffffff; --text: #1d1d1b; --muted: #6b6b66; --line: #e3e3de;
@@ -96,14 +98,13 @@ ul.findings li { border-left: 4px solid; padding: 6px 10px; margin: 6px 0; borde
 .wrong { text-decoration: line-through; opacity: .7; }
 dl.decisions dt { font-weight: 600; margin-top: 8px; }
 dl.decisions dd { margin: 2px 0 0; color: var(--muted); }
-ul.actions { padding-left: 20px; }
 </style>
 </head>
 <body>
 <main>
   <header>
-    <h1>Controleronde Klantnaam</h1>
-    <p>Project <code>project-map</code> · laatste release <code>1.4.0</code> · Bijgewerkt 20-11-2026 14:05</p>
+    <h1>Oplevering Klantnaam</h1>
+    <p>Project <code>project-map</code> · server vm06 · laatste release <code>1.4.0</code> · Bijgewerkt 20-11-2026 14:05</p>
   </header>
 
   <section id="overzicht">
@@ -111,42 +112,38 @@ ul.actions { padding-left: 20px; }
     <div class="table-wrap"><table>
       <thead><tr><th>Ticket</th><th>Onderwerp</th><th>Hoofdticket</th><th>Status</th><th>Open</th></tr></thead>
       <tbody>
-        <tr><td><a href="#t-512">#512</a></td><td>Maattabel per product</td><td>#498</td><td><span class="chip s-fix">Fixes nodig</span></td><td>1 vraag</td></tr>
+        <tr><td><a href="#t-512">#512</a></td><td>Maattabel per product</td><td>#498</td><td><span class="chip s-dev">Klaar voor release</span></td><td>-</td></tr>
+        <tr><td>#520</td><td>Nieuw contactformulier</td><td>-</td><td><span class="chip s-review">Review nodig</span></td><td>Geen rapport in <code>_bestanden/controle/520/</code></td></tr>
         <tr><td>#517</td><td>Exportknop orders</td><td>#503</td><td><span class="chip s-skip">Niet meegenomen</span></td><td>Geen merge-commit op develop</td></tr>
-        <tr><td>geen ticket</td><td>Merge <code>a1b2c3d</code> zonder controleticket</td><td>-</td><td><span class="chip s-wait">Wacht</span></td><td>Meenemen in release?</td></tr>
+        <tr><td>geen ticket</td><td>Merge <code>a1b2c3d</code> zonder ticket</td><td>-</td><td><span class="chip s-wait">Wacht</span></td><td>Meenemen in release?</td></tr>
       </tbody>
     </table></div>
   </section>
 
   <section id="t-512">
-    <h2>#512 Controle: Maattabel per product <span class="chip s-fix">Fixes nodig</span></h2>
-    <p>Hoofdticket #498 · branch <code>feature/size-table</code> · merge <code>a1b2c3d</code> · <a href="#">rapport</a></p>
+    <h2>#512 Controle: Maattabel per product <span class="chip s-dev">Klaar voor release</span></h2>
+    <p>Hoofdticket #498 · branch <code>feature/size-table</code> · merge <code>a1b2c3d</code> · review <code>_bestanden/controle/512/rapport.md</code></p>
 
-    <h3>Bevindingen</h3>
+    <h3>Controles</h3>
     <ul class="findings">
-      <li class="f-crit"><span class="f-label">Kritiek</span>Wat er mis is, met <code>app/Path/File.php:42</code>, en wat de klant ervan merkt.</li>
-      <li class="f-warn"><span class="f-label">Waarschuwing</span>...</li>
-      <li class="f-ok"><span class="f-label">Ok</span>Wat gecontroleerd is en klopt.</li>
-      <li class="f-warn wrong"><span class="f-label">Waarschuwing</span>... <em>Klopt niet: reden.</em></li>
+      <li class="f-ok"><span class="f-label">Ok</span>Review: rapport aanwezig, oordeel "goed met opmerkingen", geen open beslissingen, fixes van de reviewer staan op develop.</li>
+      <li class="f-ok"><span class="f-label">Ok</span>Spec-check: wat er gebouwd is klopt met #498, geen mails of koppelingen die afgaan.</li>
+      <li class="f-warn"><span class="f-label">Let op</span>Afwijking die niet blokkeert, met de keuze van de product owner.</li>
+      <li class="f-ok"><span class="f-label">Ok</span>Live: commando of pagina waarmee gecontroleerd is, en het resultaat.</li>
+      <li class="f-warn wrong"><span class="f-label">Let op</span>... <em>Klopt niet: reden.</em></li>
     </ul>
 
     <h3>Beslissingen</h3>
     <dl class="decisions">
       <dt>Vraag zoals gesteld</dt><dd>Antwoord van de product owner, met datum en tijd.</dd>
     </dl>
-
-    <h3>Acties voor de release</h3>
-    <ul class="actions">
-      <li>[ ] Concrete actie, met het bestand of commando.</li>
-      <li>[x] Afgeronde actie, met de commit.</li>
-    </ul>
   </section>
 
   <section id="afronding">
     <h2>Afronding</h2>
     <ul>
       <li>Spec-check: ...</li>
-      <li>Release: <code>1.5.0</code>, deploy Envoyer: ...</li>
+      <li>Release: <code>1.5.0</code>, deploy (Envoyer op vm06, of FTP-upload op vm05): ...</li>
       <li>Live gecontroleerd: ...</li>
       <li>Tickets afgerond: #512 (0,5 u), ...</li>
       <li>Mailconcept: ...</li>
