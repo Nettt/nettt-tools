@@ -1,5 +1,15 @@
 # Changelog
 
+## 2026-11-30
+
+- Skill `nettt-tickets-deliver` (voorheen `nettt-tickets-check`)
+    - De skill heet nu `nettt-tickets-deliver` en doet alleen nog de oplevering: release, controle of alles live goed staat, tickets afsluiten met de uren die jij kiest en een conceptmail voor de klant. Het nakijken van het werk zit in de nieuwe skill `nettt-tickets-review`
+    - Je kunt nu de openstaande controletickets van een klant opleveren, maar ook een of meer losse ticketnummers, bijvoorbeeld een gewoon ticket dat een collega heeft uitgevoerd
+    - Voordat er iets live gaat, kijkt de skill of elk ticket is nagekeken: er moet een controlerapport zijn zonder openstaande beslissingen, of je geeft zelf aan dat het is nagekeken. Zo niet, dan vraagt de skill je eerst `nettt-tickets-review` te draaien. Vindt de laatste controle op de oorspronkelijke vraag van de klant iets wat de release tegenhoudt, dan gaat het ticket terug in plaats van dat de skill het zelf oplost
+    - De mail aan de klant gaat uit van het stuk "Voor de klant" uit het controlerapport: wat er veranderd is, dat het live staat, waar het te vinden is en stap voor stap hoe het werkt als de klant er zelf mee aan de slag moet. De mail blijft altijd een concept
+    - Werkt nu ook voor sites op vm05. De skill zoekt zelf uit op welke server een site draait. Op vm05 maakt hij het uploadpakket via `nettt-vm05-gitdeploy` en loodst hij je door de handmatige upload. Daarna controleert hij alleen openbare pagina's, rustig aan (hooguit een verzoek per seconde), zodat de firewall van vm05 niet blokkeert
+- Oude skills verdwijnen nu vanzelf uit projecten. Een hernoemde of verwijderde skill bleef tot nu toe in de projecten staan, ook na een update. Bij `composer update nettt/nettt-tools` wordt de oude `nettt-tickets-check` nu opgeruimd, ook uit de mappen van Claude Code en Codex en uit `boost.json`
+
 ## 2026-11-25
 
 - Foutmeldingen naar Nettt Errors
