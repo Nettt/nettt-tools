@@ -14,7 +14,7 @@ src/
   Strategies/
     Install/         # InstallStrategy interface + Statamic/Laravel implementations
     Sync/            # SyncStrategy interface + SelfHostedSyncStrategy
-  Support/           # RemoteConnection, SharedPaths, ComposerScripts, Vm06Hostnames, Vm06NginxConfig, NginxServerBlock, EnvFile, ReleaseStacheCache
+  Support/           # RemoteConnection, SharedPaths, ErrorPayload, ComposerScripts, Vm06Hostnames, Vm06NginxConfig, NginxServerBlock, EnvFile, ReleaseStacheCache
   NetttToolsServiceProvider.php
 tests/
   Feature/           # Command tests
@@ -127,6 +127,18 @@ Reporting*). User-facing docs live in the README; the design rationale lives her
   `TokenMismatchException`, `ValidationException`, …) short-circuits before the
   reporter ever sees the exception — independent of the package's own
   `IGNORED_EXCEPTIONS`.
+- **The payload is plain scalars and arrays, always.** It is serialized on dispatch
+  (`afterResponse()` → sync queue) and JSON-encoded on send. `Request::all()` contains
+  `UploadedFile` objects, and one object anywhere made the dispatch fail with
+  `Failed to serialize job` in the terminating phase, outside the reporter's
+  `try/catch`: the original error was lost. `Support\ErrorPayload::sanitize()` turns
+  uploaded files into `{file, size, mime, error}` and every other object, resource or
+  invalid UTF-8 into a scalar. `ErrorPayload::transportable()` checks `serialize()` +
+  `json_encode()` *before* dispatch; on failure it drops `input`/`log_context`, and
+  then falls back to the bare error, with a `reporter_warning` in the context.
+- **`logContext()` must not use `method_exists()` on the `Context` facade**: facade
+  methods go through `__callStatic`, so that check was always false and the log
+  context was never sent.
 - **Every reporter path is fully `try/catch`-wrapped and never rethrows.** A failing
   or unreachable endpoint must never break the request or shutdown — it degrades to a
   local log line.
@@ -175,6 +187,10 @@ The package ships AI skills in `resources/boost/skills/`. They are published int
 
 Every Nettt-authored skill (`nettt-*`) ends with a `## Keeping this skill up to date` section: problems in a skill or in a tool it relies on are fixed here in `nettt-tools` (generic, because every project shares the skills), never in a project's local copy. Add the same section to new Nettt skills; `tests/Unit/Skills/BundledSkillsTest.php` enforces it.
 
+Never ship a `*.blade.php` file inside a skill. Boost runs every `.blade.php` in a skill through `Blade::render()` and writes the output as `.md` into `.claude/skills` / `.agents/skills`. Example templates with `@vite`, `@yield`, `__()` or `request()` then render differently per environment (or to an empty file when rendering fails), so every `nettt:update` rewrites them in consumer projects. Ship Blade examples as `*.blade.php.stub`; Boost copies those verbatim. The same test enforces this.
+
+Renaming or removing a skill: add the old name to `SkillsPublisher::RETIRED_SKILLS`. Boost treats a leftover `.ai/skills/<name>` as a user skill and keeps linking it into `.claude/skills` / `.agents/skills` forever, because `SkillsPublisher` only copies and never deletes. Every publish (`nettt:update`, `nettt:install`) therefore removes the retired names from `.ai/skills`, every agent skill folder Boost supports (symlinks are unlinked, not followed) and the `skills` list in `boost.json`. `tests/Unit/Services/SkillsPublisherTest.php` covers it and checks that no retired name is still shipped.
+
 ### Nettt-authored skills
 
 | Skill | Purpose |
@@ -191,12 +207,12 @@ Every Nettt-authored skill (`nettt-*`) ends with a `## Keeping this skill up to 
 | `nettt-mail` | Write a client/supplier mail in the fixed Nettt HTML layout and plain, non-technical Dutch (always via `nettt-fix-writing-style`) and save it as an Outlook draft through the Nettt MCP; never sends. Documentation mails get a personal intro, AI-written step-by-step instructions with screenshots and a closing `--- 🤖 AI gegenereerd ---` marker. Kept in sync with the copy in the Obsidian vault (`.ai/skills/nettt-mail`). |
 | `nettt-php-guidelines` | Nettt-specific PHP/Laravel conventions that extend the Spatie guidelines. |
 | `nettt-prepare` | Prepare a local dev environment in one go: pull code/content, update Composer, migrate, build, pull DB/content/assets from production. |
-| `nettt-project-manager` | Run a project-manager session in Solo that delegates tasks to Claude Code and Codex builders in worktrees, reviews only risky tasks cross-harness plus a quick pre-release second opinion only for essential parts or uncertainty, leaves the full test suite to the `nettt-release` gate, merges to `develop` and prepares releases via `nettt-commit` / `nettt-release`. Never builds features itself. |
+| `nettt-project-manager` | Run a project-manager session in Solo that delegates tasks to Claude Code and Codex builders in worktrees (spawned inside the current Solo project, never as new projects), tracks tasks as `nettt-add-todo` todos and keeps state and logbook in `prompts/`, reviews only risky tasks cross-harness plus a quick pre-release second opinion only for essential parts or uncertainty, leaves the full test suite to the `nettt-release` gate, merges to `develop` and prepares releases via `nettt-commit` / `nettt-release`. Never builds features itself. |
 | `nettt-release` | Git-flow style release (major/minor/bugfix) with a mandatory pre-release quality gate and visible merge commits. |
 | `nettt-snippet` | Create, check and publish a self-contained snippet (report/dashboard/explainer) in Nettt house style via the Nettt Snippets MCP, embedded as an iframe on a client's site. |
 | `nettt-sync-to-local` | Bring the local environment fully in sync with production (commit pending work, update + build deps, pull DB/content/files). |
 | `nettt-test-development` | Quality round over a site in its local `.test` environment (not staging or live): plan van aanpak, technical crawl, design per breakpoint, WCAG 2.2 AA, screenshots, docs, SEO/GEO, plus full-page static caching switched on temporarily to prove forms and scripts work and every page with a form is in "Uitsluiten uit cache". Writes one Dutch GO/NO-GO report into `prompts/todo/` and fixes clear defects with tests. |
-| `nettt-tickets-check` | Walk through a client's open control tickets with the user: collect them with their main tickets via the Nettt MCP, let the user choose which go into the round (unclear ones are left out), review critically with parallel subagents, ask decisions one at a time while keeping a living Artifact page updated, build fixes in worktrees, check the original spec, release, verify live, complete the tickets with user-confirmed hours and draft the client mail via `nettt-mail`. |
+| `nettt-tickets-deliver` | Deliver reviewed work: take a client's open control tickets or given ticket numbers with their main tickets from the Nettt MCP, check that each passed `nettt-tickets-review` (report in `_bestanden/controle/<ticket>/rapport.md` without open decisions, or the user's word), keep a living Artifact page updated, run a short spec gate for side effects, release, deploy (Envoyer on vm06, `nettt-vm05-gitdeploy` with a manual upload on vm05), verify live (read-only, max 1 request/s on vm05), complete the tickets with user-chosen hours and draft the client mail via `nettt-mail` from the report's "Voor de klant" section. Never reviews or fixes; sends work back to review instead. Formerly `nettt-tickets-check`. |
 | `nettt-upgrade-to-laravel-13` | Phased, validated Laravel 12 → 13 upgrade with rollback. |
 | `nettt-upgrade-to-statamic-6` | Phased, validated Statamic 5 → 6 upgrade with rollback. |
 | `nettt-vm05-gitdeploy` | Collect all changes since the latest release into a `/deploy` directory for FTP upload. |
