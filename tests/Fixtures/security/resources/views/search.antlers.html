@@ -1,0 +1,16 @@
+<form x-data="liveSearch()" x-init="query = '{{ get:q }}'">
+    <input type="search" name="q" value="{{ get:q }}">
+    <input type="hidden" name="type" value="{{ hidden_type }}">
+    <input type="text" name="name" value="{{ name | sanitize }}">
+    <textarea name="message">{{ message }}</textarea>
+    <select name="sort"><option value="{{ slug }}">{{ title }}</option></select>
+</form>
+<h2>Resultaten voor "{{ query }}"</h2>
+<a href="{{ current_full_url }}">Deel</a>
+<div x-data="{ label: {{ label | to_json | sanitize }} }" @click="open('{{ teaser }}')"></div>
+{{ richtext | raw }}
+<script>
+    const start = '{{ get:start }}';
+    const safe = {{ get:end | to_json }};
+    document.querySelector('#out').innerHTML = new URLSearchParams(location.search).get('q');
+</script>

@@ -1,6 +1,6 @@
 # Development checklist
 
-Tick per item: OK, finding (with ID), or n.v.t. Items marked (crawler) come from `tools/crawl.mjs`.
+Tick per item: OK, finding (with ID), or n.v.t. Items marked (crawler) come from `tools/crawl.mjs`. Section 8 is filled from `tools/security-static.mjs`, `tools/security-probe.mjs` and the manual checks in `references/security.md`.
 
 ## 1. Plan van aanpak
 - [ ] Every page from the sitemap/structure in the PvE exists and is in the menu as specified
@@ -64,7 +64,26 @@ Tick per item: OK, finding (with ID), or n.v.t. Items marked (crawler) come from
 - [ ] `llms.txt`: summary blockquote from the SEO description, contact line, every public collection
 - [ ] `Link: <.../llms.txt>; rel="describedby"` header and `<link rel="describedby">`
 
-## 8. Full-page cache (temporarily on, step 9)
+## 8. Security (step 9)
+- [ ] Static pass: every `high` and `review` line has a verdict (`security-static.mjs`)
+- [ ] No request value or other visitor input is output unencoded, in any context: HTML text, attribute, JavaScript string in an attribute (`x-data`, `x-init`, events), `<script>` block, URL attribute (`security-probe.mjs`)
+- [ ] Antlers variables that carry request data (view model, controller, tag, form `old` and `value`) have `| sanitize`; only `get:`, `post:`, `old:` are encoded by Statamic itself
+- [ ] No request value is templated into a JavaScript string; it is read in JavaScript or passed as JSON outside quotes
+- [ ] Hostile input (quotes, tags, arrays, long values) never causes a 500 or an SQL error
+- [ ] Old input after a failed submit and stored input (submissions, comments, search logs) are encoded where visitors and staff see them, the notification mail included
+- [ ] Every POST route answers 419 without CSRF token; each exemption has another proof of origin
+- [ ] No redirect to an external address through a parameter or a form field
+- [ ] No secret or developer file is served (`/.env`, `/.git/config`, logs, dumps, `phpinfo`); Telescope, Horizon, debug toolbar closed outside local
+- [ ] Error pages show no stack trace with `APP_DEBUG=false`
+- [ ] Security headers and cookie flags present, checked on live when the web server sets them
+- [ ] Non-public routes, CP, admin and API answer 302/401/403 without login and without the permission; identifiers in URLs tested with a second user (IDOR)
+- [ ] Uploads: type, extension and size validated, name generated, nothing executable reachable under the public folder
+- [ ] Login locks out after repeated wrong passwords; forms throttled when the PvE asks for it
+- [ ] Sorting, filtering and search parameters reach queries only through bindings and a whitelist of columns
+- [ ] Every fix has a test that sends the hostile value and asserts the encoded result
+- [ ] `.env` restored and test submissions deleted afterwards
+
+## 9. Full-page cache (temporarily on, step 10)
 - [ ] Every page with a form is in "Uitsluiten uit cache" (`cache-exclusions.php`), no stale references
 - [ ] Forms rendered on every page (layout, footer, contact block) sit inside `{{ nocache }}`
 - [ ] No POST form in any static file; every form has a filled CSRF token after nocache loaded

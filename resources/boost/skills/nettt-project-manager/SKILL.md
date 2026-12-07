@@ -100,6 +100,7 @@ The user works in one of two ways. Handle both.
 
 - Migrations or other database schema changes.
 - Authentication, authorization or permissions.
+- New or changed visitor input or the place it is shown again: a form, a search or filter parameter, a route, an upload, a query built from the request.
 - Payments, orders or invoices.
 - Deployment, server scripts or configuration that affects production.
 - Deleting or bulk-changing data.
@@ -150,9 +151,9 @@ Keep verification per task light. The full test suite runs once, in the nettt-re
 
 **Builder test.** The builder tests its own task in its worktree, as described in the briefing.
 
-**PM check.** Read every report critically yourself. An agent saying "done" is not proof. Check in its output that the tests it mentions actually ran and passed, and skim the diff against develop for scope: no files outside the task, nothing left half-done. Do not run tests yourself.
+**PM check.** Read every report critically yourself. An agent saying "done" is not proof. Check in its output that the tests it mentions actually ran and passed, that a task touching visitor input has a test with hostile input, and skim the diff against develop for scope: no files outside the task, nothing left half-done. Do not run tests yourself.
 
-**Review (only `Risk: high`).** Spawn a fresh reviewer on the other harness in this project, pointed at the builder's worktree (see "Agents in worktrees"), with: the path of the todo file, the branch, and the instruction to review the diff against develop for correctness, missed requirements from the todo and the rules in CLAUDE.md and AGENTS.md. The reviewer does not change code and does not run the full test suite. It reports "approved" or a concrete list of findings. Add a short summary of the findings to the todo. Stop the reviewer when its report is in.
+**Review (only `Risk: high`).** Spawn a fresh reviewer on the other harness in this project, pointed at the builder's worktree (see "Agents in worktrees"), with: the path of the todo file, the branch, and the instruction to review the diff against develop for correctness, missed requirements from the todo and the rules in CLAUDE.md and AGENTS.md, including "Security for every new feature": validation, authorisation and output encoding per context for every input the diff touches, each with a test that sends a hostile value. A missing hostile-input test is a finding. The reviewer does not change code and does not run the full test suite. It reports "approved" or a concrete list of findings. Add a short summary of the findings to the todo. Stop the reviewer when its report is in.
 
 ## 6. When a task fails
 

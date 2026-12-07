@@ -127,6 +127,10 @@ Run every check, fix what fails, and repeat until everything passes. `B=https://
 | Google Translate | `curl -sI -H "Origin: https://example.translate.goog" $B/build/assets/<js>` and a font | `access-control-allow-origin: *` |
 | Old URLs | every `url_from` in `redirects.yaml` | `301` to a page that returns `200` |
 | 404 | `$B/bestaat-niet` | `404` |
+| No debug output | `curl -s "$B/?page[]=1"` and `curl -s $B/bestaat-niet` | no stack trace, no `Whoops`, no file paths, no debug toolbar (`APP_DEBUG=false`) |
+| No exposed files | `curl -s -o /dev/null -w "%{http_code}"` on `$B/.env`, `$B/.git/config`, `$B/storage/logs/laravel.log`, `$B/composer.json` | `404` or `403` each |
+| Security headers | `curl -sI $B/` | `x-content-type-options: nosniff`, `x-frame-options` or a CSP with `frame-ancestors`, `referrer-policy`; session cookie with `secure`, `httponly`, `samesite` |
+| Security round | the latest `nettt-test-development` report in `prompts/` | "Beveiliging: GO"; no report or NO-GO: run its step 9 locally before the launch. The probe itself never runs against staging or live |
 | Oh Dear | `ohdear_list_monitors` with the monitor id, a few minutes after creating it | monitor on `https://www.{domain}/`, uptime and certificate green; report broken links and mixed content as findings |
 | Deploy | the deploy the domain switch started, checked as in step 1.3 | `finished`, every process `finished` |
 

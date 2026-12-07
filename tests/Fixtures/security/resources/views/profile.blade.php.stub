@@ -1,0 +1,6 @@
+<div x-data="{ name: '{{ $user->name }}', term: '{{ request('q') }}' }">
+    {!! request('note') !!}
+    {!! $html !!}
+    <p>{{ $user->name }}</p>
+    <span x-data="{ id: @js($user->id) }" title="{{ __('Profile') }}"></span>
+</div>
