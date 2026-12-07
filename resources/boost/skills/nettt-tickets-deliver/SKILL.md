@@ -1,6 +1,6 @@
 ---
 name: nettt-tickets-deliver
-description: 'Deliver tickets whose work is reviewed and merged on develop: from "ready for release" to closed tickets and an informed client. Takes a client''s open control tickets ("Controle: ... (#NNN)") or one or more ticket numbers, collects them with their main tickets from the Nettt MCP, checks that each was reviewed (nettt-tickets-review), keeps a living Artifact page up to date, checks the spec for side effects, releases, deploys (Envoyer on vm06, nettt-vm05-gitdeploy on vm05), verifies live, completes the tickets with user-chosen hours and drafts the client mail. Does not review. Use for "lever de tickets van <klant> op", "oplevering #941", "release en sluit de controletickets", "neem de controletickets van <klant> door", or /nettt-tickets-deliver.'
+description: 'Deliver tickets whose work is reviewed and merged on develop: from "ready for release" to closed tickets and an informed client. Takes a client''s open control tickets ("Controle: ... (#NNN)") or one or more ticket numbers, collects them with their main tickets from the Nettt MCP, checks that each was reviewed with a security result (nettt-tickets-review), keeps a living Artifact page up to date, checks the spec for side effects, releases, deploys (Envoyer on vm06, nettt-vm05-gitdeploy on vm05), verifies live, completes the tickets with user-chosen hours and drafts the client mail. Does not review. Use for "lever de tickets van <klant> op", "oplevering #941", "release en sluit de controletickets", "neem de controletickets van <klant> door", or /nettt-tickets-deliver.'
 license: MIT
 metadata:
     author: Nettt
@@ -71,13 +71,15 @@ Per ticket, the work counts as **reviewed** when either holds:
 - `_bestanden/controle/<ticket>/rapport.md` exists in the project (for several tickets in one review the folder is `<ticket1>-<ticket2>/`; look for a folder name that contains the number) and its section "Beslissingen nodig" has no open decision. A decision is open unless the report, the ticket or the user records the answer. When in doubt, ask the user.
 - The user says the work was reviewed (another way, or by themselves). Note that on the page.
 
+**A review without a security result is not a finished review.** The report must have its section "Beveiliging": which inputs the reviewer attacked with which payload, and what came back ("niets gevonden" lists what was tried). This holds for every ticket whose diff adds or changes input, output, a route, an upload, a query or a permission, and equally when the user reviewed it themselves: ask what was attacked. Missing: the ticket is `Review nodig`, like any unreviewed ticket.
+
 Read each report you find: its verdict, what the reviewer fixed (branches, commits) and its section "Voor de klant" (the basis for the client mail in step 9). Check that the reviewer's fixes are merged on `develop`.
 
-Not reviewed, or a decision still open: the ticket gets `Review nodig` on the page. Tell the user to run `nettt-tickets-review` for it first; do not review it here. Its code is on `develop`, so it blocks the release until it is reviewed, unless the user leaves it out of the round: it then stays open, untouched, and its merge becomes a flagged merge like the ones below.
+Not reviewed, no security result, or a decision still open: the ticket gets `Review nodig` on the page. Tell the user to run `nettt-tickets-review` for it first; do not review it here. Its code is on `develop`, so it blocks the release until it is reviewed, unless the user leaves it out of the round: it then stays open, untouched, and its merge becomes a flagged merge like the ones below.
 
 Then ask the user, one question each, about every merge flagged in step 2 (no ticket, or a ticket left out of the round). Options: have it reviewed first with `nettt-tickets-review` and postpone the release, revert it on `develop` before the release, or ship it as is because the user vouches for it.
 
-Done when: every ticket in the round is `Gereviewd`, and every flagged merge has a decision. When a ticket still needs review, stop the round here, say so in the wrap-up (step 10) and resume from this step once the review is done.
+Done when: every ticket in the round is `Gereviewd` with a security result, and every flagged merge has a decision. When a ticket still needs review, stop the round here, say so in the wrap-up (step 10) and resume from this step once the review is done.
 
 ## Step 5: Spec gate before release
 

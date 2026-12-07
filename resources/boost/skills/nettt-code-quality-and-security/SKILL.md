@@ -1,10 +1,10 @@
 ---
 name: nettt-code-quality-and-security
-description: Read-only code-quality and security audit for a Nettt Laravel or Statamic project. Fans out parallel subagents (bug/security per domain + simplifier per layer), runs the full quality gate as a baseline (Larastan/PHPStan, composer audit, npm audit, Rector dry-run, Pint, Pest), and writes one bundled Dutch assessment report into prompts/todo/ with stable finding IDs and exact file:line references, so every issue is easy to locate in the codebase. This skill never changes code.
+description: Read-only code-quality and security audit for a Nettt Laravel or Statamic project. Fans out parallel subagents (bug/security per domain + simplifier per layer + one output-encoding tracer for XSS), runs the full quality gate as a baseline (Larastan/PHPStan, composer audit, npm audit, Rector dry-run, Pint, Pest), attacks the local site with the security probe when it runs locally, and writes one bundled Dutch assessment report into prompts/todo/ with stable finding IDs and exact file:line references, so every issue is easy to locate in the codebase. This skill never changes code.
 license: MIT
 metadata:
     author: Nettt
-    tags: security, audit, code-quality, best-practices, dead-code, laravel, statamic
+    tags: security, xss, audit, code-quality, best-practices, dead-code, laravel, statamic
 ---
 
 # Nettt Code Quality and Security
@@ -69,6 +69,20 @@ For **Tested-but-loose** and **Minimal** projects, add one Low/info recommendati
 
 Keep it as advice, with effort noted. The point is to recommend the upgrade path, not to fail a project for not being there yet.
 
+### 2d. Security tools (read-only)
+
+Reading code misses what a request proves in a second. When the project has the `nettt-test-development` skill (`.claude/skills/nettt-test-development/tools/`, or the same path under `.agents/skills/` / `.ai/skills/`), run its two security tools and keep the output for the tracer in step 3:
+
+```bash
+node .claude/skills/nettt-test-development/tools/security-static.mjs --out=<scratchpad>/security-static.json
+node .claude/skills/nettt-test-development/tools/security-probe.mjs \
+  --base=https://www.project.test --out=<scratchpad>/security --ignore-https-errors
+```
+
+- The static pass always runs. It lists candidate lines; it does not judge them.
+- The probe runs only when the site answers locally on its Herd `.test` URL (`herd sites`, `APP_URL`). It sends marker payloads to every input it discovers and confirms each unencoded reflection in Chromium. Run it **without `--post`**: that keeps it to GET requests, which fits this skill's read-only rule. The POST forms it lists as "not submitted" are a gap: say so in the report and name `nettt-test-development` step 9 as the follow-up.
+- Site not running locally, or the skill is missing: record "probe niet gedraaid" with the reason in section 1 of the report. The XSS verdict then rests on tracing alone; say that in the summary.
+
 If a tool errors (bad config, memory), capture it as a low-priority finding and continue - never abort the whole audit.
 
 ## Step 3: Fan-out review (parallel subagents)
@@ -76,8 +90,20 @@ If a tool errors (bad config, memory), capture it as a low-priority finding and 
 This is where most findings come from. Spawn subagents in parallel, do not review serially. Two tracks:
 
 **Bug + security track** - one agent per domain from step 1. Each agent reviews only its domain (Grep/Glob + Read), read-only, and returns a list of findings with `file:line`, a short code excerpt, severity, and a one-line impact. Cover:
-- **Security:** hardcoded secrets/keys/tokens/IBANs (never reproduce the value - reference `file:line` and point to LastPass `LP: Nettt > <name>`); committed `.env*`; `APP_DEBUG`/`APP_ENV` leaks; `env()` called outside config. Injection: `whereRaw`/`selectRaw`/`DB::raw` with request data, `unserialize`/`eval`/`extract`/shell calls on input. XSS: `{!! !!}` in Blade, raw output in Antlers. Mass assignment: `$request->all()` into `create/update`, missing `$fillable`/`$guarded`, assignable `role`/`is_admin`. Auth/authz: sensitive routes without `auth`/policy/`authorize()`, IDOR on guessable IDs, missing CSRF on custom POST or sensitive GET (impersonation, webhooks), missing rate-limiting on login/search, missing signed URLs. Statamic: CP/API/form endpoints without permission checks, public access to private content, debug bar on. Data exposure: resources/`toArray()` leaking hashes/tokens/PII, unvalidated uploads, path traversal, leftover `dd()`/`dump()`/`ray()`.
+- **Security:** hardcoded secrets/keys/tokens/IBANs (never reproduce the value - reference `file:line` and point to LastPass `LP: Nettt > <name>`); committed `.env*`; `APP_DEBUG`/`APP_ENV` leaks; `env()` called outside config. Injection: `whereRaw`/`selectRaw`/`DB::raw` with request data, `unserialize`/`eval`/`extract`/shell calls on input. XSS: the output-encoding tracer below owns it; domain agents hand it every place where their domain passes request or stored visitor data to a view. Mass assignment: `$request->all()` into `create/update`, missing `$fillable`/`$guarded`, assignable `role`/`is_admin`. Auth/authz: sensitive routes without `auth`/policy/`authorize()`, IDOR on guessable IDs, missing CSRF on custom POST or sensitive GET (impersonation, webhooks), missing rate-limiting on login/search, missing signed URLs. Statamic: CP/API/form endpoints without permission checks, public access to private content, debug bar on. Data exposure: resources/`toArray()` leaking hashes/tokens/PII, unvalidated uploads, path traversal, leftover `dd()`/`dump()`/`ray()`.
 - **Correctness/concurrency bugs:** TOCTOU races (stock decrement, seat reservation, order-number/sequence generation), missing `lockForUpdate()`/transactions around money and webhooks, double-processing on webhook vs return-URL, status guards missing before state transitions, VAT/discount math errors, re-POST overwriting timestamps, ordering/limit bugs.
+
+**Output-encoding tracer** - one agent, across all domains, because the source of a value and the place it is output rarely sit in the same domain. Brief it with `references/security.md` of the `nettt-test-development` skill (encoding per context, worked example) and the output of step 2d. Its task, read-only:
+
+1. **List every source of visitor data**: `get:` / `post:` / `old:` / `get_post` and `current_full_url` / `segment_*` in Antlers; `$request`, `request()`, `old()`, route parameters and cookies in PHP; stored visitor data (form submissions, comments, profile fields, search terms, uploaded file names); and data from external APIs.
+2. **Follow each source to every output**: through controllers, view models, tags, view composers, Livewire properties, API resources and mail templates, into the template line. Follow renames: `$request->input('q')` handed to the view as `query` is still the request.
+3. **Judge the context of each output**, not the presence of an encoder: HTML text, quoted attribute, JavaScript string in an attribute (`x-data`, `x-init`, `@click`, `:bind`, `on*`), `<script>` block, URL attribute, HTML sink (`x-html`, `innerHTML`, `{!! !!}`, `| raw`).
+4. **Apply the engine's default**: Blade `{{ }}` encodes for HTML. **Antlers outputs variables raw**; only `get:`, `post:`, `old:` and `get_post` are HTML-encoded by Statamic. HTML encoding is not enough in a JavaScript context: the browser decodes entities in an attribute before the code is evaluated.
+5. **Return one row per source**: source `file:line`, every output `file:line` with its context, and the verdict safe (why) / open (which character breaks out). A probe finding on the same input makes it "bewezen in de browser"; a traced-only finding is "getraceerd, niet bewezen".
+
+The worked example in the reference is the pattern to look for: on a Statamic search page `{{ get:q }}` inside `x-init="query = '...'"` was encoded and still exploitable, while the harmless-looking `{{ query }}` and `value="{{ hidden_q }}"` were view-model variables holding the raw request value. An audit that greps for `{!! !!}` and `| raw` finds none of the three.
+
+Done when every source has a row, and every `high` and `review` line of the static pass is either in a row or dismissed with its source named.
 
 **Simplifier track** - launch the **laravel-simplifier** agent per layer (`app/Http`, `app/Actions`, `app/Models`, enums, Blade/Antlers) in **report-only mode**. Explicit instruction to each:
 
@@ -111,10 +137,10 @@ prompts/todo/code-audit-YYYY-MM-DD.md
 
 This is an **assessment**, not an implementation plan, so use the structure below (the Sokkertantes shape) rather than the `# Plan:` template. Write it in **Dutch** - this is the house style for audit reports, even though fix-todos and code stay English. Structure:
 
-- **Kop + meta:** `# Code-audit <project> - DD-MM-YYYY`, then `Type: assessment-rapport (read-only). Er is niets in de code aangepast.`, `Profiel:` (Strict / Tested-but-loose / Minimal + one line why), `Scope:` (files/LOC scanned), `Lenzen:` (correctheid, security, simplifier), `Methode:` (how many parallel agents + which gates ran).
+- **Kop + meta:** `# Code-audit <project> - DD-MM-YYYY`, then `Type: assessment-rapport (read-only). Er is niets in de code aangepast.`, `Profiel:` (Strict / Tested-but-loose / Minimal + one line why), `Scope:` (files/LOC scanned), `Lenzen:` (correctheid, security, simplifier), `Methode:` (how many parallel agents + which gates ran, and whether the security probe ran against the local site or the XSS verdict rests on tracing alone).
 - **## 0. Samenvatting & oordeel** - is de code goed, in plain language; what the gate proves vs what it cannot catch; then a **Topprioriteiten**-table (fix voor livegang) with columns: `#` (ID), `Bevinding`, `Type`, `Bevestigd door`.
-- **## 1. Baseline quality gate** - the literal results from step 2 (groen/rood per tool).
-- **## 2. Security-bevindingen** - grouped `### KRITIEK / HOOG`, `### MEDIUM`, `### LOW / INFO`, each finding `**S# - titel** (severity, bevestigd door N agents)` + `file:line` + short excerpt + impact + recommended fix (description only). End with `**Bevestigde non-issues:**`.
+- **## 1. Baseline quality gate** - the literal results from step 2 (groen/rood per tool), including the static security pass and the probe (pages and inputs attacked, findings, POST forms not submitted).
+- **## 2. Security-bevindingen** - grouped `### KRITIEK / HOOG`, `### MEDIUM`, `### LOW / INFO`, each finding `**S# - titel** (severity, bevestigd door N agents)` + `file:line` + short excerpt + impact + recommended fix (description only). Include the tracer's table **Invoer | Bron | Uitvoer (context) | Oordeel | Bewijs (browser / getraceerd)** for every visitor-data source. End with `**Bevestigde non-issues:**`.
 - **## 3. Correctheids-/concurrency-bugs** - same shape with `B#` IDs.
 - **## 4. Simplifier-voorstellen** - grouped per layer (Actions, Support/Services, Controllers/Livewire/Filament, Models/Enums, Blade-views), each item with `file:line`, the simplification, and effort `(S/M/L)`. Note that nothing was applied.
 - **## 5. Aanbevolen volgorde van werken** - numbered: first the Kritiek/Hoog set to fix before go-live, then medium, then low + simplifier. For Tested-but-loose / Minimal projects, include the step 2c laravel-starter-standaard recommendation here as a separate "kwaliteitslat verhogen"-item (advice, not a blocker). End with the offer to generate a follow-up fix-todo.
@@ -128,7 +154,7 @@ Print a short summary to the user:
 - Severity counts and the top 3-5 findings (Kritiek/Hoog first), each with ID + `file:line`.
 - Which tools ran and which were absent.
 - The path to the written report (`prompts/todo/code-audit-YYYY-MM-DD.md`).
-- A clear reminder that **no code was changed**, and offer the follow-up: generate a fix-todo in `# Plan:` form ([[nettt-add-todo]]) that implements only the Kritiek/Hoog findings with a regression test per fix, or run [[nettt-fix-errors]]. Do not start fixing without explicit go-ahead.
+- A clear reminder that **no code was changed**, and offer the follow-up: generate a fix-todo in `# Plan:` form ([[nettt-add-todo]]) that implements only the Kritiek/Hoog findings with a regression test per fix (for a security fix: a test that sends the hostile value, as in `references/security.md` of `nettt-test-development`), or run [[nettt-fix-errors]]. Do not start fixing without explicit go-ahead.
 
 ## Important notes
 

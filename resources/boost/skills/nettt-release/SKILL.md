@@ -120,6 +120,8 @@ Browser tests (Pest's browser plugin) need Playwright. When they fail with a mes
 browser is missing, run `npx playwright install chromium` once and rerun the gate; do not skip
 them.
 
+Security is part of this gate, not a second one: the project's own suite carries the tests that send hostile input ("Security for every new feature" in the project's AGENTS.md / CLAUDE.md). When the release contains a new or changed form, parameter, route, upload or permission and `git diff <latest tag>..develop -- tests` shows no test for it, stop and tell the user before releasing.
+
 This local gate is the only full test run. The vm06 deploy hook runs just the `deploy` group
 against production content and does not block a deploy, so nothing that is red here may reach
 `main`.

@@ -1,5 +1,18 @@
 # Changelog
 
+## 2026-12-07
+
+- Beveiliging
+    - De skill `nettt-test-development` heeft een nieuwe stap Beveiliging met een eigen GO of NO-GO in het rapport. De stap valt de lokale site echt aan in plaats van alleen code te lezen. Het nieuwe hulpmiddel `security-probe.mjs` zoekt zelf alle invoer op (parameters in links, formuliervelden, delen van de URL, parameters die de code uitleest) en stuurt daar testwaarden naartoe. Komt zo'n waarde ongecodeerd terug, dan probeert het hulpmiddel in de browser of er echt script wordt uitgevoerd. Het werkt alleen op lokale `.test`-sites
+    - Hetzelfde hulpmiddel controleert ook: invoer die wordt opgeslagen en later weer getoond, formulieren zonder CSRF-bescherming, doorverwijzingen naar vreemde websites, bestanden die niet openbaar mogen zijn (zoals `/.env` en `/.git/config`), foutpagina's met technische details, beveiligingsheaders en cookies, afgeschermde pagina's die zonder inloggen te openen zijn, uploads van gevaarlijke bestanden, het blokkeren na te veel inlogpogingen en SQL-fouten door vreemde invoer
+    - Het tweede hulpmiddel `security-static.mjs` leest de templates en de code en wijst de plekken aan die een aanval kan missen, bijvoorbeeld invoer van bezoekers die in JavaScript terechtkomt of een formulierveld dat een waarde zonder codering terugtoont
+    - Formulieren verstuurt de probe alleen met `--post` en alleen als `MAIL_MAILER=log` in `.env` staat, zodat er geen echte mail uitgaat. Met `--urls` test je alleen de pagina's van een ticket
+    - De skill `nettt-code-quality-and-security` volgt nu elke waarde van een bezoeker tot de plek waar die getoond wordt en beoordeelt of de codering daar klopt. Draait de site lokaal, dan gebruikt de skill ook de probe (zonder formulieren te versturen). Belangrijk om te weten: Antlers codeert variabelen niet vanzelf. Alleen `get:`, `post:` en `old:` worden door Statamic gecodeerd, en ook dat is niet genoeg op een plek waar JavaScript staat
+    - De skill `nettt-tickets-deliver` levert geen werk meer op waarvan het controlerapport geen onderdeel Beveiliging heeft. Zo'n ticket gaat eerst terug naar `nettt-tickets-review`
+    - De skill `nettt-project-manager` ziet werk aan invoer van bezoekers (formulier, zoekveld, filter, route, upload) nu als risicovol. Dat werk krijgt dus altijd een aparte review, en bij elke taak hoort een test met kwaadaardige invoer
+    - De skill `nettt-release` stopt voor de release als er een nieuw formulier, een nieuwe parameter, route, upload of recht in zit zonder test. De skill `nettt-launch-site` controleert na de livegang ook op foutpagina's met technische details, openbare bestanden en beveiligingsheaders
+    - Elk project krijgt bij de volgende Boost-update het onderdeel "Security for every new feature" in `AGENTS.md` en `CLAUDE.md`: wat je controleert bij nieuwe invoer, uitvoer, een route, een query, een upload of een recht, en dat daar altijd een test met kwaadaardige invoer bij hoort
+
 ## 2026-11-30
 
 - Skill `nettt-tickets-deliver` (voorheen `nettt-tickets-check`)
@@ -9,6 +22,7 @@
     - De mail aan de klant gaat uit van het stuk "Voor de klant" uit het controlerapport: wat er veranderd is, dat het live staat, waar het te vinden is en stap voor stap hoe het werkt als de klant er zelf mee aan de slag moet. De mail blijft altijd een concept
     - Werkt nu ook voor sites op vm05. De skill zoekt zelf uit op welke server een site draait. Op vm05 maakt hij het uploadpakket via `nettt-vm05-gitdeploy` en loodst hij je door de handmatige upload. Daarna controleert hij alleen openbare pagina's, rustig aan (hooguit een verzoek per seconde), zodat de firewall van vm05 niet blokkeert
 - Oude skills verdwijnen nu vanzelf uit projecten. Een hernoemde of verwijderde skill bleef tot nu toe in de projecten staan, ook na een update. Bij `composer update nettt/nettt-tools` wordt de oude `nettt-tickets-check` nu opgeruimd, ook uit de mappen van Claude Code en Codex en uit `boost.json`
+- Nettt Tools staat nu op GitHub (`github.com/Nettt/nettt-tools`) in plaats van op Bitbucket. Packagist kon de pakketversies niet meer van Bitbucket lezen, waardoor versie 1.80.0 niet via `composer update` binnenkwam. De oude Bitbucket-repository blijft voorlopig alleen-lezen bestaan, zodat bestaande projecten en deploys gewoon blijven werken. Projecten van klanten die op Bitbucket staan, merken hier niets van
 
 ## 2026-11-25
 
