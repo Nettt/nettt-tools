@@ -3,7 +3,7 @@
  * Full-page cache check: proves a local Statamic site still works when nginx serves the static files.
  *
  * Run it only while STATAMIC_STATIC_CACHING_STRATEGY=full is active on a local .test site (see SKILL.md,
- * step 9). Per URL it loads the page once to write the static file, then loads it again in a fresh
+ * step 10). Per URL it loads the page once to write the static file, then loads it again in a fresh
  * browser context and checks:
  *   - whether a static file was written and whether the second response came from that file (no PHP);
  *   - that an excluded page (from cache-exclusions.php) has no static file;
