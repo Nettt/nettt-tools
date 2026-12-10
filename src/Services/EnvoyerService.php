@@ -17,13 +17,19 @@ final class EnvoyerService
 
     private const SERVER_NAME = 'VM06';
 
-    private const SERVER_HOST = 'vm06.nettt.nl';
+    /**
+     * vm06's IPv4 address, not vm06.nettt.nl: the hostname has an AAAA record,
+     * Envoyer then connects over IPv6, and vm06 only allows SSH over IPv4.
+     */
+    private const SERVER_HOST = '78.41.77.212';
 
     private const SERVER_PORT = '22222';
 
     private const SERVER_CONNECT_AS = 'nettt';
 
     private const COMPOSER_PATH = 'composer';
+
+    private const PHP_PATH = 'php';
 
     private const FAILED_DEPLOYMENT_STATUSES = ['error', 'failed', 'cancelled', 'canceled'];
 
@@ -112,6 +118,7 @@ final class EnvoyerService
             'phpVersion' => $phpVersion,
             'receivesCodeDeployments' => true,
             'deploymentPath' => $deploymentPath,
+            'phpPath' => self::PHP_PATH,
             'composerPath' => self::COMPOSER_PATH,
         ], 'add server')['server'] ?? [];
 
@@ -174,7 +181,8 @@ final class EnvoyerService
      * setting. Envoyer treats a server update as a full replace (same payload
      * as create), so any field that is not sent reverts to its default. We
      * therefore read the current server and re-send all of its values,
-     * forcing the composer path to the expected default.
+     * forcing the composer path to the expected default and filling an empty
+     * PHP path (an empty one often makes Envoyer report "connection failed").
      */
     public function updateServerDeploymentPath(int $projectId, int $serverId, string $newPath): void
     {
@@ -188,6 +196,7 @@ final class EnvoyerService
             'phpVersion' => $server['php_version'],
             'receivesCodeDeployments' => $server['receives_code_deployments'],
             'restartFpm' => $server['should_restart_fpm'],
+            'phpPath' => ($server['php_path'] ?? '') !== '' ? $server['php_path'] : self::PHP_PATH,
             'composerPath' => self::COMPOSER_PATH,
             'deploymentPath' => $newPath,
         ]);

@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-12-10
+
+- Nieuwe site op vm06 (`nettt:vm06-new-site`)
+    - Envoyer maakt voortaan verbinding met vm06 via het IPv4-adres `78.41.77.212` in plaats van `vm06.nettt.nl`. Via de naam koos Envoyer een IPv6-verbinding, die de firewall van vm06 niet toelaat, waardoor deploys mislukten met "No route to host". Alle bestaande Envoyer-projecten zijn al met de hand omgezet
+    - Het PHP-pad van de server in Envoyer wordt nu altijd op `php` gezet. Met een leeg PHP-pad gaf Envoyer vaak "connection failed"
+- Bij een domeinwissel (`nettt:vm06-change-domain`) blijft het PHP-pad van de Envoyer-server bewaard. Voorheen maakte het aanpassen van het serverpad het PHP-pad leeg. Een leeg PHP-pad wordt daarbij op `php` gezet
+
 ## 2026-12-07
 
 - Beveiliging
