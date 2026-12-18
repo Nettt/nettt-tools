@@ -55,6 +55,7 @@ it('previews the craithlab go-live with www, apex redirect and aliases', functio
         '*test -d*' => Process::result('NOT_FOUND'),
         '*ifconfig.me*' => Process::result("SERVER=78.41.77.212\nDOMAIN=78.41.77.212"),
         '*sudo test -f*test.craithlab.com.conf*' => Process::result(file_get_contents(__DIR__.'/../Fixtures/nginx/test.craithlab.com.conf')),
+        '*php -d display_errors=0*' => Process::result('{"transport":"smtp","host":"127.0.0.1","port":"2525"}'),
     ]);
 
     $this->artisan('nettt:vm06-change-domain', [
@@ -63,6 +64,7 @@ it('previews the craithlab go-live with www, apex redirect and aliases', functio
         '--alias' => ['store.craithlab.com', 'qr.craithlab.com'],
         '--dry-run' => true,
     ])
+        ->expectsOutputToContain('De mailinstelling verwijst naar een lokale SMTP-server of mailvanger')
         ->expectsOutputToContain('server_name www.craithlab.com store.craithlab.com qr.craithlab.com;')
         ->expectsOutputToContain("'www.craithlab.com' 'craithlab.com' 'store.craithlab.com' 'qr.craithlab.com'")
         ->assertSuccessful();

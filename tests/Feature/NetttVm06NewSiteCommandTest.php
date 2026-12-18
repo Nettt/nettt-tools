@@ -10,6 +10,7 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Process;
 use Illuminate\Support\Sleep;
 use Illuminate\Testing\PendingCommand;
+use Laravel\Prompts\Prompt;
 use Nettt\NetttTools\Commands\NetttVm06NewSiteCommand;
 use Nettt\NetttTools\Enums\GitProvider;
 use Nettt\NetttTools\Support\Vm06SiteState;
@@ -421,3 +422,48 @@ it('refuses to push when the deployment did not create the shared folder', funct
 
     expect(array_filter($events, fn (string $event) => str_starts_with($event, 'push:')))->toBe([]);
 });
+
+it('builds the production environment with usable vm06 mail settings', function (
+    ?string $env,
+    string $expectedMailer,
+): void {
+    $basePath = base_path();
+    $directory = sys_get_temp_dir().'/nettt-tools-production-env-'.bin2hex(random_bytes(6));
+    File::ensureDirectoryExists($directory);
+    app()->setBasePath($directory);
+    Prompt::fake();
+
+    try {
+        if ($env !== null) {
+            File::put($directory.'/.env', $env);
+        }
+
+        $builder = new ReflectionMethod(NetttVm06NewSiteCommand::class, 'buildProductionEnv');
+        $production = $builder->invoke(new NetttVm06NewSiteCommand, 'test.example.com', null);
+
+        expect($production)->toContain("MAIL_MAILER={$expectedMailer}");
+
+        if ($expectedMailer === 'sendmail') {
+            expect($production)->not->toContain('MAIL_HOST=', 'MAIL_PORT=', 'MAIL_USERNAME=', 'MAIL_PASSWORD=', 'MAIL_URL=');
+        }
+
+        if ($expectedMailer === 'smtp') {
+            expect($production)->toContain('MAIL_HOST=smtp.example.com', 'MAIL_PORT=587');
+        }
+
+        if ($env !== null) {
+            expect(File::get($directory.'/.env'))->toBe($env);
+        }
+    } finally {
+        app()->setBasePath($basePath);
+        File::deleteDirectory($directory);
+    }
+})->with([
+    'copied development SMTP' => ["MAIL_MAILER=smtp\nMAIL_HOST=127.0.0.1\nMAIL_PORT=2525\nMAIL_PASSWORD=local-only", 'sendmail'],
+    'quoted local settings' => ["MAIL_MAILER='smtp'\nMAIL_HOST=\"Mailhog\" # dev\nMAIL_PORT=1025", 'sendmail'],
+    'development URL' => ["MAIL_MAILER=smtp\nMAIL_URL=smtp://test:local-only@localhost:2525", 'sendmail'],
+    'existing external SMTP' => ["MAIL_MAILER=smtp\nMAIL_HOST=smtp.example.com\nMAIL_PORT=587", 'smtp'],
+    'no mail settings' => ['APP_NAME=Example', 'sendmail'],
+    'no environment file' => [null, 'sendmail'],
+    'local logging mailer' => ['MAIL_MAILER=log', 'sendmail'],
+]);

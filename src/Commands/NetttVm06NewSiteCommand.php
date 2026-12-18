@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Nettt\NetttTools\Commands;
 
+use Dotenv\Dotenv;
+use Dotenv\Exception\InvalidFileException;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Process;
@@ -14,6 +16,7 @@ use Nettt\NetttTools\Enums\ProjectType;
 use Nettt\NetttTools\Exceptions\EnvoyerApiException;
 use Nettt\NetttTools\Services\EnvoyerService;
 use Nettt\NetttTools\Strategies\Sync\SyncStrategy;
+use Nettt\NetttTools\Support\DevelopmentMail;
 use Nettt\NetttTools\Support\EnvFile;
 use Nettt\NetttTools\Support\RemoteConnection;
 use Nettt\NetttTools\Support\SharedPaths;
@@ -694,7 +697,13 @@ final class NetttVm06NewSiteCommand extends Command
             required: true,
         );
 
-        $envContent = $this->buildProductionEnv($domain, $this->state->getDbCredentials());
+        try {
+            $envContent = $this->buildProductionEnv($domain, $this->state->getDbCredentials());
+        } catch (InvalidFileException) {
+            error(__('De lokale .env kan niet worden gelezen. Controleer de opmaak en probeer opnieuw.'));
+
+            return false;
+        }
 
         $this->newLine();
         info('Environment variables for Envoyer:');
@@ -722,7 +731,7 @@ final class NetttVm06NewSiteCommand extends Command
     {
         $masked = [];
         foreach (explode("\n", $env) as $line) {
-            if (preg_match('/^(DB_PASSWORD|APP_KEY|MAIL_PASSWORD|.*_SECRET|.*_TOKEN)=(.+)$/i', $line, $m)) {
+            if (preg_match('/^((?:export\s+)?(?:DB_PASSWORD|APP_KEY|MAIL_PASSWORD|MAIL_URL|.*_SECRET|.*_TOKEN))\s*=.+$/i', $line, $m)) {
                 $masked[] = $m[1].'=********';
 
                 continue;
@@ -769,9 +778,37 @@ final class NetttVm06NewSiteCommand extends Command
             $overrides['DB_PASSWORD'] = $dbCredentials['password'];
         }
 
+        $localEnv = File::get($localEnvPath);
+        $localSettings = Dotenv::parse($localEnv);
+        $mailer = $localSettings['MAIL_MAILER'] ?? $localSettings['MAIL_DRIVER'] ?? '';
+        $usesDevelopmentMail = DevelopmentMail::usesDevelopmentSmtp([
+            'transport' => $mailer,
+            'host' => $localSettings['MAIL_HOST'] ?? '127.0.0.1',
+            'port' => $localSettings['MAIL_PORT'] ?? null,
+            'url' => $mailer === 'smtp' ? ($localSettings['MAIL_URL'] ?? null) : null,
+        ]);
+
+        if ($usesDevelopmentMail) {
+            warning(__('De lokale SMTP-instelling is bedoeld voor ontwikkeling. De nieuwe site gebruikt sendmail op vm06.'));
+        }
+
+        if ($usesDevelopmentMail || in_array($mailer, ['', 'null', 'log', 'array'], true)) {
+            $overrides['MAIL_MAILER'] = 'sendmail';
+
+            if (isset($localSettings['MAIL_DRIVER'])) {
+                $overrides['MAIL_DRIVER'] = 'sendmail';
+            }
+
+            $skipKeys = [
+                ...$skipKeys,
+                'MAIL_MAILER', 'MAIL_DRIVER', 'MAIL_HOST', 'MAIL_PORT', 'MAIL_URL',
+                'MAIL_SCHEME', 'MAIL_ENCRYPTION', 'MAIL_USERNAME', 'MAIL_PASSWORD', 'MAIL_SENDMAIL_PATH',
+            ];
+        }
+
         $result = [];
 
-        foreach (explode("\n", File::get($localEnvPath)) as $line) {
+        foreach (explode("\n", $localEnv) as $line) {
             $trimmed = trim($line);
 
             if ($trimmed === '' || str_starts_with($trimmed, '#')) {
@@ -783,7 +820,7 @@ final class NetttVm06NewSiteCommand extends Command
                 continue;
             }
 
-            $key = substr($trimmed, 0, $equalsPos);
+            $key = preg_replace('/^export\s+/', '', trim(substr($trimmed, 0, $equalsPos)));
             $value = substr($trimmed, $equalsPos + 1);
 
             if ($value === '' || $value === '""' || $value === "''") {
@@ -827,6 +864,7 @@ final class NetttVm06NewSiteCommand extends Command
             'APP_DEBUG=false',
             "APP_URL=https://{$domain}",
             "REMOTE_SITE_FOLDER={$domain}",
+            'MAIL_MAILER=sendmail',
         ];
 
         if ($dbCredentials !== null) {

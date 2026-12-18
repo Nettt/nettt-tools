@@ -378,3 +378,44 @@ it('keeps key files under storage at 600 or 660 and never world-readable through
             ->toBeGreaterThan(array_search(sprintf("find '%s' -type f ! -path '*/storage/*.key' -exec chmod 664 {} +", $path), $commands, true));
     }
 })->with(['deployLaravel', 'deployStatamic'])->with(['with Passport keys' => true, 'without Passport keys' => false]);
+
+it('warns about development SMTP without stopping a production deploy', function (
+    string $mailer,
+    array $smtp,
+    bool $expectsWarning,
+): void {
+    [$service, $siteDirectory, $releasePath] = deploymentServiceForSite(withPassportKeys: false);
+    symlink($releasePath, $siteDirectory.'/current');
+
+    app()->instance('env', 'production');
+    config()->set('mail.default', $mailer);
+    config()->set('mail.mailers.smtp', ['transport' => 'smtp', ...$smtp]);
+    config()->set('mail.mailers.sendmail', ['transport' => 'sendmail']);
+    Prompt::fake();
+    Process::fake();
+
+    try {
+        expect($service->run(ProjectType::Laravel))->toBe(0);
+    } finally {
+        File::deleteDirectory($siteDirectory);
+    }
+
+    $warning = 'De mailinstelling verwijst naar een lokale SMTP-server of mailvanger';
+
+    if ($expectsWarning) {
+        Prompt::assertOutputContains($warning);
+    } else {
+        Prompt::assertOutputDoesntContain($warning);
+    }
+
+    Prompt::assertOutputDoesntContain('example-secret');
+    Process::assertRan('php artisan migrate --force');
+})->with([
+    'copied development defaults' => ['smtp', ['host' => '127.0.0.1', 'port' => 2525], true],
+    'IPv6 loopback' => ['smtp', ['host' => '[::1]', 'port' => 1025], true],
+    'named mail catcher' => ['smtp', ['host' => 'Mailpit.', 'port' => 25], true],
+    'host overridden by an SMTP URL' => ['smtp', ['host' => 'smtp.example.com', 'port' => 587, 'url' => 'smtp://test:example-secret@localhost:2525'], true],
+    'external SMTP' => ['smtp', ['host' => 'smtp.example.com', 'port' => 2525], false],
+    'local Postfix relay' => ['smtp', ['host' => 'localhost', 'port' => 25], false],
+    'sendmail with unused development values' => ['sendmail', ['host' => '127.0.0.1', 'port' => 2525], false],
+]);
