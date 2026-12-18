@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-18
+
+- Deploys en domeinwissels waarschuwen als de mailinstelling naar een lokale ontwikkelserver wijst. Nieuwe sites op vm06 gebruiken standaard de mailserver van vm06 als de lokale instelling ontbreekt of alleen voor ontwikkeling bedoeld is
+
 ## 2026-12-07
 
 - Beveiliging

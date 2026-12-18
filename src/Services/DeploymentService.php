@@ -7,6 +7,7 @@ namespace Nettt\NetttTools\Services;
 use Illuminate\Process\Exceptions\ProcessTimedOutException;
 use Illuminate\Support\Facades\Process;
 use Nettt\NetttTools\Enums\ProjectType;
+use Nettt\NetttTools\Support\DevelopmentMail;
 use Nettt\NetttTools\Support\SharedPaths;
 
 use function Laravel\Prompts\error;
@@ -48,6 +49,10 @@ final class DeploymentService
             return 1;
         }
 
+        if (DevelopmentMail::isConfigured()) {
+            warning(__(DevelopmentMail::WARNING));
+        }
+
         info(sprintf('Running deployment for %s project...', $type->value));
         info(sprintf('Release path: %s', $this->releasePath));
 
@@ -60,6 +65,10 @@ final class DeploymentService
     {
         if (! $this->validateEnvironment()) {
             return 1;
+        }
+
+        if (DevelopmentMail::isConfigured()) {
+            warning(__(DevelopmentMail::WARNING));
         }
 
         info('Running optimization tasks...');
