@@ -9,6 +9,7 @@ use Illuminate\Support\Facades\File;
 use InvalidArgumentException;
 use Nettt\NetttTools\Exceptions\EnvoyerApiException;
 use Nettt\NetttTools\Services\EnvoyerService;
+use Nettt\NetttTools\Support\DevelopmentMail;
 use Nettt\NetttTools\Support\EnvFile;
 use Nettt\NetttTools\Support\ReleaseStacheCache;
 use Nettt\NetttTools\Support\RemoteConnection;
@@ -113,6 +114,9 @@ final class NetttVm06ChangeDomainCommand extends Command
         if (! $this->checkServerState($remote, $oldDomain, $hostnames, $oldPath, $newPath)) {
             return self::FAILURE;
         }
+
+        $livePath = $this->state->isCompleted(Vm06SiteState::STEP_DOMAIN_CHANGED_ON_SERVER) ? $newPath : $oldPath;
+        $this->checkMailSettings($remote, $livePath);
 
         $nginxConfig = $this->buildNginxConfig($remote, $oldDomain, $hostnames);
 
@@ -327,6 +331,21 @@ final class NetttVm06ChangeDomainCommand extends Command
         }
 
         return true;
+    }
+
+    private function checkMailSettings(RemoteConnection $remote, string $sitePath): void
+    {
+        $usesDevelopmentMail = DevelopmentMail::usesRemoteDevelopmentSmtp($remote, $sitePath.'/current');
+
+        if ($usesDevelopmentMail === null) {
+            $this->warn(__('De mailinstelling op vm06 kon niet worden gecontroleerd. Controleer de instelling voor de domeinwissel.'));
+
+            return;
+        }
+
+        if ($usesDevelopmentMail) {
+            $this->warn(__(DevelopmentMail::WARNING));
+        }
     }
 
     private function checkDnsPointsToServer(RemoteConnection $remote, string $newDomain): bool
