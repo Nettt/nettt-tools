@@ -228,31 +228,61 @@ it('runs artisan commands with the configured timeout instead of the 60 second p
         && $process->timeout === 1_800);
 });
 
-it('rebuilds the application caches and warms the stache of a Statamic release in that order', function (): void {
-    $artisanCommands = [];
-
+/**
+ * @param  list<string>  $commands
+ */
+function recordCacheCommands(array &$commands, ?string $failingCommand = null): void
+{
     Prompt::fake();
-    Process::fake(function (PendingProcess $process) use (&$artisanCommands) {
-        if (str_starts_with((string) $process->command, 'php ')) {
-            $artisanCommands[] = $process->command;
+    Process::fake(function (PendingProcess $process) use (&$commands, $failingCommand) {
+        if (preg_match('/^php (please|artisan optimize)/', (string) $process->command) === 1) {
+            $commands[] = $process->command;
         }
 
-        return Process::result();
+        return Process::result(exitCode: $process->command === $failingCommand ? 1 : 0);
     });
+}
+
+it('clears the stache of a Statamic release before it rebuilds the application caches and warms it again', function (): void {
+    $commands = [];
+    recordCacheCommands($commands);
 
     expect(rebuildDeploymentCaches(new DeploymentService, ProjectType::Statamic))->toBeTrue()
-        ->and($artisanCommands)->toBe(['php artisan optimize:clear', 'php artisan optimize', 'php please stache:warm']);
+        ->and($commands)->toBe([
+            'php please stache:clear',
+            'php artisan optimize:clear',
+            'php artisan optimize',
+            'php please stache:warm',
+        ]);
 });
 
-it('does not warm a stache for a Laravel release', function (): void {
-    Prompt::fake();
-    Process::fake();
+it('only rebuilds the application caches of a Laravel release', function (): void {
+    $commands = [];
+    recordCacheCommands($commands);
 
-    rebuildDeploymentCaches(new DeploymentService, ProjectType::Laravel);
-
-    Process::assertRan('php artisan optimize');
-    Process::assertDidntRun('php please stache:warm');
+    expect(rebuildDeploymentCaches(new DeploymentService, ProjectType::Laravel))->toBeTrue()
+        ->and($commands)->toBe(['php artisan optimize:clear', 'php artisan optimize']);
 });
+
+it('stops the deploy at the first cache command that fails', function (string $deployMethod, string $failingCommand, array $expectedCommands): void {
+    [$service, $siteDirectory] = deploymentServiceForSite(withPassportKeys: false);
+    $commands = [];
+    recordCacheCommands($commands, $failingCommand);
+
+    try {
+        expect((new ReflectionMethod($service, $deployMethod))->invoke($service))->toBe(1);
+    } finally {
+        File::deleteDirectory($siteDirectory);
+    }
+
+    expect($commands)->toBe($expectedCommands);
+})->with([
+    'Statamic, stache:clear' => ['deployStatamic', 'php please stache:clear', ['php please stache:clear']],
+    'Statamic, optimize:clear' => ['deployStatamic', 'php artisan optimize:clear', ['php please stache:clear', 'php artisan optimize:clear']],
+    'Statamic, optimize' => ['deployStatamic', 'php artisan optimize', ['php please stache:clear', 'php artisan optimize:clear', 'php artisan optimize']],
+    'Statamic, stache:warm' => ['deployStatamic', 'php please stache:warm', ['php please stache:clear', 'php artisan optimize:clear', 'php artisan optimize', 'php please stache:warm']],
+    'Laravel, optimize:clear' => ['deployLaravel', 'php artisan optimize:clear', ['php artisan optimize:clear']],
+]);
 
 it('rebuilds the caches in the deploy hook, before Envoyer activates the release', function (string $deployMethod): void {
     $siteDirectory = sys_get_temp_dir().'/nettt-tools-site-'.bin2hex(random_bytes(6));
