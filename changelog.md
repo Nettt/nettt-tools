@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-29
+
+- Na een deploy van een Statamic-site op vm06 kon de site oude inhoud uit de repository tonen in plaats van de inhoud uit het beheer, bijvoorbeeld een instelling die weer uit stond of een redirect die ontbrak. Elke deploy bouwt de inhoud nu opnieuw op uit het beheer voordat de nieuwe versie live gaat
+
 ## 2026-12-18
 
 - Deploys en domeinwissels waarschuwen als de mailinstelling naar een lokale ontwikkelserver wijst. Nieuwe sites op vm06 gebruiken standaard de mailserver van vm06 als de lokale instelling ontbreekt of alleen voor ontwikkeling bedoeld is
