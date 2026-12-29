@@ -2,6 +2,7 @@
 
 ## 2026-12-29
 
+- De projectmanagerskill in de projecten gebruikt voor eenvoudige klussen, zoals een tekstwijziging of een kleine stijlaanpassing, voortaan een goedkoper AI-model. Voor betalingen, inloggen, rechten, persoonsgegevens, datamigraties, controles en bij twijfel blijft het sterkste model in gebruik
 - Na een deploy van een Statamic-site op vm06 kon de site oude inhoud uit de repository tonen in plaats van de inhoud uit het beheer, bijvoorbeeld een instelling die weer uit stond of een redirect die ontbrak. Elke deploy bouwt de inhoud nu opnieuw op uit het beheer voordat de nieuwe versie live gaat
 
 ## 2026-12-18
