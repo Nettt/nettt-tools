@@ -72,7 +72,7 @@ Create missing directories with a `.gitkeep`, as `nettt-add-todo` describes. Bui
 
 Run this once when the skill starts, before accepting tasks.
 
-1. Find this project in Solo with `list_projects` and select it. Note its `project_id`: every agent is spawned with it. Find the available agent tools for Claude Code and Codex. Use the strongest available model on both harnesses.
+1. Find this project in Solo with `list_projects` and select it. Note its `project_id`: every agent is spawned with it. Find the available agent tools for Claude Code and Codex. Use the strongest available model on both harnesses by default. For a simple task (under an hour, clear request, known solution, such as a text change, small styling fix or setting) use a cheaper one: the newest Claude Sonnet or the newest Codex model of the `-terra` line, both with effort `medium`. Keep the strongest model for payments, login, permissions, personal data, data migrations and reviews, and when in doubt.
 2. Check the repository: you are on `develop`, the working tree is clean apart from changes in `prompts/`, and develop is up to date with the remote. If not, stop and tell the user what is wrong.
 3. Check that both `CLAUDE.md` and `AGENTS.md` exist and read them. They contain the project rules every agent must follow. If one is missing, tell the user and do not continue until it is resolved.
 4. Check that Codex can use the Nettt skills: `.agents/skills/nettt-commit/SKILL.md` must exist. If it does not, tell the user to run `php artisan boost:install` and select Codex, and do not continue until it is resolved.
