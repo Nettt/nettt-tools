@@ -102,9 +102,18 @@ final class DeploymentService
     /**
      * The deploy hook runs before Envoyer activates the release and the optimize hook after it. Clearing and warming
      * in the optimize hook made the live site serve a deleted route cache and a cold Stache in the shared storage.
+     *
+     * Artisan commands that run before the shared content is linked (Composer's package:discover) fill the release's own
+     * Stache from the repository. The watcher only picks up files newer than that checkout, and optimize:clear does not
+     * reach the ReleaseStacheCache store. The Stache goes first, because a route file may put a global it reads from the
+     * Stache in the application cache, which optimize:clear then flushes.
      */
     private function rebuildApplicationCaches(ProjectType $type): bool
     {
+        if ($type->isStatamic() && ! $this->runArtisanCommand('php please stache:clear')) {
+            return false;
+        }
+
         if (! $this->runArtisanCommand('php artisan optimize:clear')) {
             return false;
         }
