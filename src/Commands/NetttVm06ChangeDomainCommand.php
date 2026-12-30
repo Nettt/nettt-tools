@@ -7,10 +7,12 @@ namespace Nettt\NetttTools\Commands;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\File;
 use InvalidArgumentException;
+use Nettt\NetttTools\Enums\EnvironmentWriteResult;
 use Nettt\NetttTools\Exceptions\EnvoyerApiException;
 use Nettt\NetttTools\Services\EnvoyerService;
 use Nettt\NetttTools\Support\DevelopmentMail;
 use Nettt\NetttTools\Support\EnvFile;
+use Nettt\NetttTools\Support\EnvironmentApproval;
 use Nettt\NetttTools\Support\ReleaseStacheCache;
 use Nettt\NetttTools\Support\RemoteConnection;
 use Nettt\NetttTools\Support\Vm06Hostnames;
@@ -124,7 +126,7 @@ final class NetttVm06ChangeDomainCommand extends Command
             return self::FAILURE;
         }
 
-        [$envoyerProject, $envoyerServer] = $this->findEnvoyerProject($envoyer, $oldDomain, $oldPath);
+        [$envoyerProject, $envoyerServer] = $this->findEnvoyerProject($envoyer, $oldDomain, $oldPath, $newPath);
 
         $this->newLine();
         $this->line('✓ All pre-flight checks passed');
@@ -174,7 +176,10 @@ final class NetttVm06ChangeDomainCommand extends Command
 
             $this->newLine();
             info('=== Envoyer Environment ===');
-            $this->updateEnvoyerEnvironment($envoyer, $envoyerProject, $envoyerServer, $newDomain);
+
+            if (! $this->updateEnvoyerEnvironment($envoyer, $envoyerProject, $envoyerServer, $newDomain)) {
+                return $this->failureExit('the Envoyer environment');
+            }
         }
 
         $this->newLine();
@@ -399,22 +404,41 @@ final class NetttVm06ChangeDomainCommand extends Command
     }
 
     /**
+     * An earlier run may already have moved the deployment path in Envoyer, so a
+     * resumed run looks for the new path too.
+     *
      * @return array{0: array|null, 1: array|null}
      */
-    private function findEnvoyerProject(EnvoyerService $envoyer, string $oldDomain, string $oldPath): array
+    private function findEnvoyerProject(EnvoyerService $envoyer, string $oldDomain, string $oldPath, string $newPath): array
     {
-        $token = config('nettt-tools.envoyer.token');
+        try {
+            if (! $envoyer->isConfigured()) {
+                warning('  '.EnvoyerService::NO_ACCESS);
+                warning('  Skipping Envoyer.');
 
-        if (empty($token)) {
-            warning('  ENVOYER_API_TOKEN not set — skipping Envoyer.');
+                return [null, null];
+            }
+        } catch (EnvoyerApiException $e) {
+            warning('  '.$e->getMessage());
+            warning('  Skipping Envoyer.');
 
             return [null, null];
+        }
+
+        if ($envoyer->usesLegacyToken()) {
+            warning('  '.EnvoyerService::LEGACY_NOTICE);
         }
 
         info("Searching for Envoyer project for {$oldDomain}...");
 
         try {
-            $project = $envoyer->findProjectByDeploymentPath($oldPath);
+            $sitePath = $oldPath;
+            $project = $envoyer->findProjectByDeploymentPath($sitePath);
+
+            if ($project === null && ! $this->state->isFresh()) {
+                $sitePath = $newPath;
+                $project = $envoyer->findProjectByDeploymentPath($sitePath);
+            }
         } catch (EnvoyerApiException $e) {
             warning('  Cannot reach Envoyer: '.$e->getMessage());
 
@@ -430,7 +454,7 @@ final class NetttVm06ChangeDomainCommand extends Command
         $this->line("  ✓ Envoyer project found: \"{$project['name']}\" (ID: {$project['id']})");
 
         foreach ($project['servers'] as $server) {
-            if (rtrim($server['deployment_path'], '/') === rtrim($oldPath, '/')) {
+            if (rtrim($server['deployment_path'] ?? '', '/') === rtrim($sitePath, '/')) {
                 return [$project, $server];
             }
         }
@@ -610,12 +634,16 @@ final class NetttVm06ChangeDomainCommand extends Command
         }
     }
 
-    private function updateEnvoyerEnvironment(EnvoyerService $envoyer, array $project, array $server, string $newDomain): void
+    /**
+     * False only when the write was not approved: then the run stops, so a re-run
+     * asks again. A failure in Envoyer is a warning, as with the other steps.
+     */
+    private function updateEnvoyerEnvironment(EnvoyerService $envoyer, array $project, array $server, string $newDomain): bool
     {
         if ($this->state->isCompleted(Vm06SiteState::STEP_ENVOYER_ENV_UPDATED)) {
             $this->line('  ✓ Envoyer environment already updated (resume)');
 
-            return;
+            return true;
         }
 
         $encryptionKey = (string) ($this->option('envoyer-key') ?? text(
@@ -624,45 +652,47 @@ final class NetttVm06ChangeDomainCommand extends Command
             required: true,
         ));
 
-        try {
-            $current = $envoyer->getEnvironment((int) $project['id'], $encryptionKey);
-        } catch (EnvoyerApiException $e) {
-            warning('Failed to fetch Envoyer environment: '.$e->getMessage());
-            warning("Update APP_URL and REMOTE_SITE_FOLDER manually in Envoyer for {$newDomain}.");
-
-            return;
-        }
-
-        if ($current === '') {
-            warning('Envoyer environment is empty — nothing to update.');
-
-            return;
-        }
-
-        $updated = EnvFile::set($current, 'APP_URL', "https://{$newDomain}");
-        $updated = EnvFile::set($updated, 'REMOTE_SITE_FOLDER', $newDomain);
-
-        if ($updated === $current) {
-            $this->line('  ✓ APP_URL and REMOTE_SITE_FOLDER already match the new domain');
-            $this->state->markCompleted(Vm06SiteState::STEP_ENVOYER_ENV_UPDATED);
-
-            return;
-        }
+        $canAsk = ! $this->option('force') && EnvironmentApproval::canAsk($this->input->isInteractive());
 
         try {
-            $envoyer->updateEnvironment(
+            $result = $envoyer->setEnvironmentValues(
                 (int) $project['id'],
                 $encryptionKey,
-                $updated,
+                ['APP_URL' => "https://{$newDomain}", 'REMOTE_SITE_FOLDER' => $newDomain],
                 [(int) $server['id']],
+                (new EnvironmentApproval($this, $canAsk))(...),
             );
-            $this->state->markCompleted(Vm06SiteState::STEP_ENVOYER_ENV_UPDATED);
-            $this->line("  ✓ APP_URL set to https://{$newDomain}");
-            $this->line("  ✓ REMOTE_SITE_FOLDER set to {$newDomain}");
         } catch (EnvoyerApiException $e) {
             warning('Failed to update Envoyer environment: '.$e->getMessage());
             warning("Update APP_URL and REMOTE_SITE_FOLDER manually in Envoyer for {$newDomain}.");
+
+            return true;
         }
+
+        if ($result === EnvironmentWriteResult::Declined) {
+            warning("The environment in Envoyer was not changed. APP_URL and REMOTE_SITE_FOLDER still have to be set for {$newDomain}.");
+
+            return false;
+        }
+
+        if ($result === EnvironmentWriteResult::NoEnvironment) {
+            warning('Envoyer environment is empty — nothing to update.');
+
+            return true;
+        }
+
+        $this->state->markCompleted(Vm06SiteState::STEP_ENVOYER_ENV_UPDATED);
+
+        if ($result === EnvironmentWriteResult::Unchanged) {
+            $this->line('  ✓ APP_URL and REMOTE_SITE_FOLDER already match the new domain');
+
+            return true;
+        }
+
+        $this->line("  ✓ APP_URL set to https://{$newDomain}");
+        $this->line("  ✓ REMOTE_SITE_FOLDER set to {$newDomain}");
+
+        return true;
     }
 
     private function triggerDeploy(EnvoyerService $envoyer, array $project): void
@@ -685,7 +715,7 @@ final class NetttVm06ChangeDomainCommand extends Command
             info("Watch progress at: https://envoyer.io/projects/{$project['id']}");
         } catch (EnvoyerApiException $e) {
             warning('Failed to trigger deploy: '.$e->getMessage());
-            warning('Trigger a deploy manually in Envoyer to apply the new domain settings.');
+            warning('Check the deployments in Envoyer, and start one there if none is running, to apply the new domain settings.');
         }
     }
 

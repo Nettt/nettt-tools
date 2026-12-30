@@ -3,8 +3,11 @@
 declare(strict_types=1);
 
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Process;
+use Illuminate\Testing\PendingCommand;
 use Nettt\NetttTools\Commands\NetttVm06ChangeDomainCommand;
+use Nettt\NetttTools\Tests\Support\FakeMcp;
 
 it('registers the nettt:vm06-change-domain command', function () {
     $commands = Artisan::all();
@@ -94,4 +97,136 @@ it('can run without prompts', function () {
 
     expect($definition->hasOption('force'))->toBeTrue()
         ->and($definition->hasOption('envoyer-key'))->toBeTrue();
+});
+
+/**
+ * vm06 answers as if the domain change on the server is already done, so a run
+ * goes straight to Envoyer.
+ */
+function prepareDomainChange(object $test, array $completed = []): void
+{
+    $test->originalBasePath = base_path();
+    $test->basePath = sys_get_temp_dir().'/nettt-tools-change-domain-'.bin2hex(random_bytes(6));
+    File::ensureDirectoryExists($test->basePath);
+    app()->setBasePath($test->basePath);
+
+    File::put($test->basePath.'/.nettt-vm06-domain-change-state.json', json_encode([
+        'domain' => 'www.example.nl',
+        'slug' => 'www.example.nl',
+        'started_at' => '2026-12-30T12:00:00+01:00',
+        'completed' => array_fill_keys(['domain_changed_on_server', 'server_application_refreshed', ...$completed], true),
+        'data' => [],
+    ]));
+
+    Process::fake([
+        '*find-generic-password*' => Process::result(exitCode: 44),
+        '*test -d*' => Process::result('EXISTS'),
+        '*' => Process::result('ok'),
+    ]);
+}
+
+function changeDomainProject(string $path): array
+{
+    return ['id' => 42, 'name' => 'example', 'branch' => 'main', 'servers' => [['id' => 9, 'deployment_path' => $path]]];
+}
+
+function runDomainChange(array $options = []): PendingCommand
+{
+    return test()->artisan('nettt:vm06-change-domain', ['old_domain' => 'test.example.nl', 'new_domain' => 'example.nl', ...$options]);
+}
+
+afterEach(function () {
+    if (isset($this->originalBasePath)) {
+        $this->app->setBasePath($this->originalBasePath);
+        File::deleteDirectory($this->basePath);
+    }
+});
+
+it('changes the domain in envoyer through the mcp without prompts', function () {
+    prepareDomainChange($this);
+    $mcp = FakeMcp::start([
+        'list-projects' => [['projects' => [changeDomainProject('/srv/www/sites/test.example.nl')]]],
+        'save-server' => [['server' => ['id' => 9]]],
+        'save-project' => [['project' => ['id' => 42]]],
+        'read-environment' => [['has_environment' => true]],
+        'update-environment' => [
+            ['is_written' => false, 'changed' => ['APP_URL', 'REMOTE_SITE_FOLDER'], 'confirmation' => 'abc'],
+            ['is_written' => true],
+        ],
+        'start-deployment' => [['deployment' => ['id' => 501]]],
+    ]);
+
+    runDomainChange(['--force' => true, '--envoyer-key' => 'secret'])
+        ->expectsOutputToContain('Changed: APP_URL, REMOTE_SITE_FOLDER')
+        ->expectsOutputToContain('APP_URL set to https://www.example.nl')
+        ->expectsOutputToContain('Deployment started (ID: 501)')
+        ->assertSuccessful();
+
+    expect($mcp->tools())->toBe([
+        'list-projects', 'save-server', 'save-project', 'read-environment', 'update-environment', 'update-environment', 'start-deployment',
+    ])
+        ->and($mcp->argumentsFor('save-server')[0]['deployment_path'])->toBe('/srv/www/sites/www.example.nl')
+        ->and($mcp->argumentsFor('save-project')[0])->toBe(['project_id' => 42, 'monitor' => 'https://www.example.nl'])
+        ->and($mcp->argumentsFor('update-environment')[1])->toBe([
+            'project_id' => 42,
+            'encryption_key' => 'secret',
+            'env_values' => ['APP_URL' => 'https://www.example.nl', 'REMOTE_SITE_FOLDER' => 'www.example.nl'],
+            'confirmation' => 'abc',
+        ]);
+});
+
+it('stops a run without prompts on a risky environment change', function (array $options, array $preview) {
+    prepareDomainChange($this);
+    $mcp = FakeMcp::start([
+        'list-projects' => [['projects' => [changeDomainProject('/srv/www/sites/test.example.nl')]]],
+        'save-server' => [['server' => ['id' => 9]]],
+        'save-project' => [['project' => ['id' => 42]]],
+        'read-environment' => [['has_environment' => true]],
+        'update-environment' => [['is_written' => false, 'confirmation' => 'abc', ...$preview]],
+    ]);
+
+    runDomainChange(['--envoyer-key' => 'secret', ...$options])
+        ->expectsOutputToContain('nobody is here to confirm that')
+        ->assertFailed();
+
+    expect($mcp->argumentsFor('update-environment'))->toHaveCount(1)
+        ->and($mcp->argumentsFor('start-deployment'))->toBe([])
+        ->and(File::exists($this->basePath.'/.nettt-vm06-domain-change-state.json'))->toBeTrue();
+})->with([
+    'forced' => [['--force' => true]],
+    'no interaction' => [['--no-interaction' => true]],
+])->with([
+    'APP_KEY' => [['changed' => ['APP_KEY']]],
+    'removed key' => [['removed' => ['DB_HOST']]],
+]);
+
+it('finds the project under the new path on a re-run', function () {
+    prepareDomainChange($this, ['envoyer_path_updated', 'envoyer_monitor_updated']);
+    $mcp = FakeMcp::start([
+        'list-projects' => [fn (array $arguments): array => ['projects' => $arguments['deployment_path'] === '/srv/www/sites/www.example.nl'
+            ? [changeDomainProject('/srv/www/sites/www.example.nl')]
+            : []]],
+        'read-environment' => [['has_environment' => true]],
+        'update-environment' => [['is_written' => false, 'changed' => ['APP_URL'], 'confirmation' => 'abc'], ['is_written' => true]],
+        'start-deployment' => [['deployment' => null]],
+    ]);
+
+    runDomainChange()
+        ->expectsQuestion('Envoyer environment encryption key', 'secret')
+        ->expectsConfirmation('Write these keys to the environment in Envoyer?', 'yes')
+        ->expectsConfirmation('Update REMOTE_SITE_FOLDER in your local .env and .env.example?', 'no')
+        ->expectsOutputToContain('Deployment started')
+        ->assertSuccessful();
+
+    expect($mcp->argumentsFor('start-deployment'))->toHaveCount(1);
+});
+
+it('skips envoyer without a personal key and without the old token', function () {
+    prepareDomainChange($this);
+    config()->set('nettt-tools.envoyer.token', null);
+
+    runDomainChange(['--force' => true])
+        ->expectsOutputToContain('php artisan nettt:mcp-key')
+        ->expectsOutputToContain('Skipping Envoyer')
+        ->assertSuccessful();
 });
