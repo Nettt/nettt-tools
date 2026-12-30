@@ -46,6 +46,8 @@ Then run the same command without `--dry-run`. For a run without prompts (an age
 
 Right after the server switch the command sets `APP_URL` and `REMOTE_SITE_FOLDER` in the server `.env` and rebuilds the caches of the live release (config, routes, Stache, static cache). The site therefore works on the new domain immediately, also when the Envoyer deploy fails or takes a while.
 
+When the command points out that the server is still in Envoyer as `vm06.nettt.nl`, show that to the user. The host is not changed for you: after the user agrees, set it to the IPv4 address from the notice, in Envoyer or with `envoyer-save-server-tool` (`host`) of the Nettt MCP.
+
 For a complete go-live (content, full-page caching, Pirsch, final check) use `nettt-launch-site`, which calls this skill.
 
 Afterwards, verify with curl that `http://craithlab.com`, `https://craithlab.com` and `http://www.craithlab.com` each redirect with a single 301 to `https://www.craithlab.com/`.

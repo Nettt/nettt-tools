@@ -83,11 +83,12 @@ it('adds a server with vm06 defaults', function () {
     expect($server['id'])->toBe(99);
 
     Http::assertSent(function ($request) {
-        return $request['host'] === 'vm06.nettt.nl'
+        return $request['host'] === '78.41.77.212'
             && $request['port'] === '22222'
             && $request['connectAs'] === 'nettt'
             && $request['deploymentPath'] === '/srv/www/sites/test.n3ttt.nl'
             && $request['phpVersion'] === 'php85'
+            && $request['phpPath'] === 'php'
             && $request['composerPath'] === 'composer';
     });
 });
@@ -98,12 +99,13 @@ it('updates a server deployment path while preserving all other settings', funct
             'id' => 99,
             'name' => 'VM06',
             'connect_as' => 'nettt',
-            'ip_address' => 'vm06.nettt.nl',
+            'ip_address' => '78.41.77.212',
             'port' => '22222',
             'php_version' => 'php85',
             'receives_code_deployments' => true,
             'should_restart_fpm' => true,
             'deployment_path' => '/srv/www/sites/old.n3ttt.nl',
+            'php_path' => '/usr/bin/php8.5',
             'composer_path' => 'composer',
         ]]),
     ]);
@@ -116,14 +118,43 @@ it('updates a server deployment path while preserving all other settings', funct
             && $request['deploymentPath'] === '/srv/www/sites/new.be'
             && $request['name'] === 'VM06'
             && $request['connectAs'] === 'nettt'
-            && $request['host'] === 'vm06.nettt.nl'
+            && $request['host'] === '78.41.77.212'
             && $request['port'] === '22222'
             && $request['phpVersion'] === 'php85'
             && $request['receivesCodeDeployments'] === true
             && $request['restartFpm'] === true
+            && $request['phpPath'] === '/usr/bin/php8.5'
             && $request['composerPath'] === 'composer';
     });
 });
+
+it('keeps the host of an existing server and fills an empty php path', function (array $phpPath) {
+    Http::fake([
+        'envoyer.io/api/projects/42/servers/99' => Http::response(['server' => [
+            'id' => 99,
+            'name' => 'VM06',
+            'connect_as' => 'nettt',
+            'ip_address' => 'vm06.nettt.nl',
+            'port' => '22222',
+            'php_version' => 'php85',
+            'receives_code_deployments' => true,
+            'should_restart_fpm' => true,
+            'deployment_path' => '/srv/www/sites/old.n3ttt.nl',
+            'composer_path' => 'composer',
+            ...$phpPath,
+        ]]),
+    ]);
+
+    $this->service->updateServerDeploymentPath(42, 99, '/srv/www/sites/new.be');
+
+    Http::assertSent(fn ($request) => $request->method() === 'PUT'
+        && $request['host'] === 'vm06.nettt.nl'
+        && $request['phpPath'] === 'php');
+})->with([
+    'empty' => [['php_path' => '']],
+    'null' => [['php_path' => null]],
+    'missing' => [[]],
+]);
 
 it('updates the project monitor while preserving composer settings', function () {
     Http::fake([

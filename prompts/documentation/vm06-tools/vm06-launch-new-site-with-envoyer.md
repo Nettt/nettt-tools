@@ -14,12 +14,13 @@
    - Branch: main
 6) Go to tab server then Add server
    - Name: VM06
-   - Hostname: vm06.nettt.nl
+   - Hostname: 78.41.77.212 (the IPv4 address of vm06; `vm06.nettt.nl` makes Envoyer connect over IPv6, which vm06 blocks for SSH)
    - Port: 22222
    - Connect as: nettt
    - Recieves Code Deployment: Yes
    - Project path: /srv/www/sites/{site_prefix}.n3ttt.nl
    - PHP version: 8.3
+   - PHP path: php
 7) Then you get a SSH key that needs to be added to the server
    - On VM06 go to ```/home/nettt/.ssh/authorized_keys```
    - Terminal: ```sudo nano authorized_keys```
