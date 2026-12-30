@@ -45,7 +45,8 @@ it('ignores everything that is not the answer to this login', function (string $
     expect(($this->wait)())->toBe(['error' => 'access_denied', 'state' => 'the-state'])
         ->and($this->foreign)->toBe($foreign);
 
-    stream_set_blocking($connection, false);
+    stream_set_blocking($connection, $answer !== '');
+    stream_set_timeout($connection, 2);
     expect((string) stream_get_contents($connection))->toContain($answer);
 })->with([
     'wrong state' => ["GET /callback?code=evil&state=other HTTP/1.1\r\n\r\n", 1, '400 Bad Request'],
