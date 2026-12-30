@@ -19,6 +19,7 @@ final class SkillsPublisher
      * Boost treats a leftover `.ai/skills/<name>` as a user skill and keeps linking it forever.
      */
     public const RETIRED_SKILLS = [
+        'nettt-snippet', // Nettt Snippets was shut down
         'nettt-tickets-check', // renamed to nettt-tickets-deliver
     ];
 
