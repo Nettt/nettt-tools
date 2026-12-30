@@ -249,6 +249,30 @@ NETTT_ERROR_REPORTER_HTTP_EXCEPTIONS=false # also report 5xx + 413 (see warning)
 > 4xx (including 404/405) to the project log.** Only enable this when you
 > understand and accept that extra log volume.
 
+## Request Protection
+
+Two protections run on every site that loads the package, without configuration. The package must be in `require` (not `require-dev`), otherwise a production install with `--no-dev` leaves it out.
+
+### Uploads with a PHP extension in the file name
+
+Every HTTP upload is refused before it is stored when `php`, `php3`-`php8`, `phtml`, `phar`, `phps` or `pht` is a dot-separated part of the original file name, in any case: `x.php.jpg` is refused, `php-handleiding.pdf` is not. It covers frontend forms, Livewire (and therefore Filament) uploads and the control panel, including nested and multiple files. URL-encoded names such as `x%2Ephp.jpg` are refused too, because Statamic decodes them when it stores the file.
+
+The visitor goes back to the form with a validation error, or gets a 422 for a JSON request. The message is available in Dutch and English; add another language in `lang/vendor/nettt-tools/<locale>/uploads.php`.
+
+Switch it off for one project in a committed `config/nettt-tools.php` (there is no env variable):
+
+```php
+'uploads' => [
+    'block_php_extensions' => false,
+],
+```
+
+Not covered: files that never reach the application as an upload, such as direct-to-S3 uploads.
+
+### Partial validation header
+
+Statamic 5 validates only the fields named in a `Precognition-Validate-Only` header, also when the submission is processed normally, so a visitor could skip the validation of every other field. The package removes that header unless Laravel is really handling the request as a precognitive one. This has no switch.
+
 ## Automatic Post-Update Hook
 
 After running `nettt:install` or `nettt:start --dev`, your project's `composer.json` will include a post-update hook that automatically runs `nettt:update` after each `composer update`.

@@ -57,3 +57,7 @@ arch('exceptions extend RuntimeException or Exception')
 arch('exceptions are final')
     ->expect('Nettt\NetttTools\Exceptions')
     ->toBeFinal();
+
+arch('middleware is final')
+    ->expect('Nettt\NetttTools\Http\Middleware')
+    ->toBeFinal();

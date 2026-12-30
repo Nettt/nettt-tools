@@ -1,7 +1,15 @@
 # Changelog
 
+## 2026-12-30
+
+- Beveiliging
+    - Bestanden met een PHP-extensie ergens in de naam, zoals `foto.php.jpg`, worden op elke site geweigerd voordat ze worden opgeslagen. Dat geldt voor formulieren, uploads in het beheer en Livewire. De bezoeker krijgt een duidelijke melding bij het formulier, in het Nederlands of Engels. Gewone bestanden zoals `jaarverslag.2026.pdf` en `php-handleiding.pdf` werken zoals voorheen
+    - De bescherming werkt vanzelf na `composer update nettt/nettt-tools` en een deploy. Het pakket moet wel in `require` staan en niet in `require-dev`. Per project uitzetten kan alleen met `uploads.block_php_extensions` in `config/nettt-tools.php`
+    - Bij formulieren op Statamic 5 kon een bezoeker de controle van velden overslaan door een extra header mee te sturen. Dat kan niet meer. Controle van velden tijdens het invullen blijft werken
+
 ## 2026-12-29
 
+- De projectmanagerskill in de projecten gebruikt voor eenvoudige klussen, zoals een tekstwijziging of een kleine stijlaanpassing, voortaan een goedkoper AI-model. Voor betalingen, inloggen, rechten, persoonsgegevens, datamigraties, controles en bij twijfel blijft het sterkste model in gebruik
 - Na een deploy van een Statamic-site op vm06 kon de site oude inhoud uit de repository tonen in plaats van de inhoud uit het beheer, bijvoorbeeld een instelling die weer uit stond of een redirect die ontbrak. Elke deploy bouwt de inhoud nu opnieuw op uit het beheer voordat de nieuwe versie live gaat
 
 ## 2026-12-18

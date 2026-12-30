@@ -112,6 +112,21 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Uploads
+    |--------------------------------------------------------------------------
+    |
+    | Refuses every uploaded file with a PHP extension anywhere in its original
+    | name (photo.php.jpg) before it is stored. Active without configuration,
+    | also when a published config file misses this key. There is no env
+    | variable on purpose: switching it off has to be a committed change.
+    |
+    */
+    'uploads' => [
+        'block_php_extensions' => true,
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Error Reporter
     |--------------------------------------------------------------------------
     |

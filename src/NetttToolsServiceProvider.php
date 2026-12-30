@@ -10,6 +10,7 @@ use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Queue\Events\JobFailed;
 use Illuminate\Queue\Events\JobProcessed;
 use Illuminate\Queue\Events\JobProcessing;
+use Illuminate\Routing\Events\RouteMatched;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\ServiceProvider;
@@ -35,6 +36,7 @@ use Nettt\NetttTools\Strategies\Sync\SyncStrategy;
 use Nettt\NetttTools\Support\ComposerScripts;
 use Nettt\NetttTools\Support\ReleaseStacheCache;
 use Nettt\NetttTools\Support\RemoteConnection;
+use Nettt\NetttTools\Support\RequestGuards;
 use Statamic\Statamic;
 use Symfony\Component\Console\Output\ConsoleOutput;
 use Symfony\Component\HttpKernel\Exception\HttpException;
@@ -65,6 +67,7 @@ final class NetttToolsServiceProvider extends ServiceProvider
     public function boot(): void
     {
         $this->registerErrorReporter();
+        $this->registerRequestGuards();
 
         if ($this->app->runningInConsole()) {
             $this->publishes([
@@ -88,6 +91,13 @@ final class NetttToolsServiceProvider extends ServiceProvider
 
             $this->app->booted(fn () => $this->autoInstallIfNeeded());
         }
+    }
+
+    private function registerRequestGuards(): void
+    {
+        $this->loadTranslationsFrom(__DIR__.'/../resources/lang', 'nettt-tools');
+
+        $this->app->make('events')->listen(RouteMatched::class, RequestGuards::attach(...));
     }
 
     private function registerErrorReporter(): void
