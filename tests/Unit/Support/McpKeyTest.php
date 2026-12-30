@@ -83,3 +83,15 @@ it('refuses anything that is not a key, so nothing else reaches security', funct
     expect((new McpKey)->store($value))->toBeFalse();
     Process::assertNothingRan();
 })->with(['', 'abc', 'nmt_', "nmt_a\ndelete-keychain", 'nmt_a -A', "nmt_a\n"]);
+
+it('never passes on or shows a malformed key', function () {
+    Process::fake();
+    putenv("NETTT_MCP_KEY=nmt_abc\ndef");
+
+    try {
+        (new McpKey)->find();
+        $this->fail('Expected an exception.');
+    } catch (EnvoyerApiException $e) {
+        expect($e->getMessage())->toContain('not a key')->not->toContain('nmt_abc');
+    }
+});

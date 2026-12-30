@@ -194,7 +194,7 @@ final class McpEnvoyerRoute implements EnvoyerRoute
             'encryption_key' => $key,
             'env_contents' => $contents,
             'allow_removing_keys' => true,
-            'server_ids' => array_values(array_map(intval(...), $serverIds)),
+            'server_ids' => $serverIds,
         ], $approve);
     }
 

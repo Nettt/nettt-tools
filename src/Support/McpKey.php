@@ -39,9 +39,22 @@ final class McpKey
         return preg_match(self::FORMAT, $key) === 1;
     }
 
+    /**
+     * A malformed value is stopped here: as a header it could end up in the
+     * message of an exception.
+     */
     public function find(): ?string
     {
-        return $this->fromShell() ?? $this->fromKeychain();
+        $key = $this->fromShell() ?? $this->fromKeychain();
+
+        if ($key !== null && ! self::isValid($key)) {
+            throw EnvoyerApiException::withMessage(
+                'read personal key',
+                'The stored value is not a key for the Nettt MCP (it should start with nmt_). Store it again with `php artisan nettt:mcp-key`, or correct '.self::ENVIRONMENT_VARIABLE.' in your shell.',
+            );
+        }
+
+        return $key;
     }
 
     public function isFromShell(): bool
