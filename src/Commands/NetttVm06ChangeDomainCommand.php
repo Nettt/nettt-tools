@@ -15,6 +15,7 @@ use Nettt\NetttTools\Support\EnvFile;
 use Nettt\NetttTools\Support\EnvironmentApproval;
 use Nettt\NetttTools\Support\ReleaseStacheCache;
 use Nettt\NetttTools\Support\RemoteConnection;
+use Nettt\NetttTools\Support\Vm06EnvoyerSetup;
 use Nettt\NetttTools\Support\Vm06Hostnames;
 use Nettt\NetttTools\Support\Vm06NginxConfig;
 use Nettt\NetttTools\Support\Vm06SiteState;
@@ -455,6 +456,12 @@ final class NetttVm06ChangeDomainCommand extends Command
 
         foreach ($project['servers'] as $server) {
             if (rtrim($server['deployment_path'] ?? '', '/') === rtrim($sitePath, '/')) {
+                $hostNotice = Vm06EnvoyerSetup::hostNotice($server);
+
+                if ($hostNotice !== null) {
+                    warning('  '.$hostNotice);
+                }
+
                 return [$project, $server];
             }
         }

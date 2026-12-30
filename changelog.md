@@ -13,6 +13,9 @@
     - Geeft Envoyer geen duidelijk antwoord, dan zegt het commando dat je eerst moet kijken. Een nieuwe poging start geen tweede deployment als de eerste toch al liep
     - Bij een domeinwissel bleven de Composer-instellingen van het project in Envoyer niet altijd bewaard. Dat is opgelost
     - Een afgebroken domeinwissel vindt het project in Envoyer nu ook terug als het pad daar al was aangepast
+    - Voor nieuwe sites maakt Envoyer verbinding met vm06 via het IPv4-adres `78.41.77.212` in plaats van `vm06.nettt.nl`. Via de naam koos Envoyer een IPv6-verbinding, die vm06 niet toelaat, waardoor deploys mislukten met "No route to host"
+    - Staat de server van een bestaande site in Envoyer nog op `vm06.nettt.nl`, dan meldt een domeinwissel dat en noemt het juiste adres. De server zelf wordt niet ongemerkt aangepast
+    - Het PHP-pad van de server staat bij nieuwe sites op `php`. Bij een domeinwissel blijft het bestaande PHP-pad bewaard, en een leeg PHP-pad wordt `php`. Met een leeg PHP-pad gaf Envoyer vaak "connection failed"
 - De skill `nettt-snippet` is verwijderd omdat Nettt Snippets is gestopt. Bij de volgende `composer update nettt/nettt-tools` verdwijnt de skill ook uit het project
 
 ## 2026-12-29

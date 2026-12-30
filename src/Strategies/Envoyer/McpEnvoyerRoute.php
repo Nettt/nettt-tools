@@ -121,19 +121,27 @@ final class McpEnvoyerRoute implements EnvoyerRoute
             'php_version' => $phpVersion,
             'deployment_path' => $deploymentPath,
             'receives_code_deployments' => true,
+            'php_path' => Vm06EnvoyerSetup::PHP_PATH,
             'composer_path' => Vm06EnvoyerSetup::COMPOSER_PATH,
         ], 'add server');
 
         return $this->created($answer, 'server', 'add server');
     }
 
+    /**
+     * The MCP keeps every setting that is left out, so the PHP path is only sent
+     * when the server has none.
+     */
     public function updateServerDeploymentPath(int $projectId, int $serverId, string $newPath): void
     {
+        $server = $this->getServer($projectId, $serverId);
+
         $this->client->write('envoyer-save-server-tool', [
             'project_id' => $projectId,
             'server_id' => $serverId,
             'deployment_path' => $newPath,
             'composer_path' => Vm06EnvoyerSetup::COMPOSER_PATH,
+            ...Vm06EnvoyerSetup::hasPhpPath($server) ? [] : ['php_path' => Vm06EnvoyerSetup::PHP_PATH],
         ], 'update server');
     }
 

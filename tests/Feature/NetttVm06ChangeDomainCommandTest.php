@@ -125,9 +125,9 @@ function prepareDomainChange(object $test, array $completed = []): void
     ]);
 }
 
-function changeDomainProject(string $path): array
+function changeDomainProject(string $path, string $host = '78.41.77.212'): array
 {
-    return ['id' => 42, 'name' => 'example', 'branch' => 'main', 'servers' => [['id' => 9, 'deployment_path' => $path]]];
+    return ['id' => 42, 'name' => 'example', 'branch' => 'main', 'servers' => [['id' => 9, 'ip_address' => $host, 'deployment_path' => $path]]];
 }
 
 function runDomainChange(array $options = []): PendingCommand
@@ -146,6 +146,7 @@ it('changes the domain in envoyer through the mcp without prompts', function () 
     prepareDomainChange($this);
     $mcp = FakeMcp::start([
         'list-projects' => [['projects' => [changeDomainProject('/srv/www/sites/test.example.nl')]]],
+        'get-project' => [['server' => ['id' => 9, 'php_path' => 'php']]],
         'save-server' => [['server' => ['id' => 9]]],
         'save-project' => [['project' => ['id' => 42]]],
         'read-environment' => [['has_environment' => true]],
@@ -160,10 +161,11 @@ it('changes the domain in envoyer through the mcp without prompts', function () 
         ->expectsOutputToContain('Changed: APP_URL, REMOTE_SITE_FOLDER')
         ->expectsOutputToContain('APP_URL set to https://www.example.nl')
         ->expectsOutputToContain('Deployment started (ID: 501)')
+        ->doesntExpectOutputToContain('No route to host')
         ->assertSuccessful();
 
     expect($mcp->tools())->toBe([
-        'list-projects', 'save-server', 'save-project', 'read-environment', 'update-environment', 'update-environment', 'start-deployment',
+        'list-projects', 'get-project', 'save-server', 'save-project', 'read-environment', 'update-environment', 'update-environment', 'start-deployment',
     ])
         ->and($mcp->argumentsFor('save-server')[0]['deployment_path'])->toBe('/srv/www/sites/www.example.nl')
         ->and($mcp->argumentsFor('save-project')[0])->toBe(['project_id' => 42, 'monitor' => 'https://www.example.nl'])
@@ -179,6 +181,7 @@ it('stops a run without prompts on a risky environment change', function (array 
     prepareDomainChange($this);
     $mcp = FakeMcp::start([
         'list-projects' => [['projects' => [changeDomainProject('/srv/www/sites/test.example.nl')]]],
+        'get-project' => [['server' => ['id' => 9, 'php_path' => 'php']]],
         'save-server' => [['server' => ['id' => 9]]],
         'save-project' => [['project' => ['id' => 42]]],
         'read-environment' => [['has_environment' => true]],
@@ -229,4 +232,22 @@ it('skips envoyer without a personal key and without the old token', function ()
         ->expectsOutputToContain('php artisan nettt:mcp-key')
         ->expectsOutputToContain('Skipping Envoyer')
         ->assertSuccessful();
+});
+
+it('points out a server that is still on the hostname and keeps that host', function () {
+    prepareDomainChange($this);
+    $mcp = FakeMcp::start([
+        'list-projects' => [['projects' => [changeDomainProject('/srv/www/sites/test.example.nl', 'vm06.nettt.nl')]]],
+        'get-project' => [['server' => ['id' => 9, 'php_path' => 'php']]],
+        'save-server' => [['server' => ['id' => 9]]],
+        'save-project' => [['project' => ['id' => 42]]],
+        'read-environment' => [['has_environment' => false]],
+        'start-deployment' => [['deployment' => ['id' => 501]]],
+    ]);
+
+    runDomainChange(['--force' => true, '--envoyer-key' => 'secret'])
+        ->expectsOutputToContain('change it in Envoyer to the IPv4 address 78.41.77.212')
+        ->assertSuccessful();
+
+    expect($mcp->argumentsFor('save-server')[0])->not->toHaveKey('host');
 });

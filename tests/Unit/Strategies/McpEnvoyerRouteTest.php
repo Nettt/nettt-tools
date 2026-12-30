@@ -78,7 +78,11 @@ it('creates a project', function () {
 });
 
 it('sends only what changes for a monitor and a deployment path', function () {
-    $mcp = FakeMcp::start(['save-project' => [['project' => ['id' => 42]]], 'save-server' => [['server' => ['id' => 9]]]]);
+    $mcp = FakeMcp::start([
+        'save-project' => [['project' => ['id' => 42]]],
+        'get-project' => [['server' => ['id' => 9, 'ip_address' => 'vm06.nettt.nl', 'php_path' => '/usr/bin/php8.5']]],
+        'save-server' => [['server' => ['id' => 9]]],
+    ]);
 
     mcpEnvoyer()->updateProjectMonitor(42, 'https://new.nl');
     mcpEnvoyer()->updateServerDeploymentPath(42, 9, '/srv/www/sites/new.nl');
@@ -92,6 +96,27 @@ it('sends only what changes for a monitor and a deployment path', function () {
         ]]);
 });
 
+it('fills an empty php path on a path change', function (array $phpPath) {
+    $mcp = FakeMcp::start([
+        'get-project' => [['server' => ['id' => 9, ...$phpPath]]],
+        'save-server' => [['server' => ['id' => 9]]],
+    ]);
+
+    mcpEnvoyer()->updateServerDeploymentPath(42, 9, '/srv/www/sites/new.nl');
+
+    expect($mcp->argumentsFor('save-server'))->toBe([[
+        'project_id' => 42,
+        'server_id' => 9,
+        'deployment_path' => '/srv/www/sites/new.nl',
+        'composer_path' => 'composer',
+        'php_path' => 'php',
+    ]]);
+})->with([
+    'empty' => [['php_path' => '']],
+    'null' => [['php_path' => null]],
+    'missing' => [[]],
+]);
+
 it('adds the vm06 server, reads its key and refreshes the connection', function () {
     $mcp = FakeMcp::start([
         'save-server' => [['server' => ['id' => 9]]],
@@ -104,7 +129,7 @@ it('adds the vm06 server, reads its key and refreshes the connection', function 
     mcpEnvoyer()->refreshServerConnection(42, 9);
 
     expect($mcp->argumentsFor('save-server')[0])->toMatchArray([
-        'project_id' => 42, 'name' => 'VM06', 'connect_as' => 'nettt', 'port' => 22222, 'php_version' => 'php85', 'deployment_path' => '/srv/www/sites/a.nl',
+        'project_id' => 42, 'name' => 'VM06', 'connect_as' => 'nettt', 'host' => '78.41.77.212', 'port' => 22222, 'php_version' => 'php85', 'php_path' => 'php', 'deployment_path' => '/srv/www/sites/a.nl',
     ])
         ->and($mcp->argumentsFor('get-project'))->toBe([['project_id' => 42, 'section' => 'servers', 'record_id' => 9]])
         ->and($mcp->argumentsFor('refresh-server'))->toBe([['project_id' => 42, 'server_id' => 9]]);

@@ -107,6 +107,7 @@ final class DirectEnvoyerRoute implements EnvoyerRoute
             'phpVersion' => $phpVersion,
             'receivesCodeDeployments' => true,
             'deploymentPath' => $deploymentPath,
+            'phpPath' => Vm06EnvoyerSetup::PHP_PATH,
             'composerPath' => Vm06EnvoyerSetup::COMPOSER_PATH,
         ], 'add server')['server'] ?? [];
 
@@ -142,7 +143,8 @@ final class DirectEnvoyerRoute implements EnvoyerRoute
      * setting. Envoyer treats a server update as a full replace (same payload
      * as create), so any field that is not sent reverts to its default. We
      * therefore read the current server and re-send all of its values,
-     * forcing the composer path to the expected default.
+     * forcing the composer path to the expected default and filling an empty
+     * PHP path.
      */
     public function updateServerDeploymentPath(int $projectId, int $serverId, string $newPath): void
     {
@@ -156,6 +158,7 @@ final class DirectEnvoyerRoute implements EnvoyerRoute
             'phpVersion' => $server['php_version'],
             'receivesCodeDeployments' => $server['receives_code_deployments'],
             'restartFpm' => $server['should_restart_fpm'],
+            'phpPath' => Vm06EnvoyerSetup::hasPhpPath($server) ? $server['php_path'] : Vm06EnvoyerSetup::PHP_PATH,
             'composerPath' => Vm06EnvoyerSetup::COMPOSER_PATH,
             'deploymentPath' => $newPath,
         ], 'update server');
