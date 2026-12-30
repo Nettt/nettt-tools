@@ -9,15 +9,17 @@ Laravel package providing deployment scripts and AI skills for Laravel and Stata
 ```
 src/
   Commands/          # Artisan commands (NetttInstallCommand, NetttStartCommand, NetttUpdateCommand)
+  Http/Middleware/   # RejectPhpUploads, IgnorePartialValidationHeader (attached per request by RequestGuards)
   Enums/             # Environment, ProjectTyperoll
   Services/          # ProjectDetector, DeploymentService, SyncService, SkillsPublisher
   Strategies/
     Install/         # InstallStrategy interface + Statamic/Laravel implementations
     Sync/            # SyncStrategy interface + SelfHostedSyncStrategy
-  Support/           # RemoteConnection, SharedPaths, ErrorPayload, ComposerScripts, Vm06Hostnames, Vm06NginxConfig, NginxServerBlock, EnvFile, ReleaseStacheCache
+  Support/           # RemoteConnection, SharedPaths, ErrorPayload, ComposerScripts, Vm06Hostnames, Vm06NginxConfig, NginxServerBlock, EnvFile, ReleaseStacheCache, RequestGuards, PhpUploadScanner
   NetttToolsServiceProvider.php
 tests/
   Feature/           # Command tests
+  Integration/       # Tests against the real Statamic and Livewire, skipped when not installed
   Unit/              # Architecture, enum, service, and support tests
 ```
 
@@ -69,12 +71,18 @@ After every release of this package, send one release mail without asking, direc
 ./vendor/bin/pest
 ```
 
+`tests/Integration` needs `statamic/cms` and `livewire/livewire`, which are not in `require-dev` because several tests assume a project without Statamic. Run these tests after changing anything in `src/Http` or `RequestGuards`: copy the repo to a temporary directory (without `vendor`), run `composer require --dev -W "orchestra/testbench:^11.0" "statamic/cms:^6.0" "livewire/livewire:^4.0"` there and then `vendor/bin/pest tests/Integration`. Repeat with testbench `^9.0` and `^10.0` (Laravel 11 and 12) and Statamic `^5.0`.
+
 Architecture tests enforce: strict types, final classes, correct inheritance, no debugging statements.
 
 ## Key Design Decisions
 
 - `boost:install` always runs last during `nettt:install` to ensure all packages are properly configured
 - The latest-version check (`VersionChecker`) never runs in the Envoyer hooks (`nettt:start --deploy` / `--optimize`): a new nettt-tools release must not break the production deploys of projects that have not updated yet
+- Request protection (`RequestGuards`) listens to `RouteMatched` and appends its middleware to `$route->computedMiddleware`, only for requests that need it. Global middleware runs before the session starts, so its validation error would be lost; a middleware group misses routes outside that group; `$route->middleware()` places it before controller middleware such as the `web` group of Livewire's upload controller
+- `PhpUploadScanner` checks the raw name, the URL-decoded name and the `Str::ascii()` name, because Statamic's `AssetUploader::getSafeFilename()` does both conversions on save: `x%2Ephp.jpg` and `x.p%C2%ADhp.jpg` were stored as `x.php.jpg`
+- Statamic AJAX forms get a 422 that also has Statamic's own `error` map and flat `errors` list: site scripts read `json.error` and keep "sending" forever without it
+- `IgnorePartialValidationHeader` checks `isPrecognitive()`, not `isAttemptingPrecognition()`: the latter only reads a header, so a visitor could add `Precognition: true` on a route without precognition middleware and still skip rules
 - `nettt:update` skips `boost:update` if it's already in the project's `post-update-cmd` (avoids double execution)
 - Legacy file removal during install is comprehensive for Statamic projects; Laravel currently only removes `gitdeploy.sh` / `git-deploy.sh`
 - `ComposerScripts` support class centralizes all `composer.json` script manipulation
