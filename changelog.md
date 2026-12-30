@@ -6,6 +6,7 @@
     - Bestanden met een PHP-extensie ergens in de naam, zoals `foto.php.jpg`, worden op elke site geweigerd voordat ze worden opgeslagen. Dat geldt voor formulieren, uploads in het beheer en Livewire. De bezoeker krijgt een duidelijke melding bij het formulier, in het Nederlands of Engels. Gewone bestanden zoals `jaarverslag.2026.pdf` en `php-handleiding.pdf` werken zoals voorheen
     - De bescherming werkt vanzelf na `composer update nettt/nettt-tools` en een deploy. Het pakket moet wel in `require` staan en niet in `require-dev`. Per project uitzetten kan alleen met `uploads.block_php_extensions` in `config/nettt-tools.php`
     - Bij formulieren op Statamic 5 kon een bezoeker de controle van velden overslaan door een extra header mee te sturen. Dat kan niet meer. Controle van velden tijdens het invullen blijft werken
+- De skill `nettt-snippet` is verwijderd omdat Nettt Snippets is gestopt. Bij de volgende `composer update nettt/nettt-tools` verdwijnt de skill ook uit het project
 
 ## 2026-12-29
 
