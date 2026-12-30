@@ -102,10 +102,10 @@ return [
     | Envoyer Configuration
     |--------------------------------------------------------------------------
     |
-    | Envoyer is reached through the Nettt MCP with a personal key from the
-    | macOS keychain: store it once per Mac with `php artisan nettt:mcp-key`.
-    | The token below is the old route, only used without a personal key, and
-    | will be removed. Do not add it to new projects.
+    | Envoyer is reached through the Nettt MCP. Log in once per Mac, for all
+    | projects, with `php artisan nettt:mcp-login`. The token below is the old
+    | route, only used on a Mac that is not logged in, and will be removed. Do
+    | not add it to new projects.
     |
     */
     'envoyer' => [

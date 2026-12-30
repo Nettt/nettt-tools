@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Process;
 use Illuminate\Testing\PendingCommand;
 use Nettt\NetttTools\Commands\NetttVm06ChangeDomainCommand;
+use Nettt\NetttTools\Tests\Support\FakeLogin;
 use Nettt\NetttTools\Tests\Support\FakeMcp;
 
 it('registers the nettt:vm06-change-domain command', function () {
@@ -50,7 +52,7 @@ it('refuses a change to the domain the site already runs on', function () {
 });
 
 it('previews the craithlab go-live with www, apex redirect and aliases', function () {
-    config()->set('nettt-tools.envoyer.token', null);
+    FakeMcp::start(['list-projects' => [['projects' => []]]]);
 
     Process::fake([
         '*echo ok*' => Process::result('ok'),
@@ -103,7 +105,7 @@ it('can run without prompts', function () {
  * vm06 answers as if the domain change on the server is already done, so a run
  * goes straight to Envoyer.
  */
-function prepareDomainChange(object $test, array $completed = []): void
+function prepareDomainChange(object $test, array $completed = [], ?FakeLogin $login = null): void
 {
     $test->originalBasePath = base_path();
     $test->basePath = sys_get_temp_dir().'/nettt-tools-change-domain-'.bin2hex(random_bytes(6));
@@ -118,11 +120,20 @@ function prepareDomainChange(object $test, array $completed = []): void
         'data' => [],
     ]));
 
+    if ($login !== null) {
+        return;
+    }
+
     Process::fake([
         '*find-generic-password*' => Process::result(exitCode: 44),
         '*test -d*' => Process::result('EXISTS'),
         '*' => Process::result('ok'),
     ]);
+}
+
+function vm06IsReady(string $command): mixed
+{
+    return Process::result(str_contains($command, 'test -d') ? 'EXISTS' : 'ok');
 }
 
 function changeDomainProject(string $path, string $host = '78.41.77.212'): array
@@ -224,14 +235,51 @@ it('finds the project under the new path on a re-run', function () {
     expect($mcp->argumentsFor('start-deployment'))->toHaveCount(1);
 });
 
-it('skips envoyer without a personal key and without the old token', function () {
-    prepareDomainChange($this);
+it('stops before it touches the server when this mac is not logged in and nobody can be asked', function (array $options) {
     config()->set('nettt-tools.envoyer.token', null);
+    $login = FakeLogin::start();
+
+    runDomainChange($options)
+        ->expectsOutputToContain('php artisan nettt:mcp-login')
+        ->assertFailed();
+
+    expect(array_column($login->processes, 'command'))->each(fn ($command) => $command->toContain('find-generic-password'));
+})->with([
+    '--force' => [['--force' => true]],
+    'no terminal' => [['--no-interaction' => true]],
+]);
+
+it('stops when the login is refused instead of changing the domain without envoyer or with the old token', function () {
+    $login = FakeLogin::start(vm06IsReady(...))->loggedIn();
+    prepareDomainChange($this, login: $login);
+    config()->set('nettt-tools.envoyer.token', 'old-token');
+    FakeMcp::startWithoutKey(['list-projects' => [fn () => Http::response(['error' => 'x'], 401)]]);
 
     runDomainChange(['--force' => true])
-        ->expectsOutputToContain('php artisan nettt:mcp-key')
-        ->expectsOutputToContain('Skipping Envoyer')
+        ->expectsOutputToContain('Log in again with `php artisan nettt:mcp-login`')
+        ->doesntExpectOutputToContain('All pre-flight checks passed')
+        ->assertFailed();
+
+    expect($login->events)->toBe(['token refresh_token', 'store access-2']);
+    Http::assertNotSent(fn ($request) => str_contains($request->url(), 'envoyer.io'));
+});
+
+it('offers the login on the spot and goes on', function () {
+    $login = FakeLogin::start(vm06IsReady(...))->browserAgrees();
+    prepareDomainChange($this, login: $login);
+    config()->set('nettt-tools.envoyer.token', null);
+    $mcp = FakeMcp::startWithoutKey(['list-projects' => [['projects' => []]]]);
+
+    runDomainChange()
+        ->expectsOutputToContain('You are not logged in to the Nettt MCP')
+        ->expectsConfirmation('Log in now? Your browser opens.', 'yes')
+        ->expectsOutputToContain('The Nettt MCP knows you as Kevin (Envoyer)')
+        ->expectsOutputToContain('No Envoyer project found')
+        ->expectsConfirmation('Update REMOTE_SITE_FOLDER in your local .env and .env.example?', 'no')
         ->assertSuccessful();
+
+    expect($login->events)->toBe(['open', 'token authorization_code', 'store access-1'])
+        ->and($mcp->tools())->toContain('list-projects');
 });
 
 it('points out a server that is still on the hostname and keeps that host', function () {

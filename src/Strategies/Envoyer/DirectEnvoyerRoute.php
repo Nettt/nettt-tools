@@ -18,8 +18,8 @@ use Nettt\NetttTools\Support\Vm06EnvoyerSetup;
 use SensitiveParameter;
 
 /**
- * Envoyer with the ENVOYER_API_TOKEN of a project. Temporary: only for colleagues
- * without a personal MCP key. AGENTS.md lists what goes when this route does.
+ * Envoyer with the ENVOYER_API_TOKEN of a project. Temporary: only on a
+ * Mac that is not logged in to the Nettt MCP. AGENTS.md lists what goes when this route does.
  */
 final class DirectEnvoyerRoute implements EnvoyerRoute
 {

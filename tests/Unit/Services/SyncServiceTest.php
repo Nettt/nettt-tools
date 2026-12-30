@@ -2,12 +2,15 @@
 
 declare(strict_types=1);
 
+use Illuminate\Support\Facades\Process;
 use Laravel\Prompts\Prompt;
 use Mockery\MockInterface;
 use Nettt\NetttTools\Enums\ProjectType;
 use Nettt\NetttTools\Services\SyncService;
 use Nettt\NetttTools\Strategies\Sync\SelfHostedSyncStrategy;
 use Nettt\NetttTools\Strategies\Sync\SyncStrategy;
+
+beforeEach(fn () => Process::fake(['php artisan *:clear' => Process::result()]));
 
 /*
 |--------------------------------------------------------------------------

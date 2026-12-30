@@ -13,19 +13,18 @@ use Nettt\NetttTools\Strategies\Envoyer\DirectEnvoyerRoute;
 use Nettt\NetttTools\Strategies\Envoyer\EnvoyerRoute;
 use Nettt\NetttTools\Strategies\Envoyer\McpEnvoyerRoute;
 use Nettt\NetttTools\Support\EnvironmentChange;
-use Nettt\NetttTools\Support\McpKey;
 use SensitiveParameter;
 
 /**
- * Envoyer for the commands and skills. With a personal key everything goes
- * through the Nettt MCP. Without one the old ENVOYER_API_TOKEN still works for
+ * Envoyer for the commands and skills. On a Mac that is logged in everything goes
+ * through the Nettt MCP. Without a login the old ENVOYER_API_TOKEN still works for
  * now; see "Envoyer through the Nettt MCP" in AGENTS.md for how to remove that.
  */
 final class EnvoyerService
 {
-    public const NO_ACCESS = 'No personal key for the Nettt MCP found. Ask an admin for a key with scope envoyer and store it once on this Mac with: php artisan nettt:mcp-key';
+    public const NO_ACCESS = 'You are not logged in to the Nettt MCP, through which Envoyer is reached. Log in once on this Mac with: php artisan nettt:mcp-login';
 
-    public const LEGACY_NOTICE = 'Envoyer is reached with the ENVOYER_API_TOKEN of this project. That route will disappear. Store your personal key once on this Mac with `php artisan nettt:mcp-key`, then remove ENVOYER_API_TOKEN from .env.';
+    public const LEGACY_NOTICE = 'Envoyer is reached with the ENVOYER_API_TOKEN of this project. That route will disappear. Log in once on this Mac with `php artisan nettt:mcp-login`, then remove ENVOYER_API_TOKEN from .env.';
 
     private const FAILED_DEPLOYMENT_STATUSES = ['error', 'failed', 'cancelled', 'canceled'];
 
@@ -34,12 +33,16 @@ final class EnvoyerService
     private ?EnvoyerRoute $route = null;
 
     public function __construct(
-        private readonly McpKey $mcpKey,
+        private readonly McpLogin $login,
+        private readonly McpClient $client,
         #[SensitiveParameter] private readonly string $legacyToken = '',
     ) {}
 
     /**
-     * @throws EnvoyerApiException when the keychain cannot be read
+     * Refreshes the login when needed, so a command that asks this first does not
+     * stop halfway on an expired one.
+     *
+     * @throws EnvoyerApiException when the login is refused or the keychain cannot be read
      */
     public function isConfigured(): bool
     {
@@ -310,19 +313,14 @@ final class EnvoyerService
 
     /**
      * Resolved on first use, so a command that stops on its input never touches
-     * the keychain. Once a personal key exists there is no way back to the old
-     * token: falling back after a failure could carry out a write twice.
+     * the keychain. On a Mac with a login there is no way back to the old token:
+     * a refused login stops here, and falling back after a failure could carry
+     * out a write twice.
      */
     private function findRoute(): ?EnvoyerRoute
     {
-        if ($this->route !== null) {
-            return $this->route;
-        }
-
-        $key = $this->mcpKey->find();
-
-        return $this->route = match (true) {
-            $key !== null => new McpEnvoyerRoute(new McpClient($key)),
+        return $this->route ??= match (true) {
+            $this->login->accessToken() !== null => new McpEnvoyerRoute($this->client),
             $this->legacyToken !== '' => new DirectEnvoyerRoute($this->legacyToken),
             default => null,
         };
