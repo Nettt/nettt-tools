@@ -1,6 +1,6 @@
 ---
 name: nettt-sync-to-local
-description: Brings a Nettt project's local environment fully up to date with production in one pass — commits any pending local work, updates and builds all Composer/npm dependencies, and pulls production data (database / flat-file content, optionally files) down to local. For vm06 sites it verifies the Envoyer key and REMOTE_SITE_FOLDER are present in the root .env first.
+description: Brings a Nettt project's local environment fully up to date with production in one pass — commits any pending local work, updates and builds all Composer/npm dependencies, and pulls production data (database / flat-file content, optionally files) down to local. For vm06 sites it verifies that REMOTE_SITE_FOLDER is present in the root .env first.
 ---
 
 # Nettt Sync to Local
@@ -67,16 +67,17 @@ php artisan optimize:clear
    - **Statamic** if `statamic/cms` is in `composer.json` (or the `Statamic\Statamic` class exists).
    - otherwise **Laravel**.
 2. **Is it a vm06 site?** Decide from the root `.env`:
-   - **vm06 site** → `NETTT_REMOTE_HOST` is **not** set (it falls back to the default `vm06.nettt.nl`). These sites are identified by `REMOTE_SITE_FOLDER` plus the Envoyer key in the root.
+   - **vm06 site** → `NETTT_REMOTE_HOST` is **not** set (it falls back to the default `vm06.nettt.nl`). These sites are identified by `REMOTE_SITE_FOLDER`.
    - **Non-vm06 site** → `NETTT_REMOTE_HOST` **is** set to a custom host/URL pointing at wherever that site is hosted.
    - In short: a present, custom `NETTT_REMOTE_HOST` means it is **not** a vm06 site. If it is genuinely unclear, ask the user.
 
 ## Step 4: Verify vm06 prerequisites (vm06 sites only)
 
-Before syncing, make sure the project **root `.env`** contains both of these. If either is missing, ask the user for the value and add it to `.env` (and to `.env.example` without the secret value):
+Before syncing, make sure the project **root `.env`** contains this. If it is missing, ask the user for the value and add it to `.env` and `.env.example`:
 
 - `REMOTE_SITE_FOLDER=` — the site's folder/slug under `/srv/www/sites` on vm06 (this is what the sync uses to locate the remote `.env`, database name and shared paths).
-- `ENVOYER_API_TOKEN=` — the Envoyer key in the root, as required for vm06 sites.
+
+A sync needs no access to Envoyer. Never ask for `ENVOYER_API_TOKEN` or add it to a `.env`: Envoyer goes through the Nettt MCP with a personal key from the keychain.
 
 Then confirm the server is reachable, e.g.:
 
@@ -133,7 +134,7 @@ Pick `{target}` from the choices gathered above:
 - **Online → offline only.** This skill never pushes to production and must never run with `APP_ENV=production`.
 - **Content always syncs; files are opt-in** via the explicit question.
 - Dependency updates stay **within existing constraints** (`composer update` / `npm update`) — no automatic major bumps.
-- For **vm06 sites** the root `.env` must contain `ENVOYER_API_TOKEN` (the Envoyer key) and `REMOTE_SITE_FOLDER` before syncing — verify/add them in Step 4.
+- For **vm06 sites** the root `.env` must contain `REMOTE_SITE_FOLDER` before syncing — verify/add it in Step 4.
 - The remote database pull reads the database name from the remote `.env` and uses `sudo mysqldump`; the local import targets the database from your local `.env`. The local database must already exist.
 - If any step fails, report the error and stop — do not silently continue to a later step.
 

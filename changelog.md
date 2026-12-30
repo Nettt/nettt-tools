@@ -6,6 +6,13 @@
     - Bestanden met een PHP-extensie ergens in de naam, zoals `foto.php.jpg`, worden op elke site geweigerd voordat ze worden opgeslagen. Dat geldt voor formulieren, uploads in het beheer en Livewire. De bezoeker krijgt een duidelijke melding bij het formulier, in het Nederlands of Engels. Gewone bestanden zoals `jaarverslag.2026.pdf` en `php-handleiding.pdf` werken zoals voorheen
     - De bescherming werkt vanzelf na `composer update nettt/nettt-tools` en een deploy. Het pakket moet wel in `require` staan en niet in `require-dev`. Per project uitzetten kan alleen met `uploads.block_php_extensions` in `config/nettt-tools.php`
     - Bij formulieren op Statamic 5 kon een bezoeker de controle van velden overslaan door een extra header mee te sturen. Dat kan niet meer. Controle van velden tijdens het invullen blijft werken
+- Envoyer
+    - De commando's voor vm06 werken nu via de Nettt MCP met een persoonlijke sleutel. De sleutel van Envoyer hoeft daardoor niet meer in de `.env` van elke site te staan. Je zet je persoonlijke sleutel één keer per Mac klaar met `php artisan nettt:mcp-key` en controleert hem met `php artisan nettt:mcp-test`
+    - Wie nog geen persoonlijke sleutel heeft, kan voorlopig verder met `ENVOYER_API_TOKEN`. Het commando meldt dan hoe je overstapt
+    - Voordat instellingen van een site in Envoyer worden gewijzigd, zie je welke dat zijn en geef je akkoord. Zonder iemand achter het toetsenbord stopt het commando als `APP_KEY` verandert of als er instellingen verdwijnen
+    - Geeft Envoyer geen duidelijk antwoord, dan zegt het commando dat je eerst moet kijken. Een nieuwe poging start geen tweede deployment als de eerste toch al liep
+    - Bij een domeinwissel bleven de Composer-instellingen van het project in Envoyer niet altijd bewaard. Dat is opgelost
+    - Een afgebroken domeinwissel vindt het project in Envoyer nu ook terug als het pad daar al was aangepast
 - De skill `nettt-snippet` is verwijderd omdat Nettt Snippets is gestopt. Bij de volgende `composer update nettt/nettt-tools` verdwijnt de skill ook uit het project
 
 ## 2026-12-29

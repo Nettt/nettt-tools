@@ -30,7 +30,7 @@ If either domain is missing, stop and ask for it.
 ## Checks before running
 
 1. Local environment only (`APP_ENV` not `production` or `staging`).
-2. `ENVOYER_API_TOKEN` set (without it, Envoyer is skipped and the user has to update it manually).
+2. `php artisan nettt:mcp-test` must succeed: it checks the personal key for the Nettt MCP, through which the command reaches Envoyer. No key yet: an admin makes one with scope `envoyer`, and the user stores it once per Mac with `php artisan nettt:mcp-key` in their own terminal. Never ask for the key in the chat and never put it in a `.env`. Without a personal key an existing `ENVOYER_API_TOKEN` in `.env` still works for now. Without any access Envoyer is skipped and the user has to update it manually.
 3. DNS of **every** new hostname points to vm06. The command checks all of them and stops otherwise.
 
 ## Run
@@ -42,7 +42,7 @@ php artisan nettt:vm06-change-domain test.craithlab.com craithlab.com \
   --alias=store.craithlab.com --alias=qr.craithlab.com --dry-run
 ```
 
-Then run the same command without `--dry-run`. For a run without prompts (an agent cannot answer them), add `--force --envoyer-key=<key>`; ask the user for the Envoyer encryption key when it is not the team default.
+Then run the same command without `--dry-run`. For a run without prompts (an agent cannot answer them), add `--force --envoyer-key=<key>`; ask the user for the Envoyer encryption key when it is not the team default. Before the environment in Envoyer changes, the command shows the names of the keys that are added, changed or removed, with any warning. A run without prompts stops when `APP_KEY` would change or keys would disappear: show that to the user and let them run it in a terminal.
 
 Right after the server switch the command sets `APP_URL` and `REMOTE_SITE_FOLDER` in the server `.env` and rebuilds the caches of the live release (config, routes, Stache, static cache). The site therefore works on the new domain immediately, also when the Envoyer deploy fails or takes a while.
 
@@ -52,7 +52,7 @@ Afterwards, verify with curl that `http://craithlab.com`, `https://craithlab.com
 
 ## On failure
 
-Show the output verbatim and stop. The command is resumable via `.nettt-vm06-domain-change-state.json`; running it again continues where it stopped. The server script keeps nginx backups in `/home/nettt/backups/nginx/`.
+Show the output verbatim and stop. The command is resumable via `.nettt-vm06-domain-change-state.json`; running it again continues where it stopped. When it says that it is not certain whether something was carried out, look in Envoyer first (`envoyer-get-project-tool` of the Nettt MCP, `section: deployments`, `servers` or `hooks`) and only then run it again. The server script keeps nginx backups in `/home/nettt/backups/nginx/`.
 
 ## Keeping this skill up to date
 

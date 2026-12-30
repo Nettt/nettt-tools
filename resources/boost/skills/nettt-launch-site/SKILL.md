@@ -24,8 +24,8 @@ Missing domain: ask. Everything else you look up.
 Do this on the staging domain, before the switch, so the go-live never depends on an untested deploy.
 
 1. Run `nettt-prepare`: git, Composer (this also brings the latest `nettt/nettt-tools` and republishes its scripts and skills), npm build and the content from the server, so the local project matches what goes live.
-2. Commit via `nettt-commit` and release via `nettt-release` (develop to main). Push-to-deploy starts an Envoyer deploy; when it does not, start one with `EnvoyerService::deploy()`.
-3. Wait for the deploy and check it. It must be `finished`, and every process too:
+2. Commit via `nettt-commit` and release via `nettt-release` (develop to main). Push-to-deploy starts an Envoyer deploy; when it does not, start one with `envoyer-start-deployment-tool` of the Nettt MCP. Call it once: when the answer is unclear, look at the deployments first.
+3. Wait for the deploy and check it. It must be `finished`, and every process too. With the Nettt MCP: `envoyer-list-projects-tool` (`deployment_path: /srv/www/sites/{staging}`), `envoyer-get-project-tool` (`section: deployments`) and `envoyer-wait-for-deployment-tool` until `has_ended`. Without the MCP in this session, the package does the same with the personal key:
 
    ```bash
    php artisan tinker --execute='
@@ -38,7 +38,7 @@ Do this on the staging domain, before the switch, so the go-live never depends o
    ```
 
    A failed deploy blocks the launch: show the failing process and fix it first. A deploy that fails on "nettt/nettt-tools is outdated" means the project still runs a nettt-tools version from before 2026-11-05: step 1 fixes that.
-4. `ENVOYER_API_TOKEN` in the local `.env`. Without it Envoyer is skipped.
+4. `php artisan nettt:mcp-test` must succeed: it checks the personal key for the Nettt MCP, through which the command reaches Envoyer. No key yet: an admin makes one with scope `envoyer`, and the user stores it once per Mac with `php artisan nettt:mcp-key` in their own terminal. Never ask for the key in the chat and never put it in a `.env`. Without a personal key an existing `ENVOYER_API_TOKEN` in `.env` still works for now. Without any access Envoyer is skipped.
 5. DNS: `dig +short A {domain}` and `dig +short A www.{domain}`, also `@8.8.8.8` and `@1.1.1.1`. Both must return the vm06 IPv4 (`78.41.77.212`). An `AAAA` record that points elsewhere breaks the certificate request: report it and stop. Do not touch MX/SPF, those belong to whoever manages the mail.
 
 ## 2. Content scan on staging (Statamic)
@@ -70,7 +70,7 @@ php artisan nettt:vm06-change-domain {staging} {domain} --dry-run
 php artisan nettt:vm06-change-domain {staging} {domain} --force --envoyer-key=<key>
 ```
 
-Ask the user for the Envoyer encryption key once if it is not the team default. The command moves the site, installs nginx with HTTPS and the apex/http redirects, requests the certificate, sets `APP_URL` on the server, rebuilds the caches of the live release, updates Envoyer and triggers a deploy. When it stops halfway, show the output and run the same command again: it resumes.
+Ask the user for the Envoyer encryption key once if it is not the team default. The command moves the site, installs nginx with HTTPS and the apex/http redirects, requests the certificate, sets `APP_URL` on the server, rebuilds the caches of the live release, updates Envoyer and triggers a deploy. When it stops halfway, show the output and run the same command again: it resumes. When it says that it is not certain whether something was carried out, look in Envoyer first (`envoyer-get-project-tool` of the Nettt MCP, `section: deployments`, `servers` or `hooks`) and only then run it again.
 
 ## 4. Go-live settings (Statamic)
 
@@ -91,15 +91,13 @@ Oh Dear: search with `ohdear_list_monitors` (search `{domain}` and the staging d
 - `group_name`: `Statamic` or `Laravel`, like the other monitors of that kind
 - `checks`: `uptime`, `performance`, `certificate_health`, `broken_links`, `mixed_content`, `dns`, `domain`, `lighthouse`, `sitemap`
 
-Full-page caching goes through the Envoyer environment, otherwise the next deploy reverts it:
+Full-page caching goes through the Envoyer environment, otherwise the next deploy reverts it. With the Nettt MCP: `envoyer-update-environment-tool` with `env_values: {"STATAMIC_STATIC_CACHING_STRATEGY": "full"}`; the first call only shows what changes, show that to the user and repeat it with the `confirmation`. Without the MCP in this session:
 
 ```bash
 php artisan tinker --execute='
 $e = app(\Nettt\NetttTools\Services\EnvoyerService::class);
 $p = $e->findProjectByDeploymentPath("/srv/www/sites/www.{domain}");
-$env = $e->getEnvironment((int) $p["id"], "<key>");
-$env = \Nettt\NetttTools\Support\EnvFile::set($env, "STATAMIC_STATIC_CACHING_STRATEGY", "full");
-$e->updateEnvironment((int) $p["id"], "<key>", $env, array_column($p["servers"], "id"));'
+echo $e->setEnvironmentValues((int) $p["id"], "<key>", ["STATAMIC_STATIC_CACHING_STRATEGY" => "full"], array_column($p["servers"], "id"))->name;'
 ```
 
 Then apply everything on the server:

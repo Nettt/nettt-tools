@@ -15,6 +15,8 @@ use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\ServiceProvider;
 use Nettt\NetttTools\Commands\NetttInstallCommand;
+use Nettt\NetttTools\Commands\NetttMcpKeyCommand;
+use Nettt\NetttTools\Commands\NetttMcpTestCommand;
 use Nettt\NetttTools\Commands\NetttPullCommand;
 use Nettt\NetttTools\Commands\NetttStartCommand;
 use Nettt\NetttTools\Commands\NetttTestMailCommand;
@@ -34,6 +36,7 @@ use Nettt\NetttTools\Services\SyncService;
 use Nettt\NetttTools\Strategies\Sync\SelfHostedSyncStrategy;
 use Nettt\NetttTools\Strategies\Sync\SyncStrategy;
 use Nettt\NetttTools\Support\ComposerScripts;
+use Nettt\NetttTools\Support\McpKey;
 use Nettt\NetttTools\Support\ReleaseStacheCache;
 use Nettt\NetttTools\Support\RemoteConnection;
 use Nettt\NetttTools\Support\RequestGuards;
@@ -80,6 +83,9 @@ final class NetttToolsServiceProvider extends ServiceProvider
                 NetttStartCommand::class,
                 NetttUpdateCommand::class,
                 NetttPullCommand::class,
+                // Personal key for the Nettt MCP
+                NetttMcpKeyCommand::class,
+                NetttMcpTestCommand::class,
                 // VM06 server management
                 NetttVm06NewSiteCommand::class,
                 NetttVm06ChangeDomainCommand::class,
@@ -255,7 +261,8 @@ final class NetttToolsServiceProvider extends ServiceProvider
     private function registerEnvoyerService(): void
     {
         $this->app->singleton(EnvoyerService::class, fn () => new EnvoyerService(
-            token: (string) config('nettt-tools.envoyer.token'),
+            mcpKey: $this->app->make(McpKey::class),
+            legacyToken: (string) config('nettt-tools.envoyer.token'),
         ));
     }
 }

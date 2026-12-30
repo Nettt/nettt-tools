@@ -11,6 +11,7 @@ use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Process;
 use Illuminate\Support\Sleep;
 use InvalidArgumentException;
+use Nettt\NetttTools\Enums\EnvironmentWriteResult;
 use Nettt\NetttTools\Enums\GitProvider;
 use Nettt\NetttTools\Enums\ProjectType;
 use Nettt\NetttTools\Exceptions\EnvoyerApiException;
@@ -18,6 +19,8 @@ use Nettt\NetttTools\Services\EnvoyerService;
 use Nettt\NetttTools\Strategies\Sync\SyncStrategy;
 use Nettt\NetttTools\Support\DevelopmentMail;
 use Nettt\NetttTools\Support\EnvFile;
+use Nettt\NetttTools\Support\EnvironmentApproval;
+use Nettt\NetttTools\Support\McpKey;
 use Nettt\NetttTools\Support\RemoteConnection;
 use Nettt\NetttTools\Support\SharedPaths;
 use Nettt\NetttTools\Support\Vm06Hostnames;
@@ -99,10 +102,20 @@ final class NetttVm06NewSiteCommand extends Command
             }
         }
 
-        if (empty(config('nettt-tools.envoyer.token'))) {
-            error('ENVOYER_API_TOKEN is not set in your .env file.');
+        try {
+            if (! $envoyer->isConfigured()) {
+                error(EnvoyerService::NO_ACCESS);
+
+                return self::FAILURE;
+            }
+        } catch (EnvoyerApiException $e) {
+            error($e->getMessage());
 
             return self::FAILURE;
+        }
+
+        if ($envoyer->usesLegacyToken()) {
+            warning(EnvoyerService::LEGACY_NOTICE);
         }
 
         if ($this->option('force-reset') && ! $this->dryRun) {
@@ -710,12 +723,20 @@ final class NetttVm06NewSiteCommand extends Command
         $this->line($this->maskSensitiveLines($envContent));
 
         try {
-            $envoyer->updateEnvironment(
+            $result = $envoyer->updateEnvironment(
                 (int) $projectData['id'],
                 $encryptionKey,
                 $envContent,
                 [(int) $serverData['id']],
+                (new EnvironmentApproval($this, EnvironmentApproval::canAsk($this->input->isInteractive())))(...),
             );
+
+            if ($result === EnvironmentWriteResult::Declined) {
+                warning('The environment was not written to Envoyer.');
+
+                return false;
+            }
+
             $this->state->markCompleted(Vm06SiteState::STEP_ENVOYER_ENV_SET);
             $this->line('✓ Environment variables set in Envoyer');
 
@@ -752,7 +773,7 @@ final class NetttVm06NewSiteCommand extends Command
 
         $skipPrefixes = [
             'DEBUGBAR_', 'TELESCOPE_', 'IGNITION_', 'VITE_', 'MIX_',
-            'ENVOYER_API_TOKEN', 'HERD_', 'REVERB_',
+            'ENVOYER_API_TOKEN', McpKey::ENVIRONMENT_VARIABLE, 'HERD_', 'REVERB_',
         ];
 
         $skipKeys = [
@@ -956,10 +977,14 @@ final class NetttVm06NewSiteCommand extends Command
     /**
      * A deployment started by an earlier run (or by 1.79.0, which did not
      * store the deployment id) is picked up again instead of starting another.
+     * That includes a start that got no clear answer: anything newer than the
+     * deployment from before that start is the one it started.
      */
     private function resumedFirstDeployment(EnvoyerService $envoyer, int $projectId): ?array
     {
-        if (! $this->state->isCompleted(Vm06SiteState::STEP_FIRST_DEPLOYMENT_STARTED)) {
+        $previousId = $this->state->get('deployment_id_before_first');
+
+        if (! $this->state->isCompleted(Vm06SiteState::STEP_FIRST_DEPLOYMENT_STARTED) && $previousId === null) {
             return null;
         }
 
@@ -969,7 +994,7 @@ final class NetttVm06NewSiteCommand extends Command
             ? $envoyer->getDeployment($projectId, $deploymentId) + ['id' => $deploymentId]
             : $envoyer->latestDeployment($projectId);
 
-        if ($deployment === null) {
+        if ($deployment === null || (int) $deployment['id'] <= (int) $previousId) {
             return null;
         }
 
@@ -984,6 +1009,8 @@ final class NetttVm06NewSiteCommand extends Command
         info("Starting deployment of branch {$branch}...");
 
         $previousId = $envoyer->latestDeployment($projectId)['id'] ?? null;
+        $this->state->set('deployment_id_before_first', (int) $previousId);
+        $this->state->set('first_deployment_id', null);
         $response = $envoyer->deploy($projectId, $branch);
         $this->state->markCompleted(Vm06SiteState::STEP_FIRST_DEPLOYMENT_STARTED);
 
