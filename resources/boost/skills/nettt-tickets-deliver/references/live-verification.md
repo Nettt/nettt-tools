@@ -8,7 +8,7 @@ Follow the section for the server from step 2 of the skill: **vm06** (Envoyer) o
 
 ### 1. Envoyer finished on the release commit
 
-Poll until the latest deployment is `finished` and its commit is the merge commit of the release on `main`. With the Nettt MCP: `envoyer-list-projects-tool` (`deployment_path: /srv/www/sites/<REMOTE_SITE_FOLDER>`) for the project id, `envoyer-get-project-tool` (`section: deployments`) for the latest deployment, `envoyer-wait-for-deployment-tool` until `has_ended`. Without the MCP in this session, the package does the same with the personal key from the keychain (`php artisan nettt:mcp-test` checks it, `nettt:mcp-key` stores it):
+Poll until the latest deployment is `finished` and its commit is the merge commit of the release on `main`. With the Nettt MCP: `envoyer-list-projects-tool` (`deployment_path: /srv/www/sites/<REMOTE_SITE_FOLDER>`) for the project id, `envoyer-get-project-tool` (`section: deployments`) for the latest deployment, `envoyer-wait-for-deployment-tool` until `has_ended`. Without the MCP in this session, the package does the same with the login of this Mac (`php artisan nettt:mcp-test` checks it, `php artisan nettt:mcp-login` logs in through the browser):
 
 ```bash
 php artisan tinker --execute='

@@ -177,16 +177,20 @@ NETTT_ERROR_REPORTER_HTTP_EXCEPTIONS=false
 
 ### Access to Envoyer
 
-The vm06 site management commands (new site, change domain) reach Envoyer through the Nettt MCP with your personal key. The key lives once per Mac in the macOS keychain, never in a project:
+The vm06 site management commands (new site, change domain) reach Envoyer through the Nettt MCP. Log in once per Mac; after that it works in every project:
 
-1. Ask an admin for a key with scope `envoyer`. The admin makes it on the MCP server with `php artisan mcp:token {email} "nettt-tools" --scope=envoyer --plain`.
-2. Store it, with hidden input: `php artisan nettt:mcp-key`. The command tests the key right away.
-3. Check it again at any time: `php artisan nettt:mcp-test`.
-4. Remove `ENVOYER_API_TOKEN` from the `.env` of your projects.
+```bash
+php artisan nettt:mcp-login
+```
 
-The environment variable `NETTT_MCP_KEY` in your shell overrides the keychain. In a project's `.env` it is ignored.
+Your browser opens. Log in with your Tickets account and click *Geef deze Mac toegang tot Envoyer*. There is nothing to copy: the command receives the access by itself, keeps it in the macOS keychain and renews it when needed. After 90 days without use you log in again.
 
-Without a personal key the commands still use `ENVOYER_API_TOKEN` from `.env` for now, with a notice. That route will be removed.
+- `php artisan nettt:mcp-test` shows who this Mac is logged in as and whether Envoyer can be reached.
+- `php artisan nettt:mcp-logout` ends the access of this Mac.
+- Not logged in yet? The vm06 commands offer the login right there. A run without prompts (`--force`, `--no-interaction`) stops with the command to run, before anything changes.
+- Remove `ENVOYER_API_TOKEN` from the `.env` of your projects once you are logged in. On a Mac that is not logged in the commands still use it for now, with a notice. That route will be removed.
+
+Only for a machine without a browser: an admin makes a key on the MCP server with `php artisan mcp:token {email} "name of the machine" --scope=envoyer --plain`, and you set it as `NETTT_MCP_KEY` in the shell of that machine. In a project's `.env` it is ignored.
 
 Before the environment of a site in Envoyer changes, the command shows the names of the keys that are added, changed or removed and asks for approval. A run without prompts stops when `APP_KEY` would change or keys would disappear. When Envoyer gives no clear answer, nothing is repeated: look in Envoyer first, then run the command again.
 

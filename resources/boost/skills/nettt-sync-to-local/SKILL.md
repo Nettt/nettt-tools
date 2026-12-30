@@ -77,7 +77,7 @@ Before syncing, make sure the project **root `.env`** contains this. If it is mi
 
 - `REMOTE_SITE_FOLDER=` — the site's folder/slug under `/srv/www/sites` on vm06 (this is what the sync uses to locate the remote `.env`, database name and shared paths).
 
-A sync needs no access to Envoyer. Never ask for `ENVOYER_API_TOKEN` or add it to a `.env`: Envoyer goes through the Nettt MCP with a personal key from the keychain.
+A sync needs no access to Envoyer. Never ask for `ENVOYER_API_TOKEN` or add it to a `.env`: Envoyer goes through the Nettt MCP, with one login per Mac (`php artisan nettt:mcp-login`).
 
 Then confirm the server is reachable, e.g.:
 

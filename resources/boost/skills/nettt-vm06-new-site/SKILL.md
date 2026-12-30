@@ -32,7 +32,7 @@ If `{domain}` or `{slug}` is missing, stop and ask for it. Don't run Artisan, SS
 ## Checks before running
 
 1. Local environment only: `grep '^APP_ENV=' .env` must not be `production` or `staging`.
-2. `php artisan nettt:mcp-test` must succeed: it checks the personal key for the Nettt MCP, through which the command reaches Envoyer. No key yet: an admin makes one with scope `envoyer`, and the user stores it once per Mac with `php artisan nettt:mcp-key` in their own terminal. Never ask for the key in the chat and never put it in a `.env`. Without a personal key an existing `ENVOYER_API_TOKEN` in `.env` still works for now.
+2. `php artisan nettt:mcp-test` must succeed: it shows who this Mac is logged in as at the Nettt MCP, through which the command reaches Envoyer. Not logged in: run `php artisan nettt:mcp-login`. The browser opens and the user logs in and clicks there; it is needed once per Mac and there is nothing to copy. Never ask for a key or token in the chat and never put one in a `.env`. On a Mac that is not logged in an existing `ENVOYER_API_TOKEN` in `.env` still works for now.
 3. DNS: **every** hostname (canonical, the apex redirect and all aliases) must point to vm06. The command checks this and stops if one does not.
 4. Repository: `git remote get-url origin` tells the git provider. GitHub (`github.com`) and Bitbucket (`bitbucket.org`, `ssh.bitbucket.org`) both work. Envoyer must be connected to that provider (Envoyer > Account > Source Control) with access to the repository; for GitHub that includes access to the `Nettt` organisation.
 

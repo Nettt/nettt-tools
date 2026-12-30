@@ -25,7 +25,7 @@ Do this on the staging domain, before the switch, so the go-live never depends o
 
 1. Run `nettt-prepare`: git, Composer (this also brings the latest `nettt/nettt-tools` and republishes its scripts and skills), npm build and the content from the server, so the local project matches what goes live.
 2. Commit via `nettt-commit` and release via `nettt-release` (develop to main). Push-to-deploy starts an Envoyer deploy; when it does not, start one with `envoyer-start-deployment-tool` of the Nettt MCP. Call it once: when the answer is unclear, look at the deployments first.
-3. Wait for the deploy and check it. It must be `finished`, and every process too. With the Nettt MCP: `envoyer-list-projects-tool` (`deployment_path: /srv/www/sites/{staging}`), `envoyer-get-project-tool` (`section: deployments`) and `envoyer-wait-for-deployment-tool` until `has_ended`. Without the MCP in this session, the package does the same with the personal key:
+3. Wait for the deploy and check it. It must be `finished`, and every process too. With the Nettt MCP: `envoyer-list-projects-tool` (`deployment_path: /srv/www/sites/{staging}`), `envoyer-get-project-tool` (`section: deployments`) and `envoyer-wait-for-deployment-tool` until `has_ended`. Without the MCP in this session, the package does the same with the login of this Mac:
 
    ```bash
    php artisan tinker --execute='
@@ -38,7 +38,7 @@ Do this on the staging domain, before the switch, so the go-live never depends o
    ```
 
    A failed deploy blocks the launch: show the failing process and fix it first. A deploy that fails on "nettt/nettt-tools is outdated" means the project still runs a nettt-tools version from before 2026-11-05: step 1 fixes that.
-4. `php artisan nettt:mcp-test` must succeed: it checks the personal key for the Nettt MCP, through which the command reaches Envoyer. No key yet: an admin makes one with scope `envoyer`, and the user stores it once per Mac with `php artisan nettt:mcp-key` in their own terminal. Never ask for the key in the chat and never put it in a `.env`. Without a personal key an existing `ENVOYER_API_TOKEN` in `.env` still works for now. Without any access Envoyer is skipped.
+4. `php artisan nettt:mcp-test` must succeed: it shows who this Mac is logged in as at the Nettt MCP, through which the command reaches Envoyer. Not logged in: run `php artisan nettt:mcp-login`. The browser opens and the user logs in and clicks there; it is needed once per Mac and there is nothing to copy. Never ask for a key or token in the chat and never put one in a `.env`. On a Mac that is not logged in an existing `ENVOYER_API_TOKEN` in `.env` still works for now. Without any access the command stops before it changes anything.
 5. DNS: `dig +short A {domain}` and `dig +short A www.{domain}`, also `@8.8.8.8` and `@1.1.1.1`. Both must return the vm06 IPv4 (`78.41.77.212`). An `AAAA` record that points elsewhere breaks the certificate request: report it and stop. Do not touch MX/SPF, those belong to whoever manages the mail.
 
 ## 2. Content scan on staging (Statamic)
