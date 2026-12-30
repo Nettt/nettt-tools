@@ -102,8 +102,10 @@ return [
     | Envoyer Configuration
     |--------------------------------------------------------------------------
     |
-    | Configure the Envoyer API connection for automated project setup
-    | and domain management.
+    | Envoyer is reached through the Nettt MCP with a personal key from the
+    | macOS keychain: store it once per Mac with `php artisan nettt:mcp-key`.
+    | The token below is the old route, only used without a personal key, and
+    | will be removed. Do not add it to new projects.
     |
     */
     'envoyer' => [

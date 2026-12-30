@@ -11,11 +11,12 @@ src/
   Commands/          # Artisan commands (NetttInstallCommand, NetttStartCommand, NetttUpdateCommand)
   Http/Middleware/   # RejectPhpUploads, IgnorePartialValidationHeader (attached per request by RequestGuards)
   Enums/             # Environment, ProjectTyperoll
-  Services/          # ProjectDetector, DeploymentService, SyncService, SkillsPublisher
+  Services/          # ProjectDetector, DeploymentService, SyncService, SkillsPublisher, EnvoyerService, McpClient
   Strategies/
     Install/         # InstallStrategy interface + Statamic/Laravel implementations
     Sync/            # SyncStrategy interface + SelfHostedSyncStrategy
-  Support/           # RemoteConnection, SharedPaths, ErrorPayload, ComposerScripts, Vm06Hostnames, Vm06NginxConfig, NginxServerBlock, EnvFile, ReleaseStacheCache, RequestGuards, PhpUploadScanner
+    Envoyer/         # EnvoyerRoute interface + McpEnvoyerRoute, DirectEnvoyerRoute (temporary)
+  Support/           # RemoteConnection, SharedPaths, ErrorPayload, ComposerScripts, Vm06Hostnames, Vm06NginxConfig, NginxServerBlock, EnvFile, ReleaseStacheCache, RequestGuards, PhpUploadScanner, McpKey, EnvironmentChange, EnvironmentApproval, Vm06EnvoyerSetup
   NetttToolsServiceProvider.php
 tests/
   Feature/           # Command tests
@@ -35,7 +36,8 @@ tests/
 
 ## External APIs
 
-- **Envoyer API docs:** <https://envoyer.io/api-documentation> — consult this when adding/changing endpoints in `src/Services/EnvoyerService.php`. Key endpoints already used: project CRUD, server CRUD, environment GET/PUT (note: `GET /projects/{id}/environment` takes a JSON body `{"key":"..."}`), deployment hooks, deployments. Always verify the endpoint and payload shape against this URL before assuming.
+- **Envoyer** goes through the Nettt MCP, see *Envoyer through the Nettt MCP*. A new Envoyer action is a tool in the `mcp` repository first.
+- **Envoyer API docs** (only for the temporary `DirectEnvoyerRoute`): <https://envoyer.io/api-documentation>. Key endpoints already used: project CRUD, server CRUD, environment GET/PUT (note: `GET /projects/{id}/environment` takes a JSON body `{"key":"..."}`), deployment hooks, deployments. Always verify the endpoint and payload shape against this URL before assuming.
 
 ## Commands
 
@@ -43,8 +45,10 @@ tests/
 - `nettt:start` - Interactive menu for local dev and production tasks. The local menu also exposes vm06 site management (new site / change domain).
 - `nettt:update` - Post-update hook (triggered by `composer update`). Runs `boost:update` unless already in `post-update-cmd`.
 - `nettt:pull {what=all}` - Direct, non-interactive pull of production data to local (no menu, no confirmation; stops only on errors). `what` is positional: `all` (type-appropriate default — Laravel: database + files, Statamic: content + files), `database`, `content`, or `files`. Wraps `SyncService::pullDirect()`; the interactive equivalent is the `nettt:start` → "Pull content/database from production" menu.
+- `nettt:mcp-key` - Store the personal key for the Nettt MCP in the macOS keychain (hidden input), once per Mac, then test it.
+- `nettt:mcp-test` - Check read-only whether the personal key reaches Envoyer. Never shows the key.
 - `nettt:vm06-new-site {domain} {slug} {--alias=*} {--provider=}` - Create a new site on vm06 with Envoyer. Hostnames follow the vm06 hostname rule (see *vm06 Hostnames & nginx*). Works with GitHub and Bitbucket: the provider (`GitProvider` enum, values are the Envoyer provider keys) is detected from the `origin` remote, `--provider=github|bitbucket` overrides it, and without a recognisable remote the command asks. `EnvoyerService::createProject()` defaults to Bitbucket for backwards compatibility; the command always passes the provider explicitly. Also reachable via the `nettt:start` menu. After push-to-deploy it starts the first deployment and polls Envoyer until it is `finished` (20 min timeout); the optional content push runs only after that, never during the deployment (the deploy hook replaces `<site>/public` with a symlink, which deleted content pushed earlier). A failed or timed-out deployment stops the command without pushing. Resumable: progress is persisted to `.nettt-vm06-state.json` in the project root and the file is deleted on full success. Re-run the same command to resume after a crash. `--force-reset` discards stored state.
-- `nettt:vm06-change-domain {old_domain} {new_domain} {--alias=*} {--force} {--envoyer-key=}` - Change the domain of an existing vm06 project. Hostnames follow the vm06 hostname rule; the nginx config is rebuilt from the current one. Right after the server switch it sets `APP_URL`/`REMOTE_SITE_FOLDER` in the server `.env` and rebuilds the caches of the live release, so the site works before the Envoyer deploy. `--force` skips the confirmations and `--envoyer-key` the encryption-key prompt, for non-interactive (agent) runs. Also reachable via the `nettt:start` menu. Resumable via `.nettt-vm06-domain-change-state.json` (same `--force-reset` flag).
+- `nettt:vm06-change-domain {old_domain} {new_domain} {--alias=*} {--force} {--envoyer-key=}` - Change the domain of an existing vm06 project. Hostnames follow the vm06 hostname rule; the nginx config is rebuilt from the current one. Right after the server switch it sets `APP_URL`/`REMOTE_SITE_FOLDER` in the server `.env` and rebuilds the caches of the live release, so the site works before the Envoyer deploy. `--force` skips the confirmations and `--envoyer-key` the encryption-key prompt, for non-interactive (agent) runs; such a run stops when the Envoyer environment would get another `APP_KEY` or lose keys. Also reachable via the `nettt:start` menu. Resumable via `.nettt-vm06-domain-change-state.json` (same `--force-reset` flag).
 - `nettt:vm06-repair-hostnames {site?} {--all} {--alias=*} {--redirect=*} {--dry-run} {--force}` - Rebuild existing nginx configs on vm06 to the hostname rule (http → https, apex → www, aliases without www) and add the cross-origin asset locations (`Access-Control-Allow-Origin: *` on `/build/assets/`, fonts and SVGs, needed for proxies such as Google Translate) when the application block has no `Access-Control-Allow-Origin` yet, plus `try_files $uri /index.php?$query_string;` in `location = /robots.txt` / `/favicon.ico` when missing (without it the robots route answered with status 404). Keeps the https application block, regenerates http/redirect blocks, keeps the role of extra hostnames (served → alias, redirect-only → redirect) unless overridden, checks the certificate covers every name, installs via `replace-nginx-conf.sh` (backup + `nginx -t` + rollback) and verifies every hostname live afterwards.
 - `nettt:vm06-publish-scripts` - Upload the five bundled vm06 site-management scripts (`addsite.sh`, `change-domain.sh`, `removesite.sh`, `create-db.sh`, `replace-nginx-conf.sh`) from `resources/vm06/` to `/home/nettt/` on vm06. SCPs over SSH as user `nettt`, then `sudo chown nettt:nettt` + `chmod 755` per file so the artisan commands (`nettt:vm06-new-site`, `nettt:vm06-change-domain`) execute the latest version. Supports `--dry-run` to preview without uploading.
 
@@ -152,6 +156,33 @@ Reporting*). User-facing docs live in the README; the design rationale lives her
 - **Every reporter path is fully `try/catch`-wrapped and never rethrows.** A failing
   or unreachable endpoint must never break the request or shutdown — it degrades to a
   local log line.
+
+## Envoyer through the Nettt MCP
+
+`EnvoyerService` is the only door to Envoyer for commands and skills. It picks one of two routes in `src/Strategies/Envoyer/`:
+
+- `McpEnvoyerRoute`: with a personal key. `McpClient` posts to `https://mcp.n3ttt.nl/api/v1/tools/envoyer-*-tool`; the MCP holds the only Envoyer key. Contract: `documentation/envoyer/README.md` in the `mcp` repository.
+- `DirectEnvoyerRoute`: the old way with `ENVOYER_API_TOKEN`, only when there is no personal key. Temporary.
+
+Rules:
+
+- The personal key (`McpKey`) lives in the macOS login keychain (service `nettt-tools-mcp`), stored with `nettt:mcp-key` and checked with `nettt:mcp-test`. `NETTT_MCP_KEY` in the shell overrides it; in a project's `.env` it is ignored on purpose. The key goes to `security -i` over stdin, never as a process argument, and is never printed. The MCP address is hardcoded, so a project cannot send the key elsewhere.
+- A locked keychain is an error, not "no key". With a personal key there is no fallback to the old token: after a failure that could carry out a write twice.
+- A write is never repeated. Without a clear answer `EnvoyerApiException::unknownOutcome()` tells the user to look first. `nettt:vm06-new-site` stores the last deployment id before it starts one, so a re-run picks up a deployment whose start got no clear answer.
+- An environment write takes two calls at the MCP. `EnvironmentApproval` shows the key names and warnings in between and asks; without a terminal or with `--force` it goes ahead, except for a changed `APP_KEY` or removed keys. A script that calls `EnvoyerService` without an approval callback gets the same refusal.
+- Change single keys with `EnvoyerService::setEnvironmentValues()`, which reads no values. Use `updateEnvironment()` only for a complete file.
+- Tests use `tests/Support/FakeMcp.php`; `TestCase` points `McpKey` at a keychain item that does not exist, so a test never sees a real key.
+
+### Removing the old route
+
+When everyone has a personal key:
+
+1. Delete `src/Strategies/Envoyer/DirectEnvoyerRoute.php` and `tests/Unit/Strategies/DirectEnvoyerRouteTest.php`.
+2. In `EnvoyerService`: drop `$legacyToken`, `usesLegacyToken()`, `LEGACY_NOTICE` and the `DirectEnvoyerRoute` line in `findRoute()`. In `EnvoyerRoute` and `McpEnvoyerRoute`: drop the `$serverIds` argument of `setEnvironmentValues()`, only the old route needs it.
+3. Remove the two `usesLegacyToken()` notices in the vm06 commands, the token hint in `NetttMcpTestCommand`, `legacyToken` in the service provider and `envoyer.token` in `config/nettt-tools.php`.
+4. Rewrite the tests that set `nettt-tools.envoyer.token` and fake `envoyer.io` (`NetttVm06NewSiteCommandTest`, `NetttVm06ChangeDomainCommandTest`, `EnvoyerServiceTest`, `NetttMcpKeyCommandTest`) to `FakeMcp`.
+5. Keep `ENVOYER_API_TOKEN` in the `$skipPrefixes` of `buildProductionEnv()`: old `.env` files may still have it.
+6. Remove the mentions in README, AGENTS.md, CLAUDE.md and the skills (`git grep ENVOYER_API_TOKEN`), and revoke the old key in Envoyer once the MCP has its own.
 
 ## vm06 Hostnames & nginx
 

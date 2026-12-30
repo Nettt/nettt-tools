@@ -32,7 +32,7 @@ If `{domain}` or `{slug}` is missing, stop and ask for it. Don't run Artisan, SS
 ## Checks before running
 
 1. Local environment only: `grep '^APP_ENV=' .env` must not be `production` or `staging`.
-2. `grep '^ENVOYER_API_TOKEN=' .env` must be set. If not, tell the user to create a token at https://envoyer.io/user/api.
+2. `php artisan nettt:mcp-test` must succeed: it checks the personal key for the Nettt MCP, through which the command reaches Envoyer. No key yet: an admin makes one with scope `envoyer`, and the user stores it once per Mac with `php artisan nettt:mcp-key` in their own terminal. Never ask for the key in the chat and never put it in a `.env`. Without a personal key an existing `ENVOYER_API_TOKEN` in `.env` still works for now.
 3. DNS: **every** hostname (canonical, the apex redirect and all aliases) must point to vm06. The command checks this and stops if one does not.
 4. Repository: `git remote get-url origin` tells the git provider. GitHub (`github.com`) and Bitbucket (`bitbucket.org`, `ssh.bitbucket.org`) both work. Envoyer must be connected to that provider (Envoyer > Account > Source Control) with access to the repository; for GitHub that includes access to the `Nettt` organisation.
 
@@ -49,7 +49,7 @@ php artisan nettt:vm06-new-site {domain} {slug} --dry-run
 php artisan nettt:vm06-new-site craithlab.com craithlab --alias=store.craithlab.com --alias=qr.craithlab.com --dry-run
 ```
 
-Show the hostname overview to the user, then run the same command without `--dry-run`. The command asks for the repository (and the provider when the remote does not tell), branch, project type, database and Envoyer encryption key.
+Show the hostname overview to the user, then run the same command without `--dry-run`. The command asks for the repository (and the provider when the remote does not tell), branch, project type, database and Envoyer encryption key. Before the environment in Envoyer changes, the command shows the names of the keys that are added, changed or removed, with any warning. The user approves that; do not approve a change of `APP_KEY` or removed keys for them.
 
 ## First deployment and content push
 
@@ -61,7 +61,7 @@ After push-to-deploy the command starts the first deployment and **waits until E
 
 ## On failure
 
-Show the output verbatim and stop. The command is resumable: its progress lives in `.nettt-vm06-state.json`, so running the same command again continues where it stopped. Don't delete that file unless the user asks (`--force-reset`).
+Show the output verbatim and stop. The command is resumable: its progress lives in `.nettt-vm06-state.json`, so running the same command again continues where it stopped. When it says that it is not certain whether something was carried out, look in Envoyer first (`envoyer-get-project-tool` of the Nettt MCP, `section: deployments`, `servers` or `hooks`) and only then run it again. Don't delete that file unless the user asks (`--force-reset`).
 
 ## Keeping this skill up to date
 

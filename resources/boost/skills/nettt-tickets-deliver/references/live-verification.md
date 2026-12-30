@@ -8,7 +8,7 @@ Follow the section for the server from step 2 of the skill: **vm06** (Envoyer) o
 
 ### 1. Envoyer finished on the release commit
 
-`ENVOYER_API_TOKEN` must be in the local `.env`. Poll until the latest deployment is `finished` and its commit is the merge commit of the release on `main`:
+Poll until the latest deployment is `finished` and its commit is the merge commit of the release on `main`. With the Nettt MCP: `envoyer-list-projects-tool` (`deployment_path: /srv/www/sites/<REMOTE_SITE_FOLDER>`) for the project id, `envoyer-get-project-tool` (`section: deployments`) for the latest deployment, `envoyer-wait-for-deployment-tool` until `has_ended`. Without the MCP in this session, the package does the same with the personal key from the keychain (`php artisan nettt:mcp-test` checks it, `nettt:mcp-key` stores it):
 
 ```bash
 php artisan tinker --execute='
@@ -22,7 +22,7 @@ foreach ($d["processes"] as $x) echo $x["name"]." => ".$x["status"].PHP_EOL;'
 
 Compare with `git rev-parse main`. Still running: wait a minute and check again. Failed: show the failing process to the user and stop; the round is not done.
 
-No deployment started (push-to-deploy off): ask the user, then start one with `EnvoyerService::deploy()`.
+No deployment started (push-to-deploy off): ask the user, then start one with `envoyer-start-deployment-tool`. Call it once: when the answer is unclear, look at the deployments first.
 
 ### 2. The new release is active on vm06
 

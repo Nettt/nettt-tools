@@ -168,10 +168,6 @@ NETTT_PROJECT_TYPE=statamic  # or 'laravel'
 NETTT_MAIN_BRANCH=main
 NETTT_DEVELOP_BRANCH=develop
 
-# Required for vm06 site management (available as menu items in `nettt:start`,
-# or directly via `nettt:vm06-new-site` / `nettt:vm06-change-domain`)
-ENVOYER_API_TOKEN=your-envoyer-api-token
-
 # Optional: error reporter (defaults shown)
 NETTT_ERROR_REPORTER_ENABLED=true
 NETTT_ERROR_REPORTER_LOCAL_ENABLED=false
@@ -179,7 +175,20 @@ NETTT_ERROR_REPORTER_FATAL_HANDLER=true
 NETTT_ERROR_REPORTER_HTTP_EXCEPTIONS=false
 ```
 
-The Envoyer API token is required for the vm06 site management commands (new site, change domain). Generate one in Envoyer under *Account → API*.
+### Access to Envoyer
+
+The vm06 site management commands (new site, change domain) reach Envoyer through the Nettt MCP with your personal key. The key lives once per Mac in the macOS keychain, never in a project:
+
+1. Ask an admin for a key with scope `envoyer`. The admin makes it on the MCP server with `php artisan mcp:token {email} "nettt-tools" --scope=envoyer --plain`.
+2. Store it, with hidden input: `php artisan nettt:mcp-key`. The command tests the key right away.
+3. Check it again at any time: `php artisan nettt:mcp-test`.
+4. Remove `ENVOYER_API_TOKEN` from the `.env` of your projects.
+
+The environment variable `NETTT_MCP_KEY` in your shell overrides the keychain. In a project's `.env` it is ignored.
+
+Without a personal key the commands still use `ENVOYER_API_TOKEN` from `.env` for now, with a notice. That route will be removed.
+
+Before the environment of a site in Envoyer changes, the command shows the names of the keys that are added, changed or removed and asks for approval. A run without prompts stops when `APP_KEY` would change or keys would disappear. When Envoyer gives no clear answer, nothing is repeated: look in Envoyer first, then run the command again.
 
 `nettt:vm06-new-site` works with GitHub and Bitbucket repositories. It detects the provider from the project's `origin` remote (`github.com` or `bitbucket.org`), pre-fills the repository as `owner/name` and creates the Envoyer project on that provider; `--provider=github|bitbucket` overrides the detection. Envoyer must be connected to the provider under *Account → Source Control* and have access to the repository (for GitHub: to the organisation that owns it), otherwise creating the project or registering the push-to-deploy webhook fails.
 
