@@ -14,6 +14,7 @@ use Laravel\Prompts\Prompt;
 use Nettt\NetttTools\Commands\NetttVm06NewSiteCommand;
 use Nettt\NetttTools\Enums\GitProvider;
 use Nettt\NetttTools\Support\Vm06SiteState;
+use Nettt\NetttTools\Tests\Support\FakeLogin;
 use Nettt\NetttTools\Tests\Support\FakeMcp;
 
 it('registers the nettt:vm06-new-site command', function () {
@@ -69,6 +70,7 @@ function fakeNewSiteDryRun(string $remote): void
         ]]),
     ]);
 
+    withoutLogin();
     Process::fake([
         '*remote.origin.url*' => Process::result($remote),
         '*echo ok*' => Process::result('ok'),
@@ -424,12 +426,40 @@ it('refuses to push when the deployment did not create the shared folder', funct
     expect(array_filter($events, fn (string $event) => str_starts_with($event, 'push:')))->toBe([]);
 });
 
-it('stops without a personal key and without the old token', function () {
+it('stops with the command to run when this mac is not logged in and nobody can be asked', function () {
     config()->set('nettt-tools.envoyer.token', null);
-    Process::fake(['*' => Process::result(exitCode: 44)]);
+    $login = FakeLogin::start();
+
+    runNewSiteDryRun(['--no-interaction' => true])
+        ->expectsOutputToContain('php artisan nettt:mcp-login')
+        ->assertFailed();
+
+    expect($login->events)->toBe([]);
+});
+
+it('stops when the login is declined or cancelled', function (string $answer, array $events) {
+    config()->set('nettt-tools.envoyer.token', null);
+    $login = FakeLogin::start()->browserSends(fn (array $page): array => ["/callback?error=access_denied&state={$page['state']}"]);
 
     runNewSiteDryRun()
-        ->expectsOutputToContain('php artisan nettt:mcp-key')
+        ->expectsConfirmation('Log in now? Your browser opens.', $answer)
+        ->assertFailed();
+
+    expect($login->events)->toBe($events);
+})->with([
+    'declined' => ['no', []],
+    'cancelled in the browser' => ['yes', ['open']],
+]);
+
+it('offers a new login when the old one is refused, never the old token', function () {
+    config()->set('nettt-tools.envoyer.token', 'test-token');
+    $login = FakeLogin::start()->loggedIn(expiresIn: 30);
+    $login->revokeEverything();
+
+    runNewSiteDryRun()
+        ->expectsOutputToContain('It has expired or was revoked')
+        ->doesntExpectOutputToContain('That route will disappear')
+        ->expectsConfirmation('Log in now? Your browser opens.', 'no')
         ->assertFailed();
 });
 
@@ -474,7 +504,7 @@ it('sets up a complete new site through the mcp', function () {
     ]);
     File::put($this->basePath.'/.env', "APP_KEY=base64:x\nNETTT_MCP_KEY=nmt_wrongplace\nENVOYER_API_TOKEN=old\n");
     $events = [];
-    Process::fake(['*find-generic-password*' => Process::result(FakeMcp::KEY)]);
+    Process::fake(['*find-generic-password*' => Process::result('9999999999:access-1:refresh-1')]);
     fakeVm06ForContentPush($events);
     $mcp = FakeMcp::start([
         'list-projects' => [['projects' => []]],

@@ -30,7 +30,7 @@ If either domain is missing, stop and ask for it.
 ## Checks before running
 
 1. Local environment only (`APP_ENV` not `production` or `staging`).
-2. `php artisan nettt:mcp-test` must succeed: it checks the personal key for the Nettt MCP, through which the command reaches Envoyer. No key yet: an admin makes one with scope `envoyer`, and the user stores it once per Mac with `php artisan nettt:mcp-key` in their own terminal. Never ask for the key in the chat and never put it in a `.env`. Without a personal key an existing `ENVOYER_API_TOKEN` in `.env` still works for now. Without any access Envoyer is skipped and the user has to update it manually.
+2. `php artisan nettt:mcp-test` must succeed: it shows who this Mac is logged in as at the Nettt MCP, through which the command reaches Envoyer. Not logged in: run `php artisan nettt:mcp-login`. The browser opens and the user logs in and clicks there; it is needed once per Mac and there is nothing to copy. Never ask for a key or token in the chat and never put one in a `.env`. On a Mac that is not logged in an existing `ENVOYER_API_TOKEN` in `.env` still works for now. Without any access the command stops before it changes anything.
 3. DNS of **every** new hostname points to vm06. The command checks all of them and stops otherwise.
 
 ## Run

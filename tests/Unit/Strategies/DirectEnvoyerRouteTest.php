@@ -9,10 +9,12 @@ use Nettt\NetttTools\Enums\EnvironmentWriteResult;
 use Nettt\NetttTools\Enums\GitProvider;
 use Nettt\NetttTools\Exceptions\EnvoyerApiException;
 use Nettt\NetttTools\Services\EnvoyerService;
-use Nettt\NetttTools\Support\McpKey;
+use Nettt\NetttTools\Services\McpClient;
+use Nettt\NetttTools\Services\McpLogin;
 
 beforeEach(function () {
-    $this->service = new EnvoyerService(new McpKey('nettt-tools-tests-no-such-item'), legacyToken: 'test-token');
+    withoutLogin();
+    $this->service = new EnvoyerService(app(McpLogin::class), app(McpClient::class), legacyToken: 'test-token');
 });
 
 it('lists projects', function () {

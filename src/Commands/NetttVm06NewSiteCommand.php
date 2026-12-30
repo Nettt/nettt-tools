@@ -20,6 +20,7 @@ use Nettt\NetttTools\Strategies\Sync\SyncStrategy;
 use Nettt\NetttTools\Support\DevelopmentMail;
 use Nettt\NetttTools\Support\EnvFile;
 use Nettt\NetttTools\Support\EnvironmentApproval;
+use Nettt\NetttTools\Support\EnvoyerAccess;
 use Nettt\NetttTools\Support\McpKey;
 use Nettt\NetttTools\Support\RemoteConnection;
 use Nettt\NetttTools\Support\SharedPaths;
@@ -102,20 +103,8 @@ final class NetttVm06NewSiteCommand extends Command
             }
         }
 
-        try {
-            if (! $envoyer->isConfigured()) {
-                error(EnvoyerService::NO_ACCESS);
-
-                return self::FAILURE;
-            }
-        } catch (EnvoyerApiException $e) {
-            error($e->getMessage());
-
+        if (! (new EnvoyerAccess($this, EnvironmentApproval::canAsk($this->input->isInteractive())))->ensure($envoyer)) {
             return self::FAILURE;
-        }
-
-        if ($envoyer->usesLegacyToken()) {
-            warning(EnvoyerService::LEGACY_NOTICE);
         }
 
         if ($this->option('force-reset') && ! $this->dryRun) {

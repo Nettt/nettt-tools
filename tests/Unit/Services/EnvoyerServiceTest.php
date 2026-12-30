@@ -6,7 +6,7 @@ use Illuminate\Support\Facades\Process;
 use Nettt\NetttTools\Exceptions\EnvoyerApiException;
 use Nettt\NetttTools\Services\EnvoyerService;
 
-it('uses the old token only without a personal key', function () {
+it('uses the old token only without a login', function () {
     Process::fake(['*' => Process::result(exitCode: 44)]);
     config()->set('nettt-tools.envoyer.token', 'old-token');
 
@@ -14,12 +14,12 @@ it('uses the old token only without a personal key', function () {
         ->and(app(EnvoyerService::class)->usesLegacyToken())->toBeTrue();
 });
 
-it('explains how to get access without a key and a token', function () {
+it('explains how to get access without a login and a token', function () {
     Process::fake(['*' => Process::result(exitCode: 44)]);
     config()->set('nettt-tools.envoyer.token', null);
 
     expect(app(EnvoyerService::class)->isConfigured())->toBeFalse()
-        ->and(fn () => app(EnvoyerService::class)->listProjects())->toThrow(EnvoyerApiException::class, 'nettt:mcp-key');
+        ->and(fn () => app(EnvoyerService::class)->listProjects())->toThrow(EnvoyerApiException::class, 'nettt:mcp-login');
 });
 
 it('does not fall back to the old token when the keychain is locked', function () {
@@ -27,7 +27,7 @@ it('does not fall back to the old token when the keychain is locked', function (
     config()->set('nettt-tools.envoyer.token', 'old-token');
 
     app(EnvoyerService::class)->listProjects();
-})->throws(EnvoyerApiException::class, 'did not release the personal MCP key');
+})->throws(EnvoyerApiException::class, 'the macOS keychain refused it');
 
 it('strips a trailing .git from the repository name', function (string $input, string $expected) {
     expect(EnvoyerService::normalizeRepository($input))->toBe($expected);

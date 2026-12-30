@@ -18,7 +18,7 @@ function mcpEnvoyer(): EnvoyerService
     return app(EnvoyerService::class);
 }
 
-it('sends the personal key in the header and an empty object without arguments', function () {
+it('sends the key of the shell in the header and an empty object without arguments', function () {
     FakeMcp::start(['list-projects' => [['projects' => [['id' => 1, 'name' => 'Test']]]]]);
 
     expect(mcpEnvoyer()->listProjects())->toBe([['id' => 1, 'name' => 'Test']]);
@@ -30,7 +30,7 @@ it('sends the personal key in the header and an empty object without arguments',
         && $request->body() === '{}');
 });
 
-it('prefers the personal key over the old token', function () {
+it('prefers the mcp over the old token', function () {
     config()->set('nettt-tools.envoyer.token', 'old-token');
     FakeMcp::start(['list-projects' => [['projects' => []]]]);
 
@@ -358,8 +358,8 @@ it('explains a refused key without showing it', function (int $status, string $e
             ->and($e->getStatusCode())->toBe($status);
     }
 })->with([
-    [401, 'nettt:mcp-key'],
-    [404, 'scope `envoyer`'],
+    [401, 'nettt:mcp-login'],
+    [404, 'not part of Envoyer'],
     [429, 'Wait a minute'],
     [503, 'Try again later'],
 ]);

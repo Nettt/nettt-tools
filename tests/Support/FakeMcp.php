@@ -7,7 +7,7 @@ namespace Nettt\NetttTools\Tests\Support;
 use Closure;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
-use Nettt\NetttTools\Services\McpClient;
+use Nettt\NetttTools\Support\McpHttp;
 use Nettt\NetttTools\Support\McpKey;
 use RuntimeException;
 
@@ -35,9 +35,22 @@ final class FakeMcp
     {
         putenv(McpKey::ENVIRONMENT_VARIABLE.'='.self::KEY);
 
+        return self::startWithoutKey($answers);
+    }
+
+    /**
+     * For a Mac that logs in; see FakeLogin for the login itself.
+     *
+     * @param  array<string, list<array|string|Closure>>  $answers
+     */
+    public static function startWithoutKey(array $answers): self
+    {
         $fake = new self($answers);
         Http::preventStrayRequests();
-        Http::fake([McpClient::BASE_URL.'/*' => $fake->answer(...)]);
+        Http::fake([
+            McpHttp::BASE_URL.'/api/v1/tools/*' => $fake->answer(...),
+            McpHttp::BASE_URL.'/api/v1/me' => Http::response(['email' => 'kevin@example.com', 'name' => 'Kevin (Envoyer)']),
+        ]);
 
         return $fake;
     }

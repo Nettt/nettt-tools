@@ -13,6 +13,7 @@ use Nettt\NetttTools\Services\EnvoyerService;
 use Nettt\NetttTools\Support\DevelopmentMail;
 use Nettt\NetttTools\Support\EnvFile;
 use Nettt\NetttTools\Support\EnvironmentApproval;
+use Nettt\NetttTools\Support\EnvoyerAccess;
 use Nettt\NetttTools\Support\ReleaseStacheCache;
 use Nettt\NetttTools\Support\RemoteConnection;
 use Nettt\NetttTools\Support\Vm06EnvoyerSetup;
@@ -79,6 +80,12 @@ final class NetttVm06ChangeDomainCommand extends Command
             return self::FAILURE;
         }
 
+        $canAsk = ! $this->option('force') && EnvironmentApproval::canAsk($this->input->isInteractive());
+
+        if (! (new EnvoyerAccess($this, $canAsk))->ensure($envoyer)) {
+            return self::FAILURE;
+        }
+
         $oldPath = "/srv/www/sites/{$oldDomain}";
         $newPath = "/srv/www/sites/{$newDomain}";
 
@@ -127,7 +134,13 @@ final class NetttVm06ChangeDomainCommand extends Command
             return self::FAILURE;
         }
 
-        [$envoyerProject, $envoyerServer] = $this->findEnvoyerProject($envoyer, $oldDomain, $oldPath, $newPath);
+        try {
+            [$envoyerProject, $envoyerServer] = $this->findEnvoyerProject($envoyer, $oldDomain, $oldPath, $newPath);
+        } catch (EnvoyerApiException $e) {
+            error($e->getMessage());
+
+            return self::FAILURE;
+        }
 
         $this->newLine();
         $this->line('✓ All pre-flight checks passed');
@@ -408,28 +421,13 @@ final class NetttVm06ChangeDomainCommand extends Command
      * An earlier run may already have moved the deployment path in Envoyer, so a
      * resumed run looks for the new path too.
      *
+     *
      * @return array{0: array|null, 1: array|null}
+     *
+     * @throws EnvoyerApiException when the login is refused
      */
     private function findEnvoyerProject(EnvoyerService $envoyer, string $oldDomain, string $oldPath, string $newPath): array
     {
-        try {
-            if (! $envoyer->isConfigured()) {
-                warning('  '.EnvoyerService::NO_ACCESS);
-                warning('  Skipping Envoyer.');
-
-                return [null, null];
-            }
-        } catch (EnvoyerApiException $e) {
-            warning('  '.$e->getMessage());
-            warning('  Skipping Envoyer.');
-
-            return [null, null];
-        }
-
-        if ($envoyer->usesLegacyToken()) {
-            warning('  '.EnvoyerService::LEGACY_NOTICE);
-        }
-
         info("Searching for Envoyer project for {$oldDomain}...");
 
         try {
@@ -441,6 +439,10 @@ final class NetttVm06ChangeDomainCommand extends Command
                 $project = $envoyer->findProjectByDeploymentPath($sitePath);
             }
         } catch (EnvoyerApiException $e) {
+            if ($e->needsLogin()) {
+                throw $e;
+            }
+
             warning('  Cannot reach Envoyer: '.$e->getMessage());
 
             return [null, null];
