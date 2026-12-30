@@ -15,7 +15,7 @@ function fakeVm06(string $config, string $certificateNames): void
         '*echo ok*' => Process::result('ok'),
         '*sudo test -f*' => Process::result($config),
         '*openssl x509*' => Process::result("X509v3 Subject Alternative Name: \n    {$certificateNames}\n"),
-        '*diff -u*' => Process::result("--- current\n+++ new\n"),
+        "'diff' '-u'*" => Process::result("--- current\n+++ new\n"),
         '*mkdir -p*' => Process::result(''),
         'scp *' => Process::result(''),
         '*replace-nginx-conf.sh*' => Process::result('KLAAR!'),
@@ -47,7 +47,7 @@ it('shows the change on a dry-run without installing anything', function () {
         ->expectsOutputToContain('would change')
         ->assertSuccessful();
 
-    Process::assertNotRan(fn (PendingProcess $process) => str_contains((string) $process->command, 'replace-nginx-conf.sh'));
+    Process::assertNotRan(fn (PendingProcess $process) => str_contains(implode(' ', (array) $process->command), 'replace-nginx-conf.sh'));
 });
 
 it('reports an already compliant site', function () {
@@ -88,10 +88,10 @@ it('applies and verifies the change', function () {
         ->expectsOutputToContain('changed')
         ->assertSuccessful();
 
-    Process::assertRan(fn (PendingProcess $process) => str_contains((string) $process->command, 'replace-nginx-conf.sh')
-        && str_contains((string) $process->command, '/home/nettt/tmp/nettt-vm06/www.nettt.nl.conf'));
-    Process::assertRan(fn (PendingProcess $process) => str_starts_with((string) $process->command, 'scp ')
-        && str_contains((string) $process->command, 'nettt@vm06.nettt.nl:'));
+    Process::assertRan(fn (PendingProcess $process) => str_contains(implode(' ', (array) $process->command), 'replace-nginx-conf.sh')
+        && str_contains(implode(' ', (array) $process->command), '/home/nettt/tmp/nettt-vm06/www.nettt.nl.conf'));
+    Process::assertRan(fn (PendingProcess $process) => str_starts_with(implode(' ', (array) $process->command), 'scp ')
+        && str_contains(implode(' ', (array) $process->command), 'nettt@vm06.nettt.nl:'));
 });
 
 it('retries verification while nginx is still reloading', function () {
@@ -133,7 +133,7 @@ it('refuses to apply when the certificate does not cover every hostname', functi
         ->expectsOutputToContain('certificate misses nettt.nl')
         ->assertFailed();
 
-    Process::assertNotRan(fn (PendingProcess $process) => str_contains((string) $process->command, 'replace-nginx-conf.sh'));
+    Process::assertNotRan(fn (PendingProcess $process) => str_contains(implode(' ', (array) $process->command), 'replace-nginx-conf.sh'));
 });
 
 it('keeps extra hostnames served by the application as aliases', function () {

@@ -46,6 +46,16 @@ arch('sync strategies are final')
     ->toBeFinal()
     ->ignoring('Nettt\NetttTools\Strategies\Sync\SyncStrategy');
 
+arch('envoyer routes implement EnvoyerRoute')
+    ->expect('Nettt\NetttTools\Strategies\Envoyer')
+    ->toImplement('Nettt\NetttTools\Strategies\Envoyer\EnvoyerRoute')
+    ->ignoring('Nettt\NetttTools\Strategies\Envoyer\EnvoyerRoute');
+
+arch('envoyer routes are final')
+    ->expect('Nettt\NetttTools\Strategies\Envoyer')
+    ->toBeFinal()
+    ->ignoring('Nettt\NetttTools\Strategies\Envoyer\EnvoyerRoute');
+
 arch('support classes are final')
     ->expect('Nettt\NetttTools\Support')
     ->toBeFinal();

@@ -5,42 +5,78 @@ declare(strict_types=1);
 namespace Nettt\NetttTools\Services;
 
 use Closure;
-use Illuminate\Http\Client\Response;
-use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Sleep;
+use Nettt\NetttTools\Enums\EnvironmentWriteResult;
 use Nettt\NetttTools\Enums\GitProvider;
 use Nettt\NetttTools\Exceptions\EnvoyerApiException;
+use Nettt\NetttTools\Strategies\Envoyer\DirectEnvoyerRoute;
+use Nettt\NetttTools\Strategies\Envoyer\EnvoyerRoute;
+use Nettt\NetttTools\Strategies\Envoyer\McpEnvoyerRoute;
+use Nettt\NetttTools\Support\EnvironmentChange;
+use SensitiveParameter;
 
+/**
+ * Envoyer for the commands and skills. On a Mac that is logged in everything goes
+ * through the Nettt MCP. Without a login the old ENVOYER_API_TOKEN still works for
+ * now; see "Envoyer through the Nettt MCP" in AGENTS.md for how to remove that.
+ */
 final class EnvoyerService
 {
-    private const BASE_URL = 'https://envoyer.io/api';
+    public const NO_ACCESS = 'You are not logged in to the Nettt MCP, through which Envoyer is reached. Log in once on this Mac with: php artisan nettt:mcp-login';
 
-    private const SERVER_NAME = 'VM06';
-
-    private const SERVER_HOST = 'vm06.nettt.nl';
-
-    private const SERVER_PORT = '22222';
-
-    private const SERVER_CONNECT_AS = 'nettt';
-
-    private const COMPOSER_PATH = 'composer';
+    public const LEGACY_NOTICE = 'Envoyer is reached with the ENVOYER_API_TOKEN of this project. That route will disappear. Log in once on this Mac with `php artisan nettt:mcp-login`, then remove ENVOYER_API_TOKEN from .env.';
 
     private const FAILED_DEPLOYMENT_STATUSES = ['error', 'failed', 'cancelled', 'canceled'];
 
     private const MAX_FAILED_DEPLOYMENT_POLLS = 3;
 
+    private ?EnvoyerRoute $route = null;
+
     public function __construct(
-        private readonly string $token,
+        private readonly McpLogin $login,
+        private readonly McpClient $client,
+        #[SensitiveParameter] private readonly string $legacyToken = '',
     ) {}
+
+    /**
+     * Refreshes the login when needed, so a command that asks this first does not
+     * stop halfway on an expired one.
+     *
+     * @throws EnvoyerApiException when the login is refused or the keychain cannot be read
+     */
+    public function isConfigured(): bool
+    {
+        return $this->findRoute() !== null;
+    }
+
+    public function usesLegacyToken(): bool
+    {
+        return $this->findRoute() instanceof DirectEnvoyerRoute;
+    }
 
     public function listProjects(): array
     {
-        return $this->get('projects', 'list projects')['projects'];
+        return $this->route()->listProjects();
     }
 
     public function getProject(int $projectId): array
     {
-        return $this->get("projects/{$projectId}", 'get project')['project'];
+        return $this->route()->getProject($projectId);
+    }
+
+    public function findProjectByDeploymentPath(string $path): ?array
+    {
+        return $this->route()->findProjectByDeploymentPath($path);
+    }
+
+    /**
+     * Repository names are compared case-insensitively. With a provider, a
+     * project on another provider never matches: after a move from Bitbucket to
+     * GitHub the old Bitbucket project is a different repository.
+     */
+    public function findProjectByRepository(string $repository, ?GitProvider $provider = null): ?array
+    {
+        return $this->route()->findProjectByRepository($repository, $provider);
     }
 
     public function createProject(
@@ -50,81 +86,32 @@ final class EnvoyerService
         ?string $monitorUrl = null,
         GitProvider $provider = GitProvider::Bitbucket,
     ): array {
-        $payload = [
-            'name' => $name,
-            'provider' => $provider->value,
-            'repository' => self::normalizeRepository($repository),
-            'branch' => $branch,
-            'type' => 'laravel-5',
-            'retain_deployments' => 4,
-            'composer' => true,
-            'composer_dev' => true,
-            'composer_quiet' => false,
-        ];
-
-        if ($monitorUrl !== null) {
-            $payload['monitor'] = $monitorUrl;
-        }
-
-        $project = $this->post('projects', $payload, 'create project')['project'] ?? [];
-
-        $this->assertId($project, 'create project');
-
-        return $project;
+        return $this->route()->createProject($name, $repository, $branch, $monitorUrl, $provider);
     }
 
-    public function updateProject(int $projectId, array $data): array
+    public function updateProjectMonitor(int $projectId, string $monitorUrl): void
     {
-        return $this->put("projects/{$projectId}", $data, 'update project')['project'];
+        $this->route()->updateProjectMonitor($projectId, $monitorUrl);
     }
 
-    /**
-     * Change only the monitor URL while preserving every other updatable
-     * project setting (deployment retention and composer flags), so a domain
-     * change never silently resets them.
-     */
-    public function updateProjectMonitor(int $projectId, string $monitorUrl): array
+    public function enablePushToDeploy(int $projectId): void
     {
-        $project = $this->getProject($projectId);
-
-        return $this->updateProject($projectId, [
-            'name' => $project['name'],
-            'retain_deployments' => $project['retain_deployments'] ?? 4,
-            'monitor' => $monitorUrl,
-            'composer' => $project['composer'] ?? true,
-            'composer_dev' => $project['composer_dev'] ?? true,
-            'composer_quiet' => $project['composer_quiet'] ?? false,
-        ]);
-    }
-
-    public function updateProjectSource(int $projectId, array $data): void
-    {
-        $this->put("projects/{$projectId}/source", $data, 'update project source');
+        $this->route()->enablePushToDeploy($projectId);
     }
 
     public function addServer(int $projectId, string $deploymentPath, string $phpVersion = 'php85'): array
     {
-        $server = $this->post("projects/{$projectId}/servers", [
-            'name' => self::SERVER_NAME,
-            'connectAs' => self::SERVER_CONNECT_AS,
-            'host' => self::SERVER_HOST,
-            'port' => self::SERVER_PORT,
-            'phpVersion' => $phpVersion,
-            'receivesCodeDeployments' => true,
-            'deploymentPath' => $deploymentPath,
-            'composerPath' => self::COMPOSER_PATH,
-        ], 'add server')['server'] ?? [];
+        return $this->route()->addServer($projectId, $deploymentPath, $phpVersion);
+    }
 
-        $this->assertId($server, 'add server');
-
-        return $server;
+    public function getServer(int $projectId, int $serverId): array
+    {
+        return $this->route()->getServer($projectId, $serverId);
     }
 
     public function findServerByDeploymentPath(int $projectId, string $deploymentPath): ?array
     {
-        $project = $this->getProject($projectId);
-
-        foreach ($project['servers'] ?? [] as $server) {
+        foreach ($this->route()->listServers($projectId) as $server) {
             if (rtrim($server['deployment_path'] ?? '', '/') === rtrim($deploymentPath, '/')) {
                 return $server;
             }
@@ -135,123 +122,78 @@ final class EnvoyerService
 
     public function getServerPublicKey(int $projectId, int $serverId): string
     {
-        $server = $this->get(
-            "projects/{$projectId}/servers/{$serverId}",
-            'get server SSH key',
-        )['server'];
+        $publicKey = trim((string) ($this->getServer($projectId, $serverId)['public_key'] ?? ''));
 
-        return trim($server['public_key']);
+        return $publicKey !== ''
+            ? $publicKey
+            : throw EnvoyerApiException::withMessage('get server SSH key', 'Envoyer returned no public key for this server.');
+    }
+
+    public function updateServerDeploymentPath(int $projectId, int $serverId, string $newPath): void
+    {
+        $this->route()->updateServerDeploymentPath($projectId, $serverId, $newPath);
     }
 
     public function refreshServerConnection(int $projectId, int $serverId): void
     {
-        $this->post(
-            "projects/{$projectId}/servers/{$serverId}/refresh",
-            [],
-            'verify server connection',
-        );
-    }
-
-    public function getServer(int $projectId, int $serverId): array
-    {
-        return $this->get(
-            "projects/{$projectId}/servers/{$serverId}",
-            'get server',
-        )['server'];
-    }
-
-    public function updateServer(int $projectId, int $serverId, array $data): void
-    {
-        $this->put(
-            "projects/{$projectId}/servers/{$serverId}",
-            $data,
-            'update server',
-        );
-    }
-
-    /**
-     * Change only the deployment path while preserving every other server
-     * setting. Envoyer treats a server update as a full replace (same payload
-     * as create), so any field that is not sent reverts to its default. We
-     * therefore read the current server and re-send all of its values,
-     * forcing the composer path to the expected default.
-     */
-    public function updateServerDeploymentPath(int $projectId, int $serverId, string $newPath): void
-    {
-        $server = $this->getServer($projectId, $serverId);
-
-        $this->updateServer($projectId, $serverId, [
-            'name' => $server['name'],
-            'connectAs' => $server['connect_as'],
-            'host' => $server['ip_address'],
-            'port' => $server['port'],
-            'phpVersion' => $server['php_version'],
-            'receivesCodeDeployments' => $server['receives_code_deployments'],
-            'restartFpm' => $server['should_restart_fpm'],
-            'composerPath' => self::COMPOSER_PATH,
-            'deploymentPath' => $newPath,
-        ]);
+        $this->route()->refreshServerConnection($projectId, $serverId);
     }
 
     public function createDeploymentHooks(int $projectId, int $serverId): void
     {
-        $this->post("projects/{$projectId}/hooks", [
-            'name' => 'Bash deploy',
-            'script' => "cd {{ release }}\n\nphp artisan nettt:start --deploy",
-            'runAs' => self::SERVER_CONNECT_AS,
-            'actionId' => 2,
-            'timing' => 'after',
-            'servers' => [$serverId],
-        ], 'create deployment hook "Bash deploy"');
-
-        $this->post("projects/{$projectId}/hooks", [
-            'name' => 'Invalidate and warm cache',
-            'script' => "cd {{ release }}\n\nphp artisan nettt:start --optimize",
-            'runAs' => self::SERVER_CONNECT_AS,
-            'actionId' => 4,
-            'timing' => 'after',
-            'servers' => [$serverId],
-        ], 'create deployment hook "Invalidate and warm cache"');
+        $this->route()->createDeploymentHooks($projectId, $serverId);
     }
 
-    public function updateEnvironment(int $projectId, string $key, string $contents, array $serverIds): void
+    public function getEnvironment(int $projectId, #[SensitiveParameter] string $key): string
     {
-        $this->put("projects/{$projectId}/environment", [
-            'key' => $key,
-            'contents' => $contents,
-            'servers' => $serverIds,
-        ], 'update environment');
+        return $this->route()->getEnvironment($projectId, $key);
     }
 
-    public function getEnvironment(int $projectId, string $key): string
-    {
-        $response = Http::withToken($this->token)
-            ->accept('application/json')
-            ->withBody(json_encode(['key' => $key], JSON_THROW_ON_ERROR), 'application/json')
-            ->get(self::BASE_URL."/projects/{$projectId}/environment");
+    /**
+     * Without an approval callback (a script), a change of APP_KEY or a removed
+     * key is refused.
+     *
+     * @param  list<int>  $serverIds
+     * @param  (Closure(EnvironmentChange): bool)|null  $approve
+     */
+    public function updateEnvironment(
+        int $projectId,
+        #[SensitiveParameter] string $key,
+        #[SensitiveParameter] string $contents,
+        array $serverIds,
+        ?Closure $approve = null,
+    ): EnvironmentWriteResult {
+        return $this->route()->updateEnvironment($projectId, $key, $contents, $serverIds, $approve ?? self::refuseWithoutPerson(...));
+    }
 
-        $data = $this->handleResponse($response, 'fetch environment');
-
-        return (string) ($data['environment'] ?? '');
+    /**
+     * @param  array<string, string>  $values
+     * @param  list<int>  $serverIds
+     * @param  (Closure(EnvironmentChange): bool)|null  $approve
+     */
+    public function setEnvironmentValues(
+        int $projectId,
+        #[SensitiveParameter] string $key,
+        #[SensitiveParameter] array $values,
+        array $serverIds,
+        ?Closure $approve = null,
+    ): EnvironmentWriteResult {
+        return $this->route()->setEnvironmentValues($projectId, $key, $values, $serverIds, $approve ?? self::refuseWithoutPerson(...));
     }
 
     public function deploy(int $projectId, string $branch = 'main'): array
     {
-        return $this->post(
-            "projects/{$projectId}/deployments",
-            ['from' => 'branch', 'branch' => $branch],
-            'start deployment',
-        )['deployment'] ?? [];
+        return $this->route()->deploy($projectId, $branch);
     }
 
     public function listDeployments(int $projectId): array
     {
-        return $this->get("projects/{$projectId}/deployments", 'list deployments')['deployments'] ?? [];
+        return $this->route()->listDeployments($projectId);
     }
 
     public function getDeployment(int $projectId, int $deploymentId): array
     {
-        return $this->get("projects/{$projectId}/deployments/{$deploymentId}", 'get deployment')['deployment'] ?? [];
+        return $this->route()->getDeployment($projectId, $deploymentId);
     }
 
     public function latestDeployment(int $projectId): ?array
@@ -268,8 +210,8 @@ final class EnvoyerService
     }
 
     /**
-     * The deploy endpoint does not always return the deployment it started, so
-     * the new deployment is the newest one with a higher id than before.
+     * Envoyer does not always return the deployment it started, so the new
+     * deployment is the newest one with a higher id than before.
      */
     public function findDeploymentStartedAfter(int $projectId, ?int $previousId, int $attempts = 6, int $intervalSeconds = 5): ?array
     {
@@ -309,7 +251,7 @@ final class EnvoyerService
 
         while (true) {
             try {
-                $deployment = $this->getDeployment($projectId, $deploymentId) + ['id' => $deploymentId];
+                $deployment = $this->route()->followDeployment($projectId, $deploymentId) + ['id' => $deploymentId];
                 $failedPolls = 0;
 
                 if ($onPoll !== null) {
@@ -336,98 +278,14 @@ final class EnvoyerService
 
     public static function deploymentFinished(array $deployment): bool
     {
-        return ($deployment['status'] ?? null) === 'finished';
+        return $deployment['is_successful'] ?? ($deployment['status'] ?? null) === 'finished';
     }
 
     public static function deploymentFailed(array $deployment): bool
     {
-        return in_array($deployment['status'] ?? null, self::FAILED_DEPLOYMENT_STATUSES, true);
-    }
-
-    /**
-     * The documented `PUT /projects/{id}/source` with `push_to_deploy` is what
-     * switches push-to-deploy on; Envoyer then registers the push webhook on the
-     * git provider itself. For GitHub the undocumented `POST deployment-hook`
-     * answers 404 although the flag and the webhook are in place, so a GitHub
-     * project is verified by reading the project back instead. Bitbucket keeps
-     * the extra call it always made.
-     */
-    public function enablePushToDeploy(int $projectId): void
-    {
-        $project = $this->getProject($projectId);
-
-        $provider = $project['provider']
-            ?? GitProvider::fromRemote($project['repository'] ?? null)?->value
-            ?? GitProvider::Bitbucket->value;
-
-        $this->updateProjectSource($projectId, [
-            'provider' => $provider,
-            'repository' => self::normalizeRepository($project['plain_repository'] ?? $project['repository'] ?? ''),
-            'branch' => $project['branch'] ?? 'main',
-            'push_to_deploy' => true,
-        ]);
-
-        if ($provider !== GitProvider::GitHub->value) {
-            $this->post(
-                "projects/{$projectId}/deployment-hook",
-                [],
-                'enable push-to-deploy',
-            );
-
-            return;
-        }
-
-        if (! self::pushToDeployIsOn($this->getProject($projectId))) {
-            throw new EnvoyerApiException(
-                action: 'verify push-to-deploy',
-                statusCode: 0,
-                responseBody: 'push_to_deploy is still off after updating the project source.',
-            );
-        }
-    }
-
-    private static function pushToDeployIsOn(array $project): bool
-    {
-        return in_array($project['push_to_deploy'] ?? false, [true, 1, '1'], true);
-    }
-
-    public function findProjectByDeploymentPath(string $path): ?array
-    {
-        $projects = $this->listProjects();
-
-        foreach ($projects as $project) {
-            foreach ($project['servers'] as $server) {
-                if (rtrim($server['deployment_path'], '/') === rtrim($path, '/')) {
-                    return $project;
-                }
-            }
-        }
-
-        return null;
-    }
-
-    /**
-     * Repository names are compared case-insensitively (GitHub and Bitbucket
-     * both treat `Nettt/site` and `nettt/site` as the same repository). With a
-     * provider, a project on another provider never matches: after a move from
-     * Bitbucket to GitHub the old Bitbucket project is a different repository.
-     */
-    public function findProjectByRepository(string $repository, ?GitProvider $provider = null): ?array
-    {
-        $repository = strtolower(self::normalizeRepository($repository));
-        $projects = $this->listProjects();
-
-        foreach ($projects as $project) {
-            if ($provider !== null && ($project['provider'] ?? null) !== $provider->value) {
-                continue;
-            }
-
-            if (strtolower(self::normalizeRepository($project['plain_repository'] ?? '')) === $repository) {
-                return $project;
-            }
-        }
-
-        return null;
+        return isset($deployment['has_ended'])
+            ? $deployment['has_ended'] && ! self::deploymentFinished($deployment)
+            : in_array($deployment['status'] ?? null, self::FAILED_DEPLOYMENT_STATUSES, true);
     }
 
     /**
@@ -453,54 +311,36 @@ final class EnvoyerService
         return $repository;
     }
 
-    private function get(string $endpoint, string $action): array
+    /**
+     * Resolved on first use, so a command that stops on its input never touches
+     * the keychain. On a Mac with a login there is no way back to the old token:
+     * a refused login stops here, and falling back after a failure could carry
+     * out a write twice.
+     */
+    private function findRoute(): ?EnvoyerRoute
     {
-        $response = Http::withToken($this->token)
-            ->accept('application/json')
-            ->get(self::BASE_URL."/{$endpoint}");
-
-        return $this->handleResponse($response, $action);
+        return $this->route ??= match (true) {
+            $this->login->accessToken() !== null => new McpEnvoyerRoute($this->client),
+            $this->legacyToken !== '' => new DirectEnvoyerRoute($this->legacyToken),
+            default => null,
+        };
     }
 
-    private function post(string $endpoint, array $data, string $action): array
+    private function route(): EnvoyerRoute
     {
-        $response = Http::withToken($this->token)
-            ->accept('application/json')
-            ->post(self::BASE_URL."/{$endpoint}", $data);
-
-        return $this->handleResponse($response, $action);
+        return $this->findRoute() ?? throw EnvoyerApiException::withMessage('reach Envoyer', self::NO_ACCESS);
     }
 
-    private function put(string $endpoint, array $data, string $action): array
+    private static function refuseWithoutPerson(EnvironmentChange $change): bool
     {
-        $response = Http::withToken($this->token)
-            ->accept('application/json')
-            ->put(self::BASE_URL."/{$endpoint}", $data);
-
-        return $this->handleResponse($response, $action);
-    }
-
-    private function assertId(array $resource, string $action): void
-    {
-        if (! isset($resource['id']) || ! is_int($resource['id'])) {
-            throw new EnvoyerApiException(
-                action: $action,
-                statusCode: 0,
-                responseBody: 'Response did not contain an integer id: '.json_encode($resource),
-            );
-        }
-    }
-
-    private function handleResponse(Response $response, string $action): array
-    {
-        if ($response->failed()) {
-            throw new EnvoyerApiException(
-                action: $action,
-                statusCode: $response->status(),
-                responseBody: $response->body(),
+        if ($change->needsPerson()) {
+            throw EnvoyerApiException::withMessage(
+                'update environment',
+                'nothing was written, because a person has to approve this. Changed: '
+                    .(implode(', ', $change->changed) ?: '-').'. Removed: '.(implode(', ', $change->removed) ?: '-').'.',
             );
         }
 
-        return $response->json() ?? [];
+        return true;
     }
 }

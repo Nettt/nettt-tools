@@ -14,6 +14,8 @@ use Laravel\Prompts\Prompt;
 use Nettt\NetttTools\Commands\NetttVm06NewSiteCommand;
 use Nettt\NetttTools\Enums\GitProvider;
 use Nettt\NetttTools\Support\Vm06SiteState;
+use Nettt\NetttTools\Tests\Support\FakeLogin;
+use Nettt\NetttTools\Tests\Support\FakeMcp;
 
 it('registers the nettt:vm06-new-site command', function () {
     $commands = Artisan::all();
@@ -68,6 +70,7 @@ function fakeNewSiteDryRun(string $remote): void
         ]]),
     ]);
 
+    withoutLogin();
     Process::fake([
         '*remote.origin.url*' => Process::result($remote),
         '*echo ok*' => Process::result('ok'),
@@ -421,6 +424,212 @@ it('refuses to push when the deployment did not create the shared folder', funct
         ->assertFailed();
 
     expect(array_filter($events, fn (string $event) => str_starts_with($event, 'push:')))->toBe([]);
+});
+
+it('stops with the command to run when this mac is not logged in and nobody can be asked', function () {
+    config()->set('nettt-tools.envoyer.token', null);
+    $login = FakeLogin::start();
+
+    runNewSiteDryRun(['--no-interaction' => true])
+        ->expectsOutputToContain('php artisan nettt:mcp-login')
+        ->assertFailed();
+
+    expect($login->events)->toBe([]);
+});
+
+it('stops when the login is declined or cancelled', function (string $answer, array $events) {
+    config()->set('nettt-tools.envoyer.token', null);
+    $login = FakeLogin::start()->browserSends(fn (array $page): array => ["/callback?error=access_denied&state={$page['state']}"]);
+
+    runNewSiteDryRun()
+        ->expectsConfirmation('Log in now? Your browser opens.', $answer)
+        ->assertFailed();
+
+    expect($login->events)->toBe($events);
+})->with([
+    'declined' => ['no', []],
+    'cancelled in the browser' => ['yes', ['open']],
+]);
+
+it('offers a new login when the old one is refused, never the old token', function () {
+    config()->set('nettt-tools.envoyer.token', 'test-token');
+    $login = FakeLogin::start()->loggedIn(expiresIn: 30);
+    $login->revokeEverything();
+
+    runNewSiteDryRun()
+        ->expectsOutputToContain('It has expired or was revoked')
+        ->doesntExpectOutputToContain('That route will disappear')
+        ->expectsConfirmation('Log in now? Your browser opens.', 'no')
+        ->assertFailed();
+});
+
+it('points out the new route when only the old token is there', function () {
+    fakeNewSiteDryRun('git@github.com:Nettt/louisraemaekers.git');
+
+    runNewSiteDryRun()
+        ->expectsOutputToContain('That route will disappear')
+        ->expectsQuestion('GitHub repository', 'Nettt/louisraemaekers')
+        ->expectsQuestion('Git branch', 'main')
+        ->expectsQuestion('Project type', 'statamic')
+        ->expectsConfirmation('Create database?', 'no')
+        ->assertSuccessful();
+});
+
+/**
+ * A run through the MCP in which only the environment, push-to-deploy and the
+ * first deployment are left, or less when $completed says so.
+ */
+function prepareMcpRun(object $test, array $undone, array $data = []): void
+{
+    prepareFirstDeploymentRun($test, data: $data);
+    config()->set('nettt-tools.envoyer.token', null);
+
+    $path = $test->basePath.'/.nettt-vm06-state.json';
+    $state = json_decode(File::get($path), true);
+    $state['completed'] = array_diff_key($state['completed'], array_flip($undone));
+    File::put($path, json_encode($state));
+}
+
+const NEW_SITE_PROJECT = ['id' => 149301, 'name' => 'louisraemaekers', 'provider' => 'github', 'branch' => 'main'];
+
+it('sets up a complete new site through the mcp', function () {
+    prepareMcpRun($this, [
+        Vm06SiteState::STEP_ENVOYER_PROJECT_CREATED,
+        Vm06SiteState::STEP_ENVOYER_SERVER_ADDED,
+        Vm06SiteState::STEP_SSH_KEY_AUTHORIZED,
+        Vm06SiteState::STEP_SERVER_CONNECTION_VERIFIED,
+        Vm06SiteState::STEP_DEPLOYMENT_HOOKS_CREATED,
+        Vm06SiteState::STEP_ENVOYER_ENV_SET,
+        Vm06SiteState::STEP_PUSH_TO_DEPLOY_ENABLED,
+    ]);
+    File::put($this->basePath.'/.env', "APP_KEY=base64:x\nNETTT_MCP_KEY=nmt_wrongplace\nENVOYER_API_TOKEN=old\n");
+    $events = [];
+    Process::fake(['*find-generic-password*' => Process::result('9999999999:access-1:refresh-1')]);
+    fakeVm06ForContentPush($events);
+    $mcp = FakeMcp::start([
+        'list-projects' => [['projects' => []]],
+        'save-project' => [['project' => NEW_SITE_PROJECT]],
+        'save-server' => [['server' => ['id' => 7]]],
+        'refresh-server' => [['server' => ['id' => 7]]],
+        'save-hook' => [['hook' => ['id' => 1]]],
+        'get-project' => [fn (array $arguments): array => match ([$arguments['section'], isset($arguments['record_id'])]) {
+            ['servers', false] => ['servers' => []],
+            ['servers', true] => ['server' => ['id' => 7, 'public_key' => 'ssh-rsa AAA', 'connection_status' => 'successful']],
+            ['hooks', false] => ['hooks' => []],
+            ['deployments', false] => ['deployments' => []],
+        }],
+        'update-environment' => [
+            ['is_written' => false, 'added' => ['APP_KEY', 'APP_URL'], 'changed' => [], 'removed' => [], 'warnings' => ['Envoyer vervangt het hele bestand.'], 'confirmation' => 'abc'],
+            ['is_written' => true],
+        ],
+        'update-source' => [['is_push_to_deploy_as_requested' => true]],
+        'start-deployment' => [['deployment' => ['id' => 501, 'status' => 'pending']]],
+        'wait-for-deployment' => [
+            ['status' => 'running', 'has_ended' => false, 'is_successful' => false],
+            ['status' => 'finished', 'has_ended' => true, 'is_successful' => true],
+        ],
+    ]);
+
+    runFirstDeployment()
+        ->expectsQuestion('Envoyer environment encryption key', 'secret')
+        ->expectsOutputToContain('Added: APP_KEY, APP_URL')
+        ->expectsOutputToContain('Envoyer vervangt het hele bestand.')
+        ->expectsConfirmation('Write these keys to the environment in Envoyer?', 'yes')
+        ->expectsOutputToContain('Push-to-deploy enabled')
+        ->expectsOutputToContain('First deployment 501 finished')
+        ->expectsConfirmation('Push the local assets (public/assets) to production?', 'no')
+        ->doesntExpectOutputToContain('nmt_')
+        ->assertSuccessful();
+
+    $environment = $mcp->argumentsFor('update-environment')[1];
+
+    expect($environment['server_ids'])->toBe([7])
+        ->and($environment['confirmation'])->toBe('abc')
+        ->and($environment['env_contents'])->toContain('APP_URL=https://louisraemaekers.n3ttt.nl')
+        ->and($environment['env_contents'])->not->toContain('NETTT_MCP_KEY')
+        ->and($environment['env_contents'])->not->toContain('ENVOYER_API_TOKEN')
+        ->and($mcp->argumentsFor('save-hook'))->toHaveCount(2)
+        ->and($mcp->argumentsFor('start-deployment'))->toHaveCount(1);
+});
+
+it('stops when the environment is not approved', function () {
+    prepareMcpRun($this, [Vm06SiteState::STEP_ENVOYER_ENV_SET]);
+    $events = [];
+    fakeVm06ForContentPush($events);
+    $mcp = FakeMcp::start([
+        'list-projects' => [['projects' => [NEW_SITE_PROJECT]]],
+        'get-project' => [fn (array $arguments): array => isset($arguments['section']) ? ['server' => ['id' => 7]] : ['project' => NEW_SITE_PROJECT]],
+        'update-environment' => [['is_written' => false, 'changed' => ['APP_KEY'], 'removed' => ['MAIL_HOST'], 'confirmation' => 'abc']],
+    ]);
+
+    runFirstDeployment()
+        ->expectsQuestion('Envoyer environment encryption key', 'secret')
+        ->expectsOutputToContain('Removed: MAIL_HOST')
+        ->expectsConfirmation('Write these keys to the environment in Envoyer?', 'no')
+        ->expectsOutputToContain('The environment was not written')
+        ->assertFailed();
+
+    expect($mcp->argumentsFor('update-environment'))->toHaveCount(1)
+        ->and($mcp->argumentsFor('start-deployment'))->toBe([]);
+});
+
+it('picks up a deployment whose start got no clear answer instead of starting a second one', function () {
+    prepareMcpRun($this, []);
+    $events = [];
+    fakeVm06ForContentPush($events);
+    $hasStarted = false;
+    $mcp = FakeMcp::start([
+        'list-projects' => [['projects' => [NEW_SITE_PROJECT]]],
+        'get-project' => [function (array $arguments) use (&$hasStarted): array {
+            return match ($arguments['section'] ?? null) {
+                null => ['project' => NEW_SITE_PROJECT],
+                'servers' => ['server' => ['id' => 7]],
+                'deployments' => ['deployments' => [
+                    ...$hasStarted ? [['id' => 501, 'status' => 'running']] : [],
+                    ['id' => 400, 'status' => 'finished'],
+                ]],
+            };
+        }],
+        'start-deployment' => [function () use (&$hasStarted) {
+            $hasStarted = true;
+
+            return Http::response('', 504);
+        }],
+        'wait-for-deployment' => [['status' => 'finished', 'has_ended' => true, 'is_successful' => true]],
+    ]);
+
+    runFirstDeployment()
+        ->expectsOutputToContain('Look in Envoyer first')
+        ->assertFailed();
+
+    runFirstDeployment()
+        ->expectsOutputToContain('First deployment already started (ID: 501, resume)')
+        ->expectsConfirmation('Push the local assets (public/assets) to production?', 'no')
+        ->assertSuccessful();
+
+    expect($mcp->argumentsFor('start-deployment'))->toHaveCount(1);
+});
+
+it('starts again when the unclear start left no new deployment', function () {
+    prepareMcpRun($this, [], ['deployment_id_before_first' => 400]);
+    $events = [];
+    fakeVm06ForContentPush($events);
+    $mcp = FakeMcp::start([
+        'list-projects' => [['projects' => [NEW_SITE_PROJECT]]],
+        'get-project' => [fn (array $arguments): array => match ($arguments['section'] ?? null) {
+            null => ['project' => NEW_SITE_PROJECT],
+            'servers' => ['server' => ['id' => 7]],
+            'deployments' => ['deployments' => [['id' => 400, 'status' => 'finished']]],
+        }],
+        'start-deployment' => [['deployment' => ['id' => 501]]],
+        'wait-for-deployment' => [['status' => 'finished', 'has_ended' => true, 'is_successful' => true]],
+    ]);
+
+    runFirstDeployment()
+        ->expectsConfirmation('Push the local assets (public/assets) to production?', 'no')
+        ->assertSuccessful();
+
+    expect($mcp->argumentsFor('start-deployment'))->toHaveCount(1);
 });
 
 it('builds the production environment with usable vm06 mail settings', function (

@@ -7,6 +7,7 @@ namespace Nettt\NetttTools;
 use Illuminate\Console\Events\CommandStarting;
 use Illuminate\Contracts\Debug\ExceptionHandler;
 use Illuminate\Database\Events\QueryExecuted;
+use Illuminate\Http\Client\Factory;
 use Illuminate\Queue\Events\JobFailed;
 use Illuminate\Queue\Events\JobProcessed;
 use Illuminate\Queue\Events\JobProcessing;
@@ -15,6 +16,9 @@ use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\ServiceProvider;
 use Nettt\NetttTools\Commands\NetttInstallCommand;
+use Nettt\NetttTools\Commands\NetttMcpLoginCommand;
+use Nettt\NetttTools\Commands\NetttMcpLogoutCommand;
+use Nettt\NetttTools\Commands\NetttMcpTestCommand;
 use Nettt\NetttTools\Commands\NetttPullCommand;
 use Nettt\NetttTools\Commands\NetttStartCommand;
 use Nettt\NetttTools\Commands\NetttTestMailCommand;
@@ -26,6 +30,8 @@ use Nettt\NetttTools\Commands\NetttVm06RepairHostnamesCommand;
 use Nettt\NetttTools\Services\DeploymentService;
 use Nettt\NetttTools\Services\EnvoyerService;
 use Nettt\NetttTools\Services\ErrorReporter;
+use Nettt\NetttTools\Services\McpClient;
+use Nettt\NetttTools\Services\McpLogin;
 use Nettt\NetttTools\Services\ProjectDetector;
 use Nettt\NetttTools\Services\QueryLogger;
 use Nettt\NetttTools\Services\RuntimeContext;
@@ -34,6 +40,7 @@ use Nettt\NetttTools\Services\SyncService;
 use Nettt\NetttTools\Strategies\Sync\SelfHostedSyncStrategy;
 use Nettt\NetttTools\Strategies\Sync\SyncStrategy;
 use Nettt\NetttTools\Support\ComposerScripts;
+use Nettt\NetttTools\Support\McpHttp;
 use Nettt\NetttTools\Support\ReleaseStacheCache;
 use Nettt\NetttTools\Support\RemoteConnection;
 use Nettt\NetttTools\Support\RequestGuards;
@@ -80,6 +87,10 @@ final class NetttToolsServiceProvider extends ServiceProvider
                 NetttStartCommand::class,
                 NetttUpdateCommand::class,
                 NetttPullCommand::class,
+                // Login to the Nettt MCP
+                NetttMcpLoginCommand::class,
+                NetttMcpLogoutCommand::class,
+                NetttMcpTestCommand::class,
                 // VM06 server management
                 NetttVm06NewSiteCommand::class,
                 NetttVm06ChangeDomainCommand::class,
@@ -254,8 +265,13 @@ final class NetttToolsServiceProvider extends ServiceProvider
 
     private function registerEnvoyerService(): void
     {
+        $this->app->singleton(McpHttp::class, fn () => new McpHttp(new Factory));
+        $this->app->singleton(McpLogin::class);
+
         $this->app->singleton(EnvoyerService::class, fn () => new EnvoyerService(
-            token: (string) config('nettt-tools.envoyer.token'),
+            login: $this->app->make(McpLogin::class),
+            client: $this->app->make(McpClient::class),
+            legacyToken: (string) config('nettt-tools.envoyer.token'),
         ));
     }
 }

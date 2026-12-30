@@ -1,0 +1,23 @@
+#!/usr/bin/env php
+<?php
+
+// Stands in for the macOS keychain: one item in the file FAKE_KEYCHAIN.
+$file = getenv('FAKE_KEYCHAIN');
+
+if ($argv[1] === 'find-generic-password') {
+    if (! is_file($file)) {
+        exit(44);
+    }
+
+    echo file_get_contents($file)."\n";
+}
+
+if ($argv[1] === 'delete-generic-password') {
+    exit(@unlink($file) ? 0 : 44);
+}
+
+if ($argv[1] === '-i') {
+    preg_match('/ -w (\S+)$/', trim((string) fgets(STDIN)), $matches);
+    file_put_contents("{$file}.new", $matches[1]);
+    rename("{$file}.new", $file);
+}

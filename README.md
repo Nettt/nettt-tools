@@ -168,10 +168,6 @@ NETTT_PROJECT_TYPE=statamic  # or 'laravel'
 NETTT_MAIN_BRANCH=main
 NETTT_DEVELOP_BRANCH=develop
 
-# Required for vm06 site management (available as menu items in `nettt:start`,
-# or directly via `nettt:vm06-new-site` / `nettt:vm06-change-domain`)
-ENVOYER_API_TOKEN=your-envoyer-api-token
-
 # Optional: error reporter (defaults shown)
 NETTT_ERROR_REPORTER_ENABLED=true
 NETTT_ERROR_REPORTER_LOCAL_ENABLED=false
@@ -179,7 +175,24 @@ NETTT_ERROR_REPORTER_FATAL_HANDLER=true
 NETTT_ERROR_REPORTER_HTTP_EXCEPTIONS=false
 ```
 
-The Envoyer API token is required for the vm06 site management commands (new site, change domain). Generate one in Envoyer under *Account → API*.
+### Access to Envoyer
+
+The vm06 site management commands (new site, change domain) reach Envoyer through the Nettt MCP. Log in once per Mac; after that it works in every project:
+
+```bash
+php artisan nettt:mcp-login
+```
+
+Your browser opens. Log in with your Tickets account and click *Geef deze Mac toegang tot Envoyer*. There is nothing to copy: the command receives the access by itself, keeps it in the macOS keychain and renews it when needed. After 90 days without use you log in again.
+
+- `php artisan nettt:mcp-test` shows who this Mac is logged in as and whether Envoyer can be reached.
+- `php artisan nettt:mcp-logout` ends the access of this Mac.
+- Not logged in yet? The vm06 commands offer the login right there. A run without prompts (`--force`, `--no-interaction`) stops with the command to run, before anything changes.
+- Remove `ENVOYER_API_TOKEN` from the `.env` of your projects once you are logged in. On a Mac that is not logged in the commands still use it for now, with a notice. That route will be removed.
+
+Only for a machine without a browser: an admin makes a key on the MCP server with `php artisan mcp:token {email} "name of the machine" --scope=envoyer --plain`, and you set it as `NETTT_MCP_KEY` in the shell of that machine. In a project's `.env` it is ignored.
+
+Before the environment of a site in Envoyer changes, the command shows the names of the keys that are added, changed or removed and asks for approval. A run without prompts stops when `APP_KEY` would change or keys would disappear. When Envoyer gives no clear answer, nothing is repeated: look in Envoyer first, then run the command again.
 
 `nettt:vm06-new-site` works with GitHub and Bitbucket repositories. It detects the provider from the project's `origin` remote (`github.com` or `bitbucket.org`), pre-fills the repository as `owner/name` and creates the Envoyer project on that provider; `--provider=github|bitbucket` overrides the detection. Envoyer must be connected to the provider under *Account → Source Control* and have access to the repository (for GitHub: to the organisation that owns it), otherwise creating the project or registering the push-to-deploy webhook fails.
 

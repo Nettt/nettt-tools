@@ -37,7 +37,7 @@ Older configs have `location = /robots.txt { access_log off; log_not_found off; 
 
 ## Afterwards
 
-Check that the site's `APP_URL` in Envoyer is `https://<canonical>`. Repairing nginx does not change the Laravel/Statamic environment.
+Check that the site's `APP_URL` in Envoyer is `https://<canonical>`: `envoyer-list-projects-tool` with `deployment_path` for the project id, then `envoyer-read-environment-tool` with `keys: ["APP_URL"]` and `include_values: true` (both Nettt MCP; ask the user for the encryption key). Repairing nginx does not change the Laravel/Statamic environment.
 
 ## Keeping this skill up to date
 
